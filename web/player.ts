@@ -20,6 +20,13 @@ const LEDGER_MARGIN = 12;
 /** A signed bet that the network has not taken after about five minutes is worth nothing any more. */
 const SIGNATURE_LEDGERS = 60;
 
+/** A credential's id, which the browser gives in base64url, in lowercase hex. */
+function hexOf(base64url: string): string {
+  const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
+  const bytes = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+  return Array.from(bytes, (char) => char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+}
+
 /** Tells the page what is running. */
 export type Report = (step: string) => void;
 
@@ -104,7 +111,8 @@ export class PlayerAccount {
    */
   private async noteCreation(credentialId: string): Promise<void> {
     if (!this.kit.indexer || (await this.storage.get(credentialId))) return;
-    const { contracts } = await this.kit.indexer.lookupByCredentialId(credentialId);
+    // The indexer's client takes the credential's id in hex, and the browser gives it in base64url.
+    const { contracts } = await this.kit.indexer.lookupByCredentialId(hexOf(credentialId));
     const record = contracts.find((contract) => contract.derived_address && !contract.collision && !contract.incomplete);
     if (!record?.creation_transaction_hash || !record.birth_wasm_hash || !record.creation_ledger) return;
     await this.storage.save({

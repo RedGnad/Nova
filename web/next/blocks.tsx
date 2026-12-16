@@ -32,6 +32,21 @@ export function SideTag({ side, short }: { side: Side; short?: boolean }) {
   );
 }
 
+/** The sides of a seat: one tag, or both tags each with its stake when the account bet both ways. */
+export function Sides({ bet, short }: { bet: Pick<RideBet, "higher" | "lower">; short?: boolean }) {
+  if (bet.higher > 0n && bet.lower > 0n) {
+    return (
+      <span className="sides">
+        <SideTag side={Side.Higher} short />
+        <span className="mono small">{shortDollars(bet.higher)}</span>
+        <SideTag side={Side.Lower} short />
+        <span className="mono small">{shortDollars(bet.lower)}</span>
+      </span>
+    );
+  }
+  return <SideTag side={sideOf(bet)} short={short} />;
+}
+
 export type CellState = "" | "now" | "done" | "won" | "lost" | "back";
 
 export function Cell({ state, k, v, s, progress, faint }: { state: CellState; k: string; v: ReactNode; s?: string; progress?: number; faint?: boolean }) {
@@ -56,7 +71,7 @@ export interface RideBet {
   paid?: { back: bigint; hash: string };
 }
 
-export function sideOf(bet: RideBet): Side {
+export function sideOf(bet: Pick<RideBet, "higher" | "lower">): Side {
   return bet.higher >= bet.lower ? Side.Higher : Side.Lower;
 }
 
@@ -132,11 +147,10 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
   return (
     <li className="ride">
       <div className="ride-head">
-        <SideTag side={side} />
-        {both ? <SideTag side={Side.Lower} /> : null}
+        <Sides bet={bet} />
         <span className="what">
           {showMarket ? `${nameOf(market)} ` : ""}
-          {shortDollars(stake)}
+          {both ? "" : shortDollars(stake)}
         </span>
         <span className="eta">{eta}</span>
       </div>
@@ -156,9 +170,15 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
       ) : (
         <div className="ride-foot">
           <span>Result at {clock(finalAt)}</span>
-          <span>
-            A win pays <b>{dollars(payout)}</b>
-          </span>
+          {both ? (
+            <span>
+              Higher pays <b>{dollars(payoutOf(bet.higher, config))}</b> · Lower pays <b>{dollars(payoutOf(bet.lower, config))}</b>
+            </span>
+          ) : (
+            <span>
+              A win pays <b>{dollars(payout)}</b>
+            </span>
+          )}
         </div>
       )}
     </li>
@@ -183,10 +203,13 @@ export function Landed({ ending, stake, back, link }: { ending: Ending; stake: b
     );
   }
   if (ending === "lost") {
+    // With a bet on both sides, the winning side still pays: the loss is only the difference.
     return (
       <div className="landed lost">
-        <span className="quiet">{net(-stake)}</span>
-        <span>Your stake stays in the house. {see}</span>
+        <span className="quiet">{net(back - stake)}</span>
+        <span>
+          {back > 0n ? `${dollars(back)} paid into your balance, the rest stays in the house.` : "Your stake stays in the house."} {see}
+        </span>
       </div>
     );
   }
@@ -227,7 +250,7 @@ const MONEY = "#5fe3a6";
 
 /**
  * A price as flat steps, one per five-minute record, then the blocks still to come. A record not written yet
- * leaves its block empty: no price is ever drawn between two records.
+ * leaves its block empty, dashed while it is the one due: no price is ever drawn between two records.
  */
 export function Steps({
   records,
@@ -314,6 +337,19 @@ export function Steps({
               </g>
             );
           })}
+          {values[blocks - 1] === undefined ? (
+            <rect
+              x={(blocks - 1) * w + 1.5}
+              y={1.5}
+              width={Math.max(0, w - 3)}
+              height={Math.max(0, height - 3)}
+              rx={2}
+              fill="transparent"
+              stroke={RULE}
+              strokeDasharray="3 3"
+              strokeWidth={1}
+            />
+          ) : null}
           <path d={path} fill="none" stroke={CHALK_2} strokeWidth={1.5} strokeLinejoin="miter" />
           {newest ? (
             <line x1={newest.index * w} x2={(newest.index + 1) * w} y1={y(newest.value)} y2={y(newest.value)} stroke={CHALK} strokeWidth={2.5} />

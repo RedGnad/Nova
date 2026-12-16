@@ -56,7 +56,7 @@ struct Table<'a> {
 }
 
 fn terms() -> Terms {
-    Terms { step: STEP, payout_bps: 17_000, min_bet: DOLLAR, max_bet: 50 * DOLLAR, cap_bps: 50, welcome: WELCOME }
+    Terms { step: STEP, payout_bps: 17_000, min_bet: DOLLAR, max_bet: 50 * DOLLAR, cap_bps: 50, welcome: WELCOME, max_move_bps: 1_000 }
 }
 
 impl Table<'_> {
@@ -104,6 +104,7 @@ impl Table<'_> {
     }
 
     /// Writes the start and final records of each market of a time and moves to the moment it can be settled.
+    /// Outside the move-limit tests, prices move by less than 10 %.
     fn play_out(&self, time: u64, prices: [(i128, i128); 3]) {
         for (market, (start, last)) in prices.iter().enumerate() {
             self.record(market as u32, time + STEP, *start);
@@ -162,7 +163,7 @@ fn a_market_without_a_record_waits_then_refunds_alone() {
     let (a, b) = (t.player(), t.player());
     t.house.bet(&a, &T0, &BTC, &Side::Higher, &(10 * DOLLAR));
     t.house.bet(&b, &T0, &SOL, &Side::Higher, &(10 * DOLLAR));
-    t.play_out(T0, [(100, 101), (50, 51), (7, 8)]);
+    t.play_out(T0, [(100, 101), (50, 51), (70, 71)]);
     // Solana's final record is not there: zero counts as nothing.
     t.record(SOL, T0 + 2 * STEP, 0);
     assert_eq!(t.house.try_settle(&T0), Err(Ok(Error::PriceNotReady)));
@@ -173,6 +174,62 @@ fn a_market_without_a_record_waits_then_refunds_alone() {
     assert_eq!(outcomes, vec![&t.env, Outcome::Higher, Outcome::Refunded, Outcome::Higher]);
     assert_eq!(t.balance(&a), 107 * DOLLAR);
     assert_eq!(t.balance(&b), 100 * DOLLAR);
+}
+
+/// Prices with the oracle's 14 decimals, around one dollar, so that 10 % is a whole number of units.
+const PRICE: i128 = 100_000_000_000_000;
+
+#[test]
+fn a_final_price_at_the_limit_settles_up_and_down() {
+    let t = Table::seeded();
+    let (a, b, c) = (t.player(), t.player(), t.player());
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &(10 * DOLLAR));
+    t.house.bet(&b, &T0, &SOL, &Side::Lower, &(10 * DOLLAR));
+    t.house.bet(&c, &T0, &XLM, &Side::Higher, &(10 * DOLLAR));
+    // Bitcoin ends exactly 10 % up, Solana exactly 10 % down: neither is more than the limit.
+    t.play_out(T0, [(PRICE, PRICE * 11 / 10), (PRICE, PRICE * 9 / 10), (PRICE, PRICE + 1)]);
+    let outcomes = t.house.settle(&T0);
+    assert_eq!(outcomes, vec![&t.env, Outcome::Higher, Outcome::Lower, Outcome::Higher]);
+    for player in [&a, &b, &c] {
+        assert_eq!(t.balance(player), 107 * DOLLAR);
+    }
+}
+
+#[test]
+fn a_final_price_past_the_limit_refunds_that_market_alone_up_and_down() {
+    let t = Table::seeded();
+    let (a, b, c, d) = (t.player(), t.player(), t.player(), t.player());
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &(10 * DOLLAR));
+    t.house.bet(&b, &T0, &SOL, &Side::Lower, &(10 * DOLLAR));
+    t.house.bet(&c, &T0, &XLM, &Side::Higher, &(10 * DOLLAR));
+    t.house.bet(&d, &T0, &XLM, &Side::Lower, &(5 * DOLLAR));
+    let money = t.house.house().money;
+    // Bitcoin ends one unit past 10 % up, Solana one unit past 10 % down; XLM moves little and settles.
+    t.play_out(T0, [(PRICE, PRICE * 11 / 10 + 1), (PRICE, PRICE * 9 / 10 - 1), (PRICE, PRICE + 1)]);
+    let outcomes = t.house.settle(&T0);
+    assert_eq!(outcomes, vec![&t.env, Outcome::Refunded, Outcome::Refunded, Outcome::Higher]);
+    // The bettors on the jumped markets get their stakes back, those who would have won included.
+    assert_eq!(t.balance(&a), 100 * DOLLAR);
+    assert_eq!(t.balance(&b), 100 * DOLLAR);
+    assert_eq!(t.balance(&c), 107 * DOLLAR);
+    assert_eq!(t.balance(&d), 95 * DOLLAR);
+    assert_eq!(t.house.house().money, money - 2 * DOLLAR);
+    // Both records stay in the round, so that anyone can see why it was refunded.
+    let btc = t.house.time(&T0).unwrap().rounds.get(BTC).unwrap();
+    assert_eq!((btc.start_price, btc.final_price), (PRICE, PRICE * 11 / 10 + 1));
+    let view = t.view(&a);
+    assert_eq!((view.bets, view.won, view.lost, view.back), (1, 0, 0, 1));
+}
+
+#[test]
+fn a_price_too_large_to_count_refunds_and_does_not_stop_settlement() {
+    let t = Table::seeded();
+    let a = t.player();
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &(10 * DOLLAR));
+    t.play_out(T0, [(i128::MAX, 1), (1, i128::MAX), (PRICE, PRICE)]);
+    let outcomes = t.house.settle(&T0);
+    assert_eq!(outcomes, vec![&t.env, Outcome::Refunded, Outcome::Refunded, Outcome::Refunded]);
+    assert_eq!(t.balance(&a), 100 * DOLLAR);
 }
 
 #[test]
@@ -201,7 +258,7 @@ fn a_full_time_is_paid_over_several_calls_each_seat_once() {
     for (n, player) in players.iter().enumerate() {
         t.house.bet(player, &T0, &(n as u32 % 3), &Side::Lower, &DOLLAR);
     }
-    t.play_out(T0, [(2, 1), (2, 1), (2, 1)]);
+    t.play_out(T0, [(100, 99), (100, 99), (100, 99)]);
     t.house.settle(&T0);
     assert_eq!(t.house.time(&T0).unwrap().paid, 25);
     assert_eq!(t.house.pay(&T0), 10);
@@ -275,8 +332,8 @@ fn a_request_gets_the_value_after_the_times_closed_before_it_and_no_other() {
     assert_eq!(t.view(&depositor).requests.len(), 1);
 
     // Each time's final record is the next time's start record.
-    t.play_out(T0, [(100, 200), (1, 300), (1, 1)]);
-    t.play_out(t1, [(200, 200), (300, 100), (1, 1)]);
+    t.play_out(T0, [(100, 105), (100, 105), (1, 1)]);
+    t.play_out(t1, [(105, 105), (105, 100), (1, 1)]);
     // Both times can be settled now. The later one cannot go first.
     assert_eq!(t.house.try_settle(&t1), Err(Ok(Error::EarlierTimeFirst)));
     t.house.settle(&T0);
@@ -304,7 +361,7 @@ fn a_request_is_carried_out_and_collected_once() {
     t.house.bet(&gambler, &T0, &BTC, &Side::Higher, &DOLLAR);
     t.at(T0 + 1);
     t.house.deposit(&depositor, &(50 * DOLLAR));
-    t.play_out(T0, [(1, 2), (1, 1), (1, 1)]);
+    t.play_out(T0, [(100, 101), (1, 1), (1, 1)]);
     t.settle_all(T0);
     assert!(t.house.collect(&depositor));
     let shares = t.view(&depositor).shares;
@@ -333,7 +390,7 @@ fn a_pause_stops_bets_and_deposits_but_not_withdrawals_nor_settlement() {
     assert_eq!(t.house.try_deposit(&depositor, &DOLLAR), Err(Ok(Error::Paused)));
     t.at(T0 + 1);
     t.house.withdraw(&depositor, &(50 * DOLLAR));
-    t.play_out(T0, [(1, 2), (1, 1), (1, 1)]);
+    t.play_out(T0, [(100, 101), (1, 1), (1, 1)]);
     t.settle_all(T0);
     t.house.collect(&depositor);
     assert_eq!(t.view(&depositor).shares, 0);
@@ -369,7 +426,7 @@ fn demo_accounts_bet_by_the_runner_only_are_topped_up_in_public_and_kept_apart()
     let signers: StdVec<Address> = t.env.auths().into_iter().map(|(address, _)| address).collect();
     assert_eq!(signers, core::slice::from_ref(&t.runner));
 
-    t.play_out(T0, [(2, 1), (1, 1), (1, 1)]);
+    t.play_out(T0, [(100, 99), (1, 1), (1, 1)]);
     t.settle_all(T0);
     let totals = t.house.totals();
     assert_eq!((totals.demo_net, totals.players_net), (-10 * DOLLAR, 0));
@@ -408,7 +465,7 @@ fn the_operator_can_lower_the_limits_but_never_pass_the_first_ones() {
 /// oracle failures. After every step the six rules hold.
 #[test]
 fn the_rules_hold_over_random_play() {
-    let mut seen = [0u32; 6];
+    let mut seen = [0u32; 7];
     for seed in 1..=8u64 {
         let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let mut random = move |below: u64| {
@@ -430,6 +487,7 @@ fn the_rules_hold_over_random_play() {
         let mut written: u64 = T0;
         // What the play really did, so that a test that only meets refusals fails.
         let (mut bets, mut full, mut waited, mut immediate, mut withdrawals, mut settled) = (0, 0, 0, 0, 0, 0);
+        let mut jumps = 0u32;
 
         for _ in 0..1_500 {
             let now = t.now();
@@ -482,7 +540,13 @@ fn the_rules_hold_over_random_play() {
                         written += STEP;
                         for market in 0..3 {
                             if random(10) > 0 {
-                                t.record(market, written, 1_000 + random(3) as i128);
+                                // Now and then a record jumps to the edge of the limit, on either side of it.
+                                let price = if random(25) == 0 {
+                                    [880, 899, 900, 901, 1_099, 1_100, 1_101, 1_120][random(8) as usize]
+                                } else {
+                                    1_000 + random(3) as i128
+                                };
+                                t.record(market, written, price);
                             }
                         }
                     }
@@ -490,7 +554,7 @@ fn the_rules_hold_over_random_play() {
                     while random(4) > 0 {
                         let (times, _) = t.house.waiting();
                         let Some(first) = times.first() else { break };
-                        if !settle_and_check(&t, first) {
+                        if !settle_and_check(&t, first, &mut jumps) {
                             break;
                         }
                         settled += 1;
@@ -513,7 +577,7 @@ fn the_rules_hold_over_random_play() {
         loop {
             let (times, _) = t.house.waiting();
             let Some(first) = times.first() else { break };
-            settle_and_check(&t, first);
+            settle_and_check(&t, first, &mut jumps);
         }
         for account in t.accounts() {
             t.house.collect(&account);
@@ -524,20 +588,22 @@ fn the_rules_hold_over_random_play() {
         assert_eq!(totals.house_result + totals.players_net + totals.demo_net, 0);
         std::println!(
             "seed {seed}: {bets} bets, {full} refused at the cap, {waited} deposits waited, {immediate} at once, \
-             {withdrawals} withdrawals, {settled} times settled in play, worst drop {} ppm",
+             {withdrawals} withdrawals, {settled} times settled in play, {jumps} rounds refunded for a jump, worst drop {} ppm",
             totals.worst_drop_ppm
         );
-        for (total, count) in seen.iter_mut().zip([bets, full, waited, immediate, withdrawals, settled]) {
+        for (total, count) in seen.iter_mut().zip([bets, full, waited, immediate, withdrawals, settled, jumps]) {
             *total += count;
         }
     }
     // Every kind of step happened, many times: the rules were not checked on refusals alone.
-    let [bets, full, waited, immediate, withdrawals, settled] = seen;
+    let [bets, full, waited, immediate, withdrawals, settled, jumps] = seen;
     assert!(bets > 2_000 && full > 20 && waited > 100 && immediate > 3 && withdrawals > 100 && settled > 300);
+    assert!(jumps > 20, "only {jumps} rounds were refunded for a jump");
 }
 
-/// Settles a time and pays all of it, checking rule 4 (each seat once) and rule 6 (the cap per market).
-fn settle_and_check(t: &Table, time: u64) -> bool {
+/// Settles a time and pays all of it, checking rule 4 (each seat once), rule 6 (the cap per market) and the move
+/// limit of page 3; counts in `jumps` the rounds refunded for a move past it.
+fn settle_and_check(t: &Table, time: u64, jumps: &mut u32) -> bool {
     let Ok(Ok(_)) = t.house.try_settle(&time) else { return false };
     while let Ok(Ok(_)) = t.house.try_pay(&time) {}
     let config = t.house.config();
@@ -548,6 +614,24 @@ fn settle_and_check(t: &Table, time: u64) -> bool {
     for round in entry.rounds.iter() {
         let lost = round.due(&config) - round.higher - round.lower;
         assert!(lost <= entry.cap, "a market lost {lost} over a cap of {}", entry.cap);
+        let (start, last) = (round.start_price, round.final_price);
+        if start > 0 && last > 0 {
+            // More than 10 % from the start, up or down, refunds; anything else is decided by the prices.
+            let too_far = (last - start).abs() * 10 > start;
+            let expected = if too_far {
+                Outcome::Refunded
+            } else if last > start {
+                Outcome::Higher
+            } else if last < start {
+                Outcome::Lower
+            } else {
+                Outcome::Refunded
+            };
+            assert_eq!(round.outcome, expected, "start {start}, final {last}");
+            if too_far && round.higher + round.lower > 0 {
+                *jumps += 1;
+            }
+        }
     }
     true
 }

@@ -4,7 +4,7 @@ import { openTime, Past, Ride, SideTag, Steps, useNow } from "./blocks.js";
 import { openBets, outcomeOf } from "./derive.js";
 import { clock, clockSeconds, countdown, nameOf, price } from "./format.js";
 import { BetButtons, type BetProps, rideContext, Stake } from "./play.js";
-import { duration, durationAdjective, oracleWords, theLast } from "./words.js";
+import { duration, durationAdjective, oracleWords, refundCases, theLast } from "./words.js";
 
 const RECENT = 12;
 const TABLE = 6;
@@ -22,7 +22,7 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
   // The rounds whose final price is written: the newest closed two blocks before the last record.
   const newest = (last?.timestamp ?? close - 2 * step) - 2 * step;
   const recent = Array.from({ length: RECENT }, (_, index) => newest - index * step)
-    .map((time) => ({ time, found: outcomeOf(time, market, name, step, house.times, house.records) }))
+    .map((time) => ({ time, found: outcomeOf(time, market, name, step, house.times, house.records, house.config) }))
     .filter((row) => row.found !== null);
 
   return (
@@ -149,24 +149,22 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
         </div>
 
         <aside className="stack">
-          {house.address ? (
-            <section className="panel hide-phone">
-              <div className="panel-head">
-                <h2 className="title">Bet on the {clock(close)} round</h2>
-                <span className="label">{countdown(close - now)} left</span>
-              </div>
-              <Stake house={house} stake={stake} setStake={setStake} bare />
-              <div style={{ marginTop: 14 }}>
-                <BetButtons house={house} market={market} stake={stake} choose={choose} tall />
-              </div>
-              <dl className="kv" style={{ marginTop: 18 }}>
-                <dt>Equal prices, or no price</dt>
-                <dd>stake back</dd>
-                <dt>Your fee</dt>
-                <dd>none</dd>
-              </dl>
-            </section>
-          ) : null}
+          <section className="panel hide-phone">
+            <div className="panel-head">
+              <h2 className="title">Bet on the {clock(close)} round</h2>
+              <span className="label">{countdown(close - now)} left</span>
+            </div>
+            <Stake house={house} stake={stake} setStake={setStake} bare />
+            <div style={{ marginTop: 14 }}>
+              <BetButtons house={house} market={market} stake={stake} choose={choose} tall />
+            </div>
+            <dl className="kv" style={{ marginTop: 18 }}>
+              <dt>{refundCases(house.config)}</dt>
+              <dd>stake back</dd>
+              <dt>Your fee</dt>
+              <dd>none</dd>
+            </dl>
+          </section>
 
           {mine.length > 0 ? (
             <section className="panel">
@@ -199,7 +197,7 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
               </li>
               <li>
                 <span className="mono">3</span>
-                <p>Higher wins if the final price is above the start. Equal prices, or no price, give every stake back.</p>
+                <p>Higher wins if the final price is above the start. {refundCases(house.config)}: every stake comes back.</p>
               </li>
               <li>
                 <span className="mono">4</span>

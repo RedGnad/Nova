@@ -10,6 +10,7 @@ import {
   type Round,
   Side,
   type Time,
+  type Totals,
   VALUE_ONE,
   valueOf,
 } from "../../lib/house.js";
@@ -93,7 +94,10 @@ export const changeSince = (state: HouseState, before: bigint) => Number(valueOf
 
 export const sinceStart = (state: HouseState) => Number(valueOf(state.house) - VALUE_ONE) / Number(VALUE_ONE);
 
-/** A round's outcome on one market, from the contract when it settled it, or else from the oracle's records. */
+/**
+ * A round's outcome on one market, from the contract when it settled it, or else from the oracle's records by the
+ * contract's own rule, the move limit included.
+ */
 export function outcomeOf(
   time: number,
   market: number,
@@ -101,6 +105,7 @@ export function outcomeOf(
   step: number,
   times: Map<number, Time>,
   records: Map<string, OracleRecord[]>,
+  config: HouseConfig,
 ): { outcome: Outcome; start?: bigint; final?: bigint; settled: boolean } | null {
   const entry = times.get(time);
   if (entry && entry.settled_at !== 0n) {
@@ -111,7 +116,10 @@ export function outcomeOf(
   const start = own.find((record) => record.timestamp === time + step)?.price;
   const final = own.find((record) => record.timestamp === time + 2 * step)?.price;
   if (start === undefined || final === undefined) return null;
-  const outcome = final > start ? Outcome.Higher : final < start ? Outcome.Lower : Outcome.Refunded;
+  const limit = config.terms.max_move_bps;
+  const moved = final > start ? final - start : start - final;
+  const tooFar = limit !== undefined && moved * 10_000n > start * limit;
+  const outcome = tooFar ? Outcome.Refunded : final > start ? Outcome.Higher : final < start ? Outcome.Lower : Outcome.Refunded;
   return { outcome, start, final, settled: false };
 }
 
@@ -123,4 +131,12 @@ export function pricedAt(state: HouseState, now: number, step: number): number |
   const closed = now - (now % step);
   const blocking = state.openTimes.filter((time) => time <= closed);
   return blocking.length === 0 ? null : Math.max(...blocking) + 2 * step;
+}
+
+/**
+ * The house's result since the start and its two parts. What demo accounts lost is money Nova made, so it is shown
+ * apart (docs/design.md, page 4). The parts are read from the contract's totals and always add up to the total.
+ */
+export function resultParts(totals: Totals): { total: bigint; demo: bigint; others: bigint } {
+  return { total: totals.house_result, demo: -totals.demo_net, others: totals.house_result + totals.demo_net };
 }

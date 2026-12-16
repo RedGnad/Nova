@@ -31,3 +31,23 @@ button.link { color: var(--chalk-2); text-decoration: underline; text-align: lef
   .figures .big .figure { font-size: 20px; }
   .stickybet .bet.tall { height: 56px; }
 }
+
+/* The two parts of the house's result, under it. */
+.kv dt.sub { color: var(--chalk-3); padding-left: 12px; font-size: 13px; }
+.kv dd.sub { color: var(--chalk-2); }
+
+/* The last round settled, on arrival: one line per market. */
+.last-round { margin: 28px 0; }
+.last-markets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.last-markets li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; font-size: 14px; }
+.last-markets .what { color: var(--chalk-2); }
+@media (max-width: 700px) {
+  .last-markets li { grid-template-columns: 80px minmax(0, 1fr); }
+  .last-markets li > :last-child { grid-column: 2; }
+}
+
+/* The amount of a request, as large as the mockup's; the field's own small text stays small. */
+.field .field-input { font-size: 20px; color: var(--chalk); }
+/* Both sides of a seat, spaced as in a ride's head. */
+.sides { display: inline-flex; align-items: center; gap: 6px; }
+.sides .mono + .tag { margin-left: 4px; }

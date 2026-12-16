@@ -41,6 +41,9 @@ pub struct Terms {
     pub cap_bps: i128,
     /// What a new account holds.
     pub welcome: i128,
+    /// A final price further than this from the start price, up or down, in ten-thousandths of the start price,
+    /// refunds that market's round: one of the two records is taken as wrong. 1,000 is 10 %.
+    pub max_move_bps: i128,
 }
 
 #[contracttype]

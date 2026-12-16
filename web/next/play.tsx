@@ -1,11 +1,11 @@
 /** Play: the clock, the stake, the three markets, the bets in play; and the welcome a visitor sees instead. */
 import { DOLLAR, Outcome, payoutOf, Side, VALUE_ONE } from "../../lib/house.js";
 import { Tick } from "./app.js";
-import { openTime, Ride, type RideContext, Steps, useNow } from "./blocks.js";
-import { capOf, changeSince, houseOver, openBets, paidBets, roomFor } from "./derive.js";
+import { openTime, Ride, type RideContext, Sides, Steps, useNow } from "./blocks.js";
+import { capOf, changeSince, houseOver, openBets, paidBets, resultParts, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, percent, price, shortDollars } from "./format.js";
 import type { House } from "./use-house.js";
-import { betweenShort, duration, oracleWords } from "./words.js";
+import { betweenShort, duration, moveLimit, oracleWords, refundReason } from "./words.js";
 
 export const STAKES = [1n, 5n, 10n, 25n, 50n];
 /** A paid bet stays on Play this long after its result, so that it can resolve in place. */
@@ -45,9 +45,10 @@ export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
           <Tick house={house} />
           {next ? (
             <a className="next" href="#/you">
-              <span className={`tag ${next.higher >= next.lower ? "higher" : "lower"}`}>{next.higher >= next.lower ? "↑" : "↓"}</span>
+              <Sides bet={next} short />
               <span>
-                Next result: {nameOf(house.config.markets[next.market]!)} {shortDollars(next.higher + next.lower)}
+                Next result: {nameOf(house.config.markets[next.market]!)}
+                {next.higher > 0n && next.lower > 0n ? "" : ` ${shortDollars(next.higher + next.lower)}`}
               </span>
               <span className="eta">{countdown(next.time + 2 * house.step - now)}</span>
               <span className="more">{open.length} in play →</span>
@@ -67,7 +68,9 @@ export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
             <div className="panel-head">
               <h2 className="title">In play</h2>
               <span className="label">
-                {open.length === 0 ? "No bets yet" : `${open.length} bet${open.length > 1 ? "s" : ""} · ${dollars(staked)}`}
+                {rides.length === 0
+                  ? "No bets yet"
+                  : [open.length > 0 ? `${open.length} in play · ${dollars(staked)}` : "", landed.length > 0 ? `${landed.length} settled` : ""].filter(Boolean).join(" · ")}
               </span>
             </div>
             {rides.length === 0 ? (
@@ -208,35 +211,73 @@ function MarketCard({ house, market, stake, choose }: { house: House; market: nu
   );
 }
 
-/** The last time settled, all three markets, with its transaction. */
-function LastResult({ house }: { house: House }) {
-  let latest = -1;
-  for (const [time, entry] of house.times) if (entry.settled_at !== 0n && time > latest) latest = time;
-  if (latest < 0) return null;
+/** What the house won or lost on one settled time, in words. */
+function houseWords(staked: bigint, result: bigint): string {
+  if (staked === 0n) return "Nobody bet on it";
+  if (result > 0n) return `The house won ${dollars(result)}`;
+  if (result < 0n) return `The house lost ${dollars(-result)}`;
+  return "The house neither won nor lost";
+}
+
+/** The last time settled, all three markets, what the house won or lost on it, with its transaction. */
+export function LastResult({ house, panel }: { house: House; panel?: boolean }) {
+  const latest = latestSettled(house);
+  if (latest === null) return null;
   const entry = house.times.get(latest)!;
   const settlement = house.settlements.get(latest);
-  const parts = entry.rounds.map((round, index) => {
-    const name = nameOf(house.config.markets[index]!);
-    if (round.outcome === Outcome.Higher) return <span key={index}>{name} <span className="up">Higher</span></span>;
-    if (round.outcome === Outcome.Lower) return <span key={index}>{name} <span className="down">Lower</span></span>;
-    const why = round.start_price > 0n && round.final_price > 0n ? "equal" : "no price";
-    return <span key={index}>{name} {why}, stakes returned</span>;
-  });
+  const staked = entry.rounds.reduce((sum, round) => sum + round.higher + round.lower, 0n);
+  const outcomeOf = (index: number) => {
+    const round = entry.rounds[index]!;
+    if (round.outcome === Outcome.Higher) return <span className="up">Higher</span>;
+    if (round.outcome === Outcome.Lower) return <span className="down">Lower</span>;
+    return <span>{refundReason(round.start_price, round.final_price, house.config)}, stakes returned</span>;
+  };
+  const link =
+    settlement && house.network.explorerUrl ? (
+      <a href={`${house.network.explorerUrl}/tx/${settlement.hash}`} target="_blank" rel="noreferrer">
+        See the settlement ↗
+      </a>
+    ) : null;
+  if (panel) {
+    return (
+      <section className="panel last-round">
+        <div className="panel-head">
+          <h2 className="title">The last round settled</h2>
+          <span className="label">
+            Round of {clock(latest)} · result {clock(latest + 2 * house.step)}
+          </span>
+        </div>
+        <ul className="last-markets">
+          {entry.rounds.map((round, index) => {
+            const market = house.config.markets[index]!;
+            return (
+              <li key={market}>
+                <span className="what">{nameOf(market)}</span>
+                <span>{outcomeOf(index)}</span>
+                <span className="mono small faint">
+                  {round.start_price > 0n && round.final_price > 0n ? `${price(round.start_price, market)} → ${price(round.final_price, market)}` : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className={`small${entry.house_result > 0n ? " money" : ""}`} style={{ marginTop: 12 }}>
+          {houseWords(staked, entry.house_result)}
+          {staked > 0n ? `, on ${dollars(staked)} staked` : ""}. {link}
+        </p>
+      </section>
+    );
+  }
   return (
     <p className="small muted rule-top">
       Last result at {clock(latest + 2 * house.step)}, round of {clock(latest)}:{" "}
-      {parts.map((part, index) => (
+      {entry.rounds.map((_, index) => (
         <span key={index}>
           {index > 0 ? ", " : ""}
-          {part}
+          {nameOf(house.config.markets[index]!)} {outcomeOf(index)}
         </span>
       ))}
-      .{" "}
-      {settlement && house.network.explorerUrl ? (
-        <a href={`${house.network.explorerUrl}/tx/${settlement.hash}`} target="_blank" rel="noreferrer">
-          See the settlement ↗
-        </a>
-      ) : null}
+      . {houseWords(staked, entry.house_result)}. {link}
     </p>
   );
 }
@@ -264,6 +305,7 @@ export function HouseCard({ house }: { house: House }) {
         </dd>
         <dt>Worst drop since start</dt>
         <dd>{percent(-Number(state.totals.worst_drop_ppm) / 1e6)}</dd>
+        <ResultRows house={house} />
       </dl>
       <div className="notice">
         <div>
@@ -277,6 +319,21 @@ export function HouseCard({ house }: { house: House }) {
         </a>
       </p>
     </section>
+  );
+}
+
+/** The house's result since the start and its two parts: what demo accounts run by Nova lost, and everyone else. */
+export function ResultRows({ house }: { house: House }) {
+  const parts = resultParts(house.state.totals);
+  return (
+    <>
+      <dt>Result since start</dt>
+      <dd className={parts.total > 0n ? "money" : undefined}>{net(parts.total)}</dd>
+      <dt className="sub">from demo accounts</dt>
+      <dd className="sub">{net(parts.demo)}</dd>
+      <dt className="sub">from everyone else</dt>
+      <dd className="sub">{net(parts.others)}</dd>
+    </>
   );
 }
 
@@ -346,7 +403,9 @@ export function Welcome({ house, stake, choose }: BetProps) {
               <span className="block" />
               <div>
                 <b>The final price forms, and the round settles</b>
-                <p>Above the start, Higher wins. Equal, every stake comes back.</p>
+                <p>
+                  Above the start, Higher wins. Equal{moveLimit(house.config) ? `, or a move past ${moveLimit(house.config)}` : ""}, every stake comes back.
+                </p>
               </div>
               <span className="mono t">{clock(close + 2 * house.step)}</span>
             </li>
@@ -356,6 +415,8 @@ export function Welcome({ house, stake, choose }: BetProps) {
           </p>
         </div>
       </section>
+
+      <LastResult house={house} panel />
 
       <section className="welcome-markets">
         <div className="panel-head">

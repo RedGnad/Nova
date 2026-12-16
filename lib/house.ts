@@ -51,7 +51,16 @@ export interface HouseConfig {
   demo_runner: string;
   oracle: string;
   markets: string[];
-  terms: { step: bigint; payout_bps: bigint; min_bet: bigint; max_bet: bigint; cap_bps: bigint; welcome: bigint };
+  terms: {
+    step: bigint;
+    payout_bps: bigint;
+    min_bet: bigint;
+    max_bet: bigint;
+    cap_bps: bigint;
+    welcome: bigint;
+    /** Absent on the proof contract, made before the limit existed. */
+    max_move_bps?: bigint;
+  };
   max_bet: bigint;
   cap_bps: bigint;
   paused: boolean;

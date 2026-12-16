@@ -3,6 +3,7 @@ import { payoutOf, Side } from "../../lib/house.js";
 import { Cell, openTime, useNow } from "./blocks.js";
 import { clock, countdown, day, dollars, nameOf, shortDollars } from "./format.js";
 import type { House, Running } from "./use-house.js";
+import { refundCases } from "./words.js";
 
 export interface Choice {
   time: number;
@@ -60,7 +61,7 @@ export function FirstBetSheet({ house, choice, confirm, cancel }: { house: House
             <dd>{clock(close + 2 * house.step)}</dd>
             <dt>A win pays</dt>
             <dd>{dollars(payoutOf(choice.amount, house.config))}</dd>
-            <dt>Equal prices, or no price</dt>
+            <dt>{refundCases(house.config)}</dt>
             <dd>{dollars(choice.amount)} back</dd>
           </dl>
         </div>
@@ -110,7 +111,7 @@ export function PlacedSheet({ house, placed, close }: { house: House; placed: { 
         <dl className="kv rule-top">
           <dt>A win pays</dt>
           <dd>{dollars(payoutOf(choice.amount, house.config))}</dd>
-          <dt>Equal prices, or no price</dt>
+          <dt>{refundCases(house.config)}</dt>
           <dd>{dollars(choice.amount)} back</dd>
           {house.network.explorerUrl ? (
             <>

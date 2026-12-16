@@ -67,6 +67,7 @@ impl House {
         assert!(terms.payout_bps > BPS && terms.payout_bps <= 2 * BPS);
         assert!(terms.min_bet >= CENT && terms.min_bet % CENT == 0 && terms.max_bet >= terms.min_bet);
         assert!(terms.cap_bps > 0 && terms.cap_bps <= BPS && terms.welcome >= 0);
+        assert!(terms.max_move_bps > 0 && terms.max_move_bps <= BPS);
         let config = Config {
             operator,
             demo_runner,
@@ -230,7 +231,8 @@ impl House {
     /// first bets. Anyone can call it. Times are settled in order.
     ///
     /// A record that is not there yet means "wait" for a market with bets; one still missing after
-    /// `PATIENCE_STEPS`, or already dropped by the oracle, refunds that market's round.
+    /// `PATIENCE_STEPS`, or already dropped by the oracle, refunds that market's round. So does a final price that
+    /// moved further from the start than `terms.max_move_bps`.
     pub fn settle(env: Env, time: u64) -> Result<Vec<Outcome>, Error> {
         let config = config(&env);
         let mut open: Vec<u64> = env.storage().instance().get(&Key::OpenTimes).unwrap();
@@ -265,6 +267,7 @@ impl House {
             round.start_price = start.unwrap_or(0);
             round.final_price = last.unwrap_or(0);
             round.outcome = match (start, last) {
+                (Some(start), Some(last)) if moved_too_far(start, last, config.terms.max_move_bps) => Outcome::Refunded,
                 (Some(start), Some(last)) if last > start => Outcome::Higher,
                 (Some(start), Some(last)) if last < start => Outcome::Lower,
                 (Some(_), Some(_)) => Outcome::Refunded,
@@ -915,6 +918,16 @@ fn read_price(env: &Env, config: &Config, asset: &Symbol, timestamp: u64) -> Opt
     match client.try_price(&Asset::Other(asset.clone()), &timestamp) {
         Ok(Ok(Some(record))) if record.timestamp == timestamp && record.price > 0 => Some(record.price),
         _ => None,
+    }
+}
+
+/// Whether `last` is further from `start` than `max_move_bps` ten-thousandths of `start`, up or down. Both prices
+/// are positive. A product too large to count is taken as too far, so that no record can stop a settlement.
+fn moved_too_far(start: i128, last: i128, max_move_bps: i128) -> bool {
+    let moved = last.checked_sub(start).and_then(i128::checked_abs).and_then(|moved| moved.checked_mul(BPS));
+    match (moved, start.checked_mul(max_move_bps)) {
+        (Some(moved), Some(limit)) => moved > limit,
+        _ => true,
     }
 }
 

@@ -2,6 +2,7 @@
  * Durations and the oracle's name as the network has them: five-minute records from Reflector on testnet,
  * 30 seconds and made-up prices on a local network. Every sentence that names one is written from these.
  */
+import type { HouseConfig } from "../../lib/house.js";
 import type { Network } from "../../lib/network.js";
 
 const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -49,4 +50,24 @@ export function oracleWords(network: Network) {
         source: "Reflector oracle · about ten exchanges",
         across: "across about ten exchanges",
       };
+}
+
+/** The move past which the contract refunds a round, as a percent; null on the proof contract, made before it. */
+export function moveLimit(config: HouseConfig): string | null {
+  const bps = config.terms.max_move_bps;
+  return bps === undefined ? null : `${Number(bps) / 100} %`;
+}
+
+/** When every stake comes back, as the contract decides it. */
+export function refundCases(config: HouseConfig): string {
+  const limit = moveLimit(config);
+  return limit ? `Equal prices, no price, or a move past ${limit}` : "Equal prices, or no price";
+}
+
+/** Why a round gave every stake back, from its two records and the contract's move limit. */
+export function refundReason(start: bigint, final: bigint, config: HouseConfig): string {
+  if (start === 0n || final === 0n) return "no price";
+  if (start === final) return "equal";
+  const limit = moveLimit(config);
+  return limit ? `moved past ${limit}` : "refunded";
 }

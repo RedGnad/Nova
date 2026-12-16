@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../../lib/house.js";
 import { Bars, Cell, useNow } from "./blocks.js";
-import { changeSince, houseOver, pricedAt, resultsPerRound, sinceStart } from "./derive.js";
+import { changeSince, houseOver, pricedAt, resultParts, resultsPerRound, sinceStart } from "./derive.js";
 import { clock, countdown, day, dollars, minutes, net, percent, shareValue, shares as shareText } from "./format.js";
 import { latestSettled } from "./play.js";
 import type { House } from "./use-house.js";
@@ -68,6 +68,7 @@ export function HouseScreen({ house }: { house: House }) {
               <span className="label">One share</span>
               <span className="figure">{shareValue(value)}</span>
               <span className={`small ${sinceStartRatio > 0 ? "money" : "faint"}`}>{percent(sinceStartRatio)} since start</span>
+              <span className="small faint">$100 put in at the start: {dollars((100n * DOLLAR * value) / VALUE_ONE)} now</span>
             </div>
             <div>
               <span className="label">Worst drop</span>
@@ -111,6 +112,10 @@ export function HouseScreen({ house }: { house: House }) {
               <dd className={state.totals.house_result > 0n ? "money" : undefined}>
                 {net(state.totals.house_result)} · {percent(sinceStartRatio)}
               </dd>
+              <dt className="sub">from demo accounts run by Nova</dt>
+              <dd className="sub">{net(resultParts(state.totals).demo)}</dd>
+              <dt className="sub">from everyone else</dt>
+              <dd className="sub">{net(resultParts(state.totals).others)}</dd>
               <dt>Rounds the house lost, last 4 hours</dt>
               <dd>
                 {four.lost} of {fourRounds}
@@ -199,12 +204,12 @@ function YourShare({ house }: { house: House }) {
     <section className="panel">
       <div className="panel-head">
         <h2 className="title">Your share</h2>
-        <span className="label">{me.first_deposit > 0n ? `Since ${day(Number(me.first_deposit))}` : "No deposit yet"}</span>
+        <span className="label">{me.shares > 0n ? `Since ${day(Number(me.first_deposit))}` : me.withdrawn > 0n ? "Nothing in the house" : "No deposit yet"}</span>
       </div>
       <p className="figure" style={{ fontSize: 32 }}>
         {dollars(mine)}
       </p>
-      {me.deposited > 0n ? (
+      {me.shares > 0n ? (
         <p className="small" style={{ marginTop: 6 }}>
           <span className={gain > 0n ? "money" : undefined}>
             {net(gain)}

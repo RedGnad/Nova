@@ -73,6 +73,8 @@ export function createNova(
 
 /** The second version's rules (docs/design.md, page 4, validated on 16 Dec 2026). Only the step depends on the network. */
 const CAP_BPS = 50n;
+/** A final price more than 10 % from the start refunds the round (docs/design.md, page 3, 16 Dec 2026). */
+const MAX_MOVE_BPS = 1_000n;
 export const HOUSE_SEED = 300_000n * DOLLAR;
 
 export function createHouse(
@@ -85,6 +87,7 @@ export function createHouse(
     Object.entries({
       cap_bps: i128(CAP_BPS),
       max_bet: i128(MAX_BET),
+      max_move_bps: i128(MAX_MOVE_BPS),
       min_bet: i128(MIN_BET),
       payout_bps: i128(PAYOUT_BPS),
       step: nativeToScVal(step, { type: "u64" }),

@@ -1,10 +1,11 @@
 /** You: the balance, every settled bet net, the bets in play, and what the account can and cannot do. */
 import { Kind, valueOf, worth } from "../../lib/house.js";
-import { endingOf, Ride, SideTag, sideOf, stakeOf, useNow } from "./blocks.js";
+import { endingOf, Ride, Sides, stakeOf, useNow } from "./blocks.js";
 import { openBets, paidBets } from "./derive.js";
 import { clock, day, dollars, nameOf, net, shortAddress, shortPrice } from "./format.js";
 import { rideContext } from "./play.js";
 import type { House } from "./use-house.js";
+import { refundReason } from "./words.js";
 
 export function YouScreen({ house }: { house: House }) {
   const now = useNow(house.now, 1000);
@@ -88,6 +89,7 @@ export function YouScreen({ house }: { house: House }) {
                         : round.start_price === round.final_price
                           ? "equal"
                           : `${shortPrice(round.start_price)} → ${shortPrice(round.final_price)}`;
+                    const why = round && ending === "back" ? refundReason(round.start_price, round.final_price, house.config) : null;
                     return (
                       <tr key={`${bet.time}-${bet.market}`}>
                         <td className="mono small">
@@ -95,14 +97,24 @@ export function YouScreen({ house }: { house: House }) {
                           {clock(bet.time)}
                         </td>
                         <td className="bet-cell">
-                          <SideTag side={sideOf(bet)} short /> {nameOf(house.config.markets[bet.market]!)}{" "}
-                          <span className="hide-desk faint small mono">{dollars(stake)}</span>
+                          <Sides bet={bet} short /> {nameOf(house.config.markets[bet.market]!)}{" "}
+                          {bet.higher > 0n && bet.lower > 0n ? null : <span className="hide-desk faint small mono">{dollars(stake)}</span>}
                         </td>
                         <td className="n hide-phone">{dollars(stake)}</td>
                         <td className="n faint hide-phone">{prices}</td>
                         <td className={`n${ending === "won" ? " money" : ending === "lost" ? " muted" : ""}`}>
                           {net(back - stake)}
-                          {ending === "won" ? <span className="faint"> · {dollars(back)} paid</span> : ending === "back" ? <span className="faint"> · {dollars(back)} back</span> : null}
+                          {back > 0n && ending !== "back" ? (
+                            <span className="faint note">
+                              <span className="sep"> · </span>
+                              {dollars(back)} paid
+                            </span>
+                          ) : ending === "back" ? (
+                            <span className="faint note">
+                              <span className="sep"> · </span>
+                              {dollars(back)} back{why === "no price" || why === "equal" ? "" : `, ${why}`}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="n hide-phone">
                           {explorer ? (
