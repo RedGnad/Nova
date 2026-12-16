@@ -1,7 +1,7 @@
 /** Play: the clock, the stake, the three markets, the bets in play; and the welcome a visitor sees instead. */
 import { DOLLAR, Outcome, payoutOf, Side, VALUE_ONE } from "../lib/house.js";
 import { Tick } from "./app.js";
-import { openTime, Ride, type RideBet, type RideContext, Sides, SideTag, Steps, useNow } from "./blocks.js";
+import { openTime, Ride, type RideBet, type RideContext, scrollToId, Sides, SideTag, Steps, useArrived, useNow } from "./blocks.js";
 import { capOf, changeSince, houseOver, openBets, paidBets, resultParts, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, percent, price, shortDollars } from "./format.js";
 import type { House } from "./use-house.js";
@@ -34,8 +34,11 @@ export function rideContext(house: House, now: number, time: number): RideContex
 export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
   const now = useNow(house.now, 1000);
   const open = openBets(house.me);
-  const landed = paidBets(house.paid, house.times, house.config).filter((bet) => bet.time + 2 * house.step + LANDED_SECONDS > now);
-  const rides = [...landed.reverse(), ...open];
+  const landed = paidBets(house.paid, house.times, house.config, house.landing).filter(
+    (bet) => bet.time + 2 * house.step + LANDED_SECONDS > now,
+  );
+  // Oldest result first, then the bets in play; `landed` itself stays newest first for the phone's strip.
+  const rides = [...[...landed].sort((left, right) => left.time - right.time || left.market - right.market), ...open];
   const staked = open.reduce((sum, bet) => sum + bet.higher + bet.lower, 0n);
   const next = open[0];
 
@@ -80,7 +83,7 @@ export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
             ) : (
               <ol className="track">
                 {rides.map((bet) => (
-                  <Ride key={`${bet.time}-${bet.market}-${bet.paid ? "p" : "o"}`} bet={bet} context={rideContext(house, now, bet.time)} />
+                  <Ride key={`${bet.time}-${bet.market}`} bet={bet} context={rideContext(house, now, bet.time)} />
                 ))}
               </ol>
             )}
@@ -102,7 +105,7 @@ function LastLanded({ house, bet }: { house: House; bet: RideBet }) {
       href="#/"
       onClick={(event) => {
         event.preventDefault();
-        document.getElementById("in-play")?.scrollIntoView({ behavior: "smooth" });
+        scrollToId("in-play");
       }}
     >
       <Sides bet={bet} short />
@@ -213,6 +216,7 @@ function MarketCard({ house, market, stake, choose }: { house: House; market: nu
   const name = house.config.markets[market]!;
   const records = house.records.get(name);
   const last = records?.at(-1);
+  const arrived = useArrived(last?.timestamp);
   return (
     <article className="market">
       <a className="market-head" href={`#/market/${name}`}>
@@ -224,7 +228,9 @@ function MarketCard({ house, market, stake, choose }: { house: House; market: nu
         <span className="go">→</span>
       </a>
       <div className="price">
-        <p className="figure">{last ? price(last.price, name) : "…"}</p>
+        <p key={last?.timestamp} className={`figure${arrived ? " arrive" : ""}`}>
+          {last ? price(last.price, name) : "…"}
+        </p>
         <p className="small faint">{last ? `${clock(last.timestamp - house.step)} to ${clock(last.timestamp)}` : "Reading the oracle"}</p>
       </div>
       <Steps records={records} now={now} step={house.step} blocks={12} future={1} />
@@ -235,13 +241,17 @@ function MarketCard({ house, market, stake, choose }: { house: House; market: nu
 
 /**
  * Who staked a settled time and what the house won or lost on it. Stakes of the demo accounts run by Nova are named,
- * read from the time's payments.
+ * read from the time's payments: until then nothing is said of the stakes nor of the house, and `named` is false.
  */
-function stakeWords(house: House, time: number, staked: bigint, result: bigint): string {
-  if (staked === 0n) return "Nobody bet on it.";
-  const outcome = result > 0n ? `The house won ${dollars(result)}.` : result < 0n ? `The house lost ${dollars(-result)}.` : "The house neither won nor lost.";
+function stakeWords(house: House, time: number, staked: bigint, result: bigint): { text: string; named: boolean } {
+  if (staked === 0n) return { text: "Nobody bet on it.", named: true };
   const split = house.lastStakes?.time === time ? house.lastStakes : null;
-  if (!split) return `${dollars(staked)} staked, reading by whom. ${outcome}`;
+  if (!split) return { text: "Reading who staked this round.", named: false };
+  return { text: splitWords(staked, split, result), named: true };
+}
+
+function splitWords(staked: bigint, split: NonNullable<House["lastStakes"]>, result: bigint): string {
+  const outcome = result > 0n ? `The house won ${dollars(result)}.` : result < 0n ? `The house lost ${dollars(-result)}.` : "The house neither won nor lost.";
   if (!split.complete) return `${dollars(staked)} staked, demo accounts included. ${outcome}`;
   if (split.demo === 0n) return `${dollars(staked)} staked. ${outcome}`;
   if (split.demo === staked) return `Demo accounts run by Nova staked ${dollars(staked)}. ${outcome}`;
@@ -269,10 +279,18 @@ function OutcomeTag({ outcome, why }: { outcome: Outcome; why: string }) {
 /** The last time settled, all three markets, who staked it and what the house won or lost, with its transaction. */
 export function LastResult({ house, panel }: { house: House; panel?: boolean }) {
   const latest = latestSettled(house);
+  const arrived = useArrived(latest ?? undefined);
   if (latest === null) return null;
+  return <LastRound key={latest} house={house} latest={latest} panel={panel} arrived={arrived} />;
+}
+
+/** One settled time, keyed by it: a newer one settled while the page is open fades in once. */
+function LastRound({ house, latest, panel, arrived }: { house: House; latest: number; panel?: boolean; arrived: boolean }) {
+  const fade = arrived ? "arrive" : undefined;
   const entry = house.times.get(latest)!;
   const settlement = house.settlements.get(latest);
   const staked = entry.rounds.reduce((sum, round) => sum + round.higher + round.lower, 0n);
+  const words = stakeWords(house, latest, staked, entry.house_result);
   const why = (index: number) => refundReason(entry.rounds[index]!.start_price, entry.rounds[index]!.final_price, house.config);
   const outcomeOf = (index: number) => {
     const round = entry.rounds[index]!;
@@ -280,8 +298,9 @@ export function LastResult({ house, panel }: { house: House; panel?: boolean }) 
     if (round.outcome === Outcome.Lower) return <span className="down">Lower</span>;
     return <span>{why(index)}, stakes returned</span>;
   };
+  // The link comes with the words that name who staked, never before them.
   const link =
-    settlement && house.network.explorerUrl ? (
+    words.named && settlement && house.network.explorerUrl ? (
       <a href={`${house.network.explorerUrl}/tx/${settlement.hash}`} target="_blank" rel="noreferrer">
         See the settlement ↗
       </a>
@@ -299,7 +318,7 @@ export function LastResult({ house, panel }: { house: House; panel?: boolean }) 
           {entry.rounds.map((round, index) => {
             const market = house.config.markets[index]!;
             return (
-              <li key={market}>
+              <li key={market} className={fade}>
                 <span className="what">{nameOf(market)}</span>
                 <OutcomeTag outcome={round.outcome} why={why(index)} />
                 <span className="prices mono">
@@ -310,13 +329,13 @@ export function LastResult({ house, panel }: { house: House; panel?: boolean }) 
           })}
         </ul>
         <p className="small rule-top" style={{ marginTop: 16 }}>
-          {stakeWords(house, latest, staked, entry.house_result)} {link}
+          {words.text} {link}
         </p>
       </section>
     );
   }
   return (
-    <p className="small muted rule-top">
+    <p className={`small muted rule-top${arrived ? " arrive" : ""}`}>
       Last result at {clock(latest + 2 * house.step)}, round of {clock(latest)}:{" "}
       {entry.rounds.map((_, index) => (
         <span key={index}>
@@ -324,7 +343,7 @@ export function LastResult({ house, panel }: { house: House; panel?: boolean }) 
           {nameOf(house.config.markets[index]!)} {outcomeOf(index)}
         </span>
       ))}
-      . {stakeWords(house, latest, staked, entry.house_result)} {link}
+      . {words.text} {link}
     </p>
   );
 }

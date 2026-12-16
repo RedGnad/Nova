@@ -11,7 +11,7 @@ export function YouScreen({ house }: { house: House }) {
   const now = useNow(house.now, 1000);
   const me = house.me?.account;
   const open = openBets(house.me);
-  const history = paidBets(house.paid, house.times, house.config);
+  const history = paidBets(house.paid, house.times, house.config, house.landing);
   const inPlay = open.reduce((sum, bet) => sum + stakeOf(bet), 0n);
   const value = valueOf(house.state.house);
   const request = me?.requests[0];
@@ -117,7 +117,7 @@ export function YouScreen({ house }: { house: House }) {
                           ) : null}
                         </td>
                         <td className="n hide-phone">
-                          {explorer ? (
+                          {explorer && bet.paid!.hash ? (
                             <a href={`${explorer}/tx/${bet.paid!.hash}`} target="_blank" rel="noreferrer">
                               ↗
                             </a>

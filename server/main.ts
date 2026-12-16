@@ -1,5 +1,5 @@
 /**
- * The server a clone runs: the built page, the relay, and the settler.
+ * The server a clone runs: the built page, the relay, and the keeper that settles and pays each time.
  * Which network and who pays come from the environment, set by scripts/start.mjs or scripts/local.ts.
  */
 import { readFile } from "node:fs/promises";
@@ -8,12 +8,11 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Keypair, rpc } from "@stellar/stellar-sdk";
 import type { Network } from "../lib/network.js";
-import { readConfig } from "../lib/nova.js";
+import { readHouseConfig } from "../lib/house.js";
 import { readKey } from "../scripts/home.js";
 import { createApi } from "./api.js";
 import { HouseKeeper } from "./house-keeper.js";
 import { AccountPayer, FallbackPayer, HostedPayer, type Payer } from "./payer.js";
-import { Settler } from "./settler.js";
 import { startFeed } from "./stand-in-feed.js";
 
 const SETTLE_EVERY_MS = 4_000;
@@ -54,13 +53,12 @@ createServer(async (incoming, outgoing) => {
   console.log(`  Fees paid by ${payer.label}\n`);
 });
 
-const { terms } = await untilAnswered(() => readConfig(server, network));
-if (network.madeUpPrices) startFeed(network, payer, Number(terms.step));
-const settler = new Settler(server, network, payer, Number(terms.step));
-const keeper = network.house ? houseKeeper(network.house, Number(terms.step)) : null;
+const target = { passphrase: network.passphrase, house: network.house };
+const step = Number((await untilAnswered(() => readHouseConfig(server, target))).terms.step);
+if (network.madeUpPrices) startFeed(network, payer, step);
+const keeper = houseKeeper(step);
 for (;;) {
-  await settler.run().catch((error: Error) => console.error("Settler:", error.message.slice(0, 300)));
-  await keeper?.run().catch((error: Error) => console.error("Second contract:", error.message.slice(0, 300)));
+  await keeper.run().catch((error: Error) => console.error("Keeper:", error.message.slice(0, 300)));
   await new Promise((resolve) => setTimeout(resolve, SETTLE_EVERY_MS));
 }
 
@@ -76,12 +74,12 @@ async function untilAnswered<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The second contract's keeper. It plays the demo accounts only where the key that signs their bets is ours. */
-function houseKeeper(house: string, step: number): HouseKeeper {
+/** The contract's keeper. It plays the demo accounts only where the key that signs their bets is ours. */
+function houseKeeper(step: number): HouseKeeper {
   const runner = payerKey && payerKey.publicKey() === network.demoRunner ? payerKey : null;
-  const demo = runner && network.demoAccounts ? { runner, accounts: network.demoAccounts } : null;
-  console.log(`  Second contract kept${demo ? `, with ${demo.accounts.length} demo accounts` : ""}`);
-  return new HouseKeeper(server, { passphrase: network.passphrase, house }, payer, step, demo);
+  const demo = runner ? { runner, accounts: network.demoAccounts } : null;
+  console.log(`  Contract kept${demo ? `, with ${demo.accounts.length} demo accounts played` : ""}`);
+  return new HouseKeeper(server, target, payer, step, demo);
 }
 
 function visitorOf(incoming: IncomingMessage): string {

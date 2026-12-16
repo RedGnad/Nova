@@ -9,13 +9,13 @@ export interface Network {
   explorerUrl: string | null;
   /** True when the prices come from the local stand-in and not from the Reflector oracle. */
   madeUpPrices: boolean;
-  nova: string;
   oracle: string;
   accountWasmHash: string;
   webauthnVerifier: string;
   ed25519Verifier: string;
-  /** Nova's second contract, its demo accounts and the address that signs their bets: absent until deployed. */
-  house?: string;
-  demoAccounts?: string[];
-  demoRunner?: string;
+  /** Nova's contract: three markets and the house. */
+  house: string;
+  /** The demo accounts run by Nova, and the address that signs their bets. */
+  demoAccounts: string[];
+  demoRunner: string;
 }

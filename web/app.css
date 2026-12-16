@@ -54,3 +54,14 @@ button.link { color: var(--chalk-2); text-decoration: underline; text-align: lef
 /* Both sides of a seat, spaced as in a ride's head. */
 .sides { display: inline-flex; align-items: center; gap: 6px; }
 .sides .mono + .tag { margin-left: 4px; }
+
+/* A result moves the first time this page shows it, not at each return to Play. */
+.ride:not(.fresh) .cell.won,
+.ride:not(.fresh) .landed.won .paid { animation: none; }
+
+/* A new price, the newest step, a newly settled round: fade in once, no colour. Never on arrival. */
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+.arrive { animation: arrive 250ms ease-out 1; }
+@media (prefers-reduced-motion: reduce) {
+  .arrive { animation: none; }
+}

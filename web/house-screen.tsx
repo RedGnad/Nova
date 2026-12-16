@@ -1,7 +1,7 @@
 /** The house: what it holds and risks, round by round, your share, and a deposit or a withdrawal in one tap. */
 import { useState } from "react";
 import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../lib/house.js";
-import { Bars, Cell, useNow } from "./blocks.js";
+import { Bars, Cell, scrollToId, useNow } from "./blocks.js";
 import { changeSince, houseOver, pricedAt, resultParts, resultsPerRound, sinceStart } from "./derive.js";
 import { clock, countdown, day, dollars, minutes, net, percent, shareValue, shares as shareText } from "./format.js";
 import { latestSettled } from "./play.js";
@@ -15,7 +15,7 @@ export function HouseScreen({ house }: { house: House }) {
   const [mode, setMode] = useState<Mode>("deposit");
   const open = (next: Mode) => {
     setMode(next);
-    document.getElementById("request")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollToId("request", "center");
   };
   const { state, step } = house;
   const value = valueOf(state.house);

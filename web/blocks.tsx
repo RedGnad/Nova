@@ -1,5 +1,5 @@
 /** The pieces every screen is built from: the five-minute block, a bet riding its three blocks, the charts. */
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type HouseConfig, type OracleRecord, Outcome, payoutOf, Side, type Time } from "../lib/house.js";
 import { clock, countdown, dollars, nameOf, net, price, shortDollars } from "./format.js";
 
@@ -67,8 +67,8 @@ export interface RideBet {
   market: number;
   higher: bigint;
   lower: bigint;
-  /** Set once the bet is paid: what came back for this market, and the transaction. */
-  paid?: { back: bigint; hash: string };
+  /** Set once the bet is paid: what came back for this market, and the transaction once its event is read. */
+  paid?: { back: bigint; hash: string | null };
 }
 
 export function sideOf(bet: Pick<RideBet, "higher" | "lower">): Side {
@@ -106,6 +106,36 @@ export function endingOf(bet: RideBet, entry: Time | undefined, config: HouseCon
   return back > stake ? "won" : back < stake ? "lost" : "back";
 }
 
+/** The results this page has already shown, so that a result moves the first time only, not at each return. */
+const resultsShown = new Set<string>();
+
+/** True for the one card that shows a bet's result for the first time since the page opened. */
+function useFirstResult(id: string, ended: boolean): boolean {
+  const [first, setFirst] = useState(false);
+  useLayoutEffect(() => {
+    if (!ended || resultsShown.has(id)) return;
+    resultsShown.add(id);
+    setFirst(true);
+  }, [id, ended]);
+  return first;
+}
+
+/**
+ * True once `value` differs from the first defined value this component saw: what arrives while the page is open fades
+ * in, what was there when it opened does not. Key the element by the value so that each new one fades in once.
+ */
+export function useArrived(value: string | number | undefined): boolean {
+  const first = useRef(value);
+  if (first.current === undefined) first.current = value;
+  return value !== undefined && value !== first.current;
+}
+
+/** Scrolls to an element, smoothly unless the visitor asked for less motion. */
+export function scrollToId(id: string, block: ScrollLogicalPosition = "start"): void {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block });
+}
+
 /** One bet, its three blocks and its result: the card that resolves in place. */
 export function Ride({ bet, context, showMarket = true }: { bet: RideBet; context: RideContext; showMarket?: boolean }) {
   const { now, step, config, markets, entry, records, explorer } = context;
@@ -120,12 +150,13 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
   const settled = entry !== undefined && entry.settled_at !== 0n;
   const ending = endingOf(bet, entry, config);
   const both = bet.higher > 0n && bet.lower > 0n;
+  const first = useFirstResult(`${bet.time}-${bet.market}`, bet.paid !== undefined && ending !== null);
 
   const startPrice = settled && round && round.start_price > 0n ? round.start_price : recordAt(own, startAt);
   const finalPrice = settled && round && round.final_price > 0n ? round.final_price : recordAt(own, finalAt);
   const written = (value: bigint | undefined) => (value === undefined ? "writing" : price(value, market));
 
-  const first: [CellState, string, ReactNode, number?] =
+  const opening: [CellState, string, ReactNode, number?] =
     now < close ? ["now", `Bets ${clock(close)}`, "open", (now - (close - step)) / step] : ["done", `Closed ${clock(close)}`, dollars(stake)];
   const second: [CellState, string, ReactNode, number?] =
     now < close
@@ -142,10 +173,10 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
 
   const eta = now < finalAt ? countdown(finalAt - now) : bet.paid ? "settled" : "settling";
   const payout = payoutOf(side === Side.Higher ? bet.higher : bet.lower, config);
-  const link = bet.paid && explorer ? `${explorer}/tx/${bet.paid.hash}` : null;
+  const link = bet.paid?.hash && explorer ? `${explorer}/tx/${bet.paid.hash}` : null;
 
   return (
-    <li className="ride">
+    <li className={`ride${first ? " fresh" : ""}`}>
       <div className="ride-head">
         <Sides bet={bet} />
         <span className="what">
@@ -155,7 +186,7 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
         <span className="eta">{eta}</span>
       </div>
       <div className="cells">
-        {[first, second, third].map(([state, k, v, progress]) => (
+        {[opening, second, third].map(([state, k, v, progress]) => (
           <Cell key={k} state={state} k={k} v={v} progress={progress} faint={v === "then" || v === "next"} />
         ))}
       </div>
@@ -326,6 +357,8 @@ export function Steps({
     last = { index, value };
   });
   const newest = last as { index: number; value: number } | null;
+  const newestTime = newest ? slots[newest.index] : undefined;
+  const arrived = useArrived(newestTime);
 
   return (
     <div className={className} ref={ref}>
@@ -379,7 +412,16 @@ export function Steps({
           ) : null}
           <path d={path} fill="none" stroke={CHALK_2} strokeWidth={1.5} strokeLinejoin="miter" />
           {newest ? (
-            <line x1={newest.index * w} x2={(newest.index + 1) * w} y1={y(newest.value)} y2={y(newest.value)} stroke={CHALK} strokeWidth={2.5} />
+            <line
+              key={newestTime}
+              className={arrived ? "arrive" : undefined}
+              x1={newest.index * w}
+              x2={(newest.index + 1) * w}
+              y1={y(newest.value)}
+              y2={y(newest.value)}
+              stroke={CHALK}
+              strokeWidth={2.5}
+            />
           ) : null}
           {ticksEvery
             ? slots.map((slot, index) =>

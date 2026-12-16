@@ -1,4 +1,4 @@
-# The live link: the page, the relay and the settler in one process.
+# The live link: the page, the relay and the keeper in one process.
 FROM node:22-slim
 WORKDIR /app
 COPY package.json package-lock.json ./

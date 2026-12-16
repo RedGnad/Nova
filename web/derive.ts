@@ -43,16 +43,28 @@ export function openBets(me: AccountView | null): RideBet[] {
   return bets.sort((left, right) => left.time - right.time || left.market - right.market);
 }
 
-/** The bets of a player paid lately, one per market of each payment, newest first. */
-export function paidBets(paid: PaidEvent[] | null, times: Map<number, Time>, config: HouseConfig): RideBet[] {
+/**
+ * The bets of a player paid lately, one per market of each payment, newest first. `landing` are seats paid whose
+ * event is not read yet: what came back is worked out from the outcome, and the transaction comes with the event.
+ */
+export function paidBets(
+  paid: PaidEvent[] | null,
+  times: Map<number, Time>,
+  config: HouseConfig,
+  landing: Pick<PaidEvent, "time" | "higher" | "lower">[] = [],
+): RideBet[] {
   const bets: RideBet[] = [];
-  for (const event of paid ?? []) {
-    const entry = times.get(event.time);
-    event.higher.forEach((higher, market) => {
-      const lower = event.lower[market]!;
+  const seats: (Pick<PaidEvent, "time" | "higher" | "lower"> & { hash: string | null })[] = [
+    ...(paid ?? []),
+    ...landing.map((seat) => ({ ...seat, hash: null })),
+  ];
+  for (const seat of seats) {
+    const entry = times.get(seat.time);
+    seat.higher.forEach((higher, market) => {
+      const lower = seat.lower[market]!;
       if (higher + lower === 0n) return;
       const outcome = entry?.rounds[market]?.outcome ?? Outcome.Refunded;
-      bets.push({ time: event.time, market, higher, lower, paid: { back: backOf({ higher, lower }, outcome, config), hash: event.hash } });
+      bets.push({ time: seat.time, market, higher, lower, paid: { back: backOf({ higher, lower }, outcome, config), hash: seat.hash } });
     });
   }
   return bets.sort((left, right) => right.time - left.time || left.market - right.market);

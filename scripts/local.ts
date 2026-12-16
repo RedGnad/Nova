@@ -5,10 +5,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Address, Keypair, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
-import { simulate } from "../lib/chain.js";
+import { Address, Keypair, nativeToScVal, Operation, rpc, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { confirm, simulate } from "../lib/chain.js";
 import type { Network } from "../lib/network.js";
-import { createContract, createNova, type Deployer, openHouse, uploadWasm, wasmFile } from "./contracts.js";
+import { SHARED_DEPLOYER } from "../server/guard.js";
+import { createContract, type Deployer, openHouse, uploadWasm, wasmFile } from "./contracts.js";
 
 const IMAGE = "stellar/quickstart:v696-b1691.1-testing";
 const CONTAINER = "nova-local";
@@ -87,13 +88,9 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
     Address.fromString(payer.publicKey()).toScVal(),
     nativeToScVal(STEP_SECONDS, { type: "u64" }),
   ]);
-  const nova = await createNova(deployer, await uploadWasm(deployer, wasmFile("nova")), {
-    oracle,
-    asset: "BTC",
-    step: STEP_SECONDS,
-  });
-  // The second version: three markets and a house, whose demo accounts this machine's server plays.
+  // Three markets and a house, whose demo accounts this machine's server plays.
   const { house, demoAccounts } = await openHouse(deployer, { oracle, step: STEP_SECONDS, demoRunner: payer.publicKey() }, () => {});
+  await openKitDeployer();
   return {
     name: "local",
     label: "Local network",
@@ -102,7 +99,6 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
     friendbotUrl: `http://localhost:${RPC_PORT}/friendbot`,
     explorerUrl: null,
     madeUpPrices: true,
-    nova,
     oracle,
     accountWasmHash,
     webauthnVerifier,
@@ -112,6 +108,30 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
     demoRunner: payer.publicKey(),
   };
 });
+
+/**
+ * The kit opens each player's account in the name of its shared deployer, and the network checks that signature
+ * against an existing account: testnet has one, a fresh local network does not.
+ */
+async function openKitDeployer(): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    const opening = new TransactionBuilder(await server.getAccount(payer.publicKey()), { fee: "100", networkPassphrase: PASSPHRASE })
+      .addOperation(Operation.createAccount({ destination: SHARED_DEPLOYER, startingBalance: "10" }))
+      .setTimeout(60)
+      .build();
+    opening.sign(payer);
+    const sent = await server.sendTransaction(opening);
+    if (sent.status === "PENDING") {
+      await confirm(server, sent.hash);
+      return;
+    }
+    // A young local network may answer "try again later" for a few ledgers (seen on 17 Dec 2026).
+    if (sent.status !== "TRY_AGAIN_LATER" || attempt === 20) {
+      throw new Error(`The kit's deployer account was not opened: ${sent.status} ${sent.errorResult?.result.type ?? ""}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+}
 
 const folder = fileURLToPath(new URL("../.nova/", import.meta.url));
 mkdirSync(folder, { recursive: true });

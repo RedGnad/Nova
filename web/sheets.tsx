@@ -91,6 +91,7 @@ export function PlacedSheet({ house, placed, close }: { house: House; placed: { 
   const start = shut + house.step;
   const final = shut + 2 * house.step;
   const open = now < shut;
+  const average = house.step % 60 === 0 ? `${house.step / 60} min average` : `${house.step} s average`;
   return (
     <>
       <div className="scrim" onClick={close} />
@@ -102,8 +103,8 @@ export function PlacedSheet({ house, placed, close }: { house: House; placed: { 
         </h2>
         <div className="cells big3">
           <Cell state={open ? "now" : "done"} k="Bets close" v={clock(shut)} s={open ? `in ${countdown(shut - now)}` : "closed"} progress={open ? (now - (shut - house.step)) / house.step : undefined} />
-          <Cell state={!open && now < start ? "now" : now >= start ? "done" : ""} k="Start price" v={clock(start)} s="5 min average" progress={!open && now < start ? (now - shut) / house.step : undefined} />
-          <Cell state={now >= start && now < final ? "now" : now >= final ? "done" : ""} k="Final price" v={clock(final)} s="5 min average" progress={now >= start && now < final ? (now - start) / house.step : undefined} />
+          <Cell state={!open && now < start ? "now" : now >= start ? "done" : ""} k="Start price" v={clock(start)} s={average} progress={!open && now < start ? (now - shut) / house.step : undefined} />
+          <Cell state={now >= start && now < final ? "now" : now >= final ? "done" : ""} k="Final price" v={clock(final)} s={average} progress={now >= start && now < final ? (now - start) / house.step : undefined} />
         </div>
         <p className="wait">
           <span className="mono">{countdown(final - now)}</span> until your result. You can close Nova: the round settles without you.

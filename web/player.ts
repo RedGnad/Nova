@@ -10,7 +10,6 @@ import {
 } from "smart-account-kit";
 import { ChainError, confirm, simulate } from "../lib/chain.js";
 import type { Network } from "../lib/network.js";
-import { betCall, type Side } from "../lib/nova.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
 
 /** Seven days of five-second ledgers: the length of the kit's own stored session. */
@@ -37,14 +36,14 @@ export class PlayerAccount {
   address: string | null = null;
   private secondKey: SecondKey | null = null;
 
-  /** `contract` is the one contract the second key may call: the first contract unless told otherwise. */
+  /** `contract` is the one contract the second key may call: Nova's. */
   constructor(
     private readonly network: Network,
     private readonly server: rpc.Server,
-    private readonly contract: string = network.nova,
+    private readonly contract: string,
   ) {
     // A local network starts empty each time: its accounts must not be mistaken for those of the last one.
-    this.storage = new IndexedDBStorage(`nova-account-${network.name === "local" ? network.nova : network.name}`);
+    this.storage = new IndexedDBStorage(`nova-account-${network.name === "local" ? network.house : network.name}`);
     this.kit = new SmartAccountKit({
       rpcUrl: network.rpcUrl,
       networkPassphrase: network.passphrase,
@@ -169,12 +168,6 @@ export class PlayerAccount {
     const result = await this.kit.signAndSubmitAdmin(change);
     if (!result.success) throw result.error;
     return result.hash;
-  }
-
-  /** No fingerprint: the second key signs. Returns the hash of the confirmed transaction. */
-  bet(round: number, side: Side, amount: bigint, report: Report): Promise<string> {
-    report("Placing your bet on Stellar");
-    return this.signed(betCall(this.network, this.requireAddress(), round, side, amount));
   }
 
   /** The last ledger at which the second key still signs, or null when there is none. */

@@ -20,15 +20,13 @@ const operator = readKey(operatorKeyFile);
 
 const codeOf = (name: string) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: hash(wasmFile(name)) }));
 const entries: [string, xdr.LedgerKey][] = [
-  ["Nova", new Contract(testnet.nova).getFootprint()],
-  ["Nova, its code", codeOf("nova")],
   ["Player accounts, their code", codeOf("account")],
   ["Fingerprint verifier", new Contract(testnet.webauthnVerifier).getFootprint()],
   ["Fingerprint verifier, its code", codeOf("webauthn_verifier")],
   ["Second key verifier", new Contract(testnet.ed25519Verifier).getFootprint()],
   ["Second key verifier, its code", codeOf("ed25519_verifier")],
-  ["House, the second version", new Contract(testnet.house).getFootprint()],
-  ["House, its code", codeOf("house")],
+  ["Nova's contract", new Contract(testnet.house).getFootprint()],
+  ["Nova's contract, its code", codeOf("house")],
 ];
 
 for (const [name, key] of entries) {

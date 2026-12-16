@@ -6,7 +6,6 @@
   "friendbotUrl": "https://friendbot.stellar.org",
   "explorerUrl": "https://stellar.expert/explorer/testnet",
   "madeUpPrices": false,
-  "nova": "CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O",
   "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
   "accountWasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
   "webauthnVerifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",

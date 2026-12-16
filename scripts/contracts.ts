@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Address, hash, type Keypair, nativeToScVal, Operation, rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { confirm, send } from "../lib/chain.js";
-import { MARKETS, openDemoCall, seedCall, topUpCall } from "../lib/house.js";
-import { DOLLAR } from "../lib/nova.js";
+import { DOLLAR, MARKETS, openDemoCall, seedCall, topUpCall } from "../lib/house.js";
 
 export interface Deployer {
   server: rpc.Server;
@@ -36,42 +35,17 @@ export async function createContract(
   return scValToNative(result.returnValue!) as string;
 }
 
-/** The values the operator set on 15 Dec 2026 (the notes). Only the step depends on the network. */
+/**
+ * The rules: the values the operator set on 15 Dec 2026 (the notes) and page 4 of the design, validated on
+ * 16 Dec 2026. Only the step depends on the network.
+ */
 const PAYOUT_BPS = 17_000n;
 const MIN_BET = 1n * DOLLAR;
 const MAX_BET = 50n * DOLLAR;
-const ROUND_CAP = 500n * DOLLAR;
 const WELCOME = 100n * DOLLAR;
-const POOL = 25_000n * DOLLAR;
 
 const i128 = (value: bigint) => nativeToScVal(value, { type: "i128" });
 
-export function createNova(
-  deployer: Deployer,
-  wasmHash: string,
-  { oracle, asset, step }: { oracle: string; asset: string; step: number },
-): Promise<string> {
-  // The fields of a contract struct travel in the alphabetical order of their names.
-  const terms = xdr.ScVal.scvMap(
-    Object.entries({
-      max_bet: i128(MAX_BET),
-      min_bet: i128(MIN_BET),
-      payout_bps: i128(PAYOUT_BPS),
-      round_cap: i128(ROUND_CAP),
-      step: nativeToScVal(step, { type: "u64" }),
-      welcome: i128(WELCOME),
-    }).map(([name, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(name), val })),
-  );
-  return createContract(deployer, wasmHash, [
-    Address.fromString(deployer.payer.publicKey()).toScVal(),
-    Address.fromString(oracle).toScVal(),
-    xdr.ScVal.scvSymbol(asset),
-    terms,
-    i128(POOL),
-  ]);
-}
-
-/** The second version's rules (docs/design.md, page 4, validated on 16 Dec 2026). Only the step depends on the network. */
 const CAP_BPS = 50n;
 /** A final price more than 10 % from the start refunds the round (docs/design.md, page 3, 16 Dec 2026). */
 const MAX_MOVE_BPS = 1_000n;

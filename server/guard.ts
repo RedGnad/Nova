@@ -1,9 +1,8 @@
 /**
  * What our relay agrees to pay for. Nothing else goes through:
  * - creating a player's account, with one fingerprint and the official account code;
- * - on such an account, allowing a second key on one of our contracts only, or extending its end date;
- * - on our first contract: a bet signed by its player, or settling and paying a round, which anyone may do;
- * - on our second: a bet, a deposit or a withdrawal signed by its player, or settling, paying and collecting,
+ * - on such an account, allowing a second key on our contract only, or extending its end date;
+ * - on our contract: a bet, a deposit or a withdrawal signed by its player, or settling, paying and collecting,
  *   which anyone may do.
  *
  * This protects our fee budget, not the players: the chain itself checks every signature.
@@ -19,7 +18,7 @@ export interface Call {
 }
 
 /** The kit signs account creations with this published key. It holds nothing and pays nothing. */
-const SHARED_DEPLOYER = Keypair.fromRawEd25519Seed(hash(new TextEncoder().encode("openzeppelin-smart-account-kit"))).publicKey();
+export const SHARED_DEPLOYER = Keypair.fromRawEd25519Seed(hash(new TextEncoder().encode("openzeppelin-smart-account-kit"))).publicKey();
 const PUBLIC_KEY_BYTES = 65;
 
 const sameXdr = (left: { toXdr(): Uint8Array }, right: { toXdr(): Uint8Array }) =>
@@ -54,13 +53,12 @@ export async function checkCall(server: rpc.Server, network: Network, call: Call
   const target = Address.fromScAddress(invoke.contractAddress).toString();
   const name = invoke.functionName.toString();
 
-  const ours = target === network.nova ? FIRST : target === network.house ? SECOND : null;
-  if (ours) {
-    if (ours.forAnyone.includes(name)) {
+  if (target === network.house) {
+    if (FOR_ANYONE.includes(name)) {
       refuseUnless(call.auth.length === 0, "This call takes no signature");
       return;
     }
-    refuseUnless(ours.signed.includes(name), "This call of our contract is not paid for");
+    refuseUnless(SIGNED.includes(name), "This call of our contract is not paid for");
     const player = invoke.args[0];
     refuseUnless(player?.type === "scvAddress" && player.address.type === "scAddressTypeContract", "The call comes from an account made here");
     checkSignature(call, Address.fromScAddress(player.address).toString());
@@ -70,17 +68,16 @@ export async function checkCall(server: rpc.Server, network: Network, call: Call
   checkSignature(call, target);
   if (name === "add_context_rule") {
     const rule = invoke.args[0];
-    const allowed = [network.nova, network.house].filter((contract) => contract !== undefined);
-    refuseUnless(rule && allowed.some((contract) => sameXdr(rule, onlyContract(contract))), "The second key may reach our contracts only");
+    refuseUnless(rule && sameXdr(rule, onlyContract(network.house)), "The second key may reach our contract only");
   } else {
     refuseUnless(name === "update_context_rule_valid_until", "This change of an account is not paid for");
   }
   refuseUnless(await runsAccountCode(server, network, target), "This account does not run the expected code");
 }
 
-/** Per contract of ours: the calls anyone may make, and those signed by the player named first. */
-const FIRST = { forAnyone: ["settle", "pay"], signed: ["bet"] };
-const SECOND = { forAnyone: ["settle", "pay", "collect"], signed: ["bet", "deposit", "withdraw"] };
+/** The calls of our contract anyone may make, and those signed by the player named first. */
+const FOR_ANYONE = ["settle", "pay", "collect"];
+const SIGNED = ["bet", "deposit", "withdraw"];
 
 /** The rule type `CallContract(contract)`, as the account contract encodes it. */
 function onlyContract(contract: string): xdr.ScVal {

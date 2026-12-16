@@ -1,6 +1,6 @@
 /** One market: its last average, the last hour in blocks, its recent rounds, and the bet on the open round. */
 import { Outcome, Side } from "../lib/house.js";
-import { openTime, Past, Ride, SideTag, Steps, useNow } from "./blocks.js";
+import { openTime, Past, Ride, SideTag, Steps, useArrived, useNow } from "./blocks.js";
 import { openBets, outcomeOf } from "./derive.js";
 import { clock, clockSeconds, countdown, nameOf, price } from "./format.js";
 import { BetButtons, type BetProps, rideContext, Stake } from "./play.js";
@@ -16,6 +16,7 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
   const market = house.config.markets.indexOf(name);
   const records = house.records.get(name);
   const last = records?.at(-1);
+  const arrived = useArrived(last?.timestamp);
   const close = openTime(now, step);
   const mine = openBets(house.me).filter((bet) => bet.market === market);
 
@@ -45,7 +46,9 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
           <section className="figures">
             <div className="big">
               <span className="label">Last average</span>
-              <span className="figure">{last ? price(last.price, name) : "…"}</span>
+              <span key={last?.timestamp} className={`figure${arrived ? " arrive" : ""}`}>
+                {last ? price(last.price, name) : "…"}
+              </span>
               <span className="small faint">{last ? `${clock(last.timestamp - step)} to ${clock(last.timestamp)}` : "Reading the oracle"}</span>
             </div>
             <div>

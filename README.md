@@ -41,6 +41,9 @@ fees of your game, so the player never does.
 npm test
 ```
 
+**The house replayed on 60 days of real prices** (Python 3 required; it fetches public one-minute candles first). It
+is a replay with simulated crowds, not real users: `npm run replay`.
+
 ## How a round works
 
 One clock for the three markets: a round of each closes every five minutes.
@@ -70,18 +73,19 @@ The transactions that show it on testnet (wins, losses, refunds, deposits, withd
 | Folder | Content |
 |---|---|
 | `contracts/house` | The contract: three markets on one clock, the house, deposits and withdrawals |
-| `contracts/nova` | The first version's contract: one market and a pool of our own. Its last rounds are still settled |
 | `contracts/stand-in-oracle` | Replaces the oracle on the local network only |
 | `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet |
 | `server` | The relay that pays the fees, the keeper that settles each time and plays the demo accounts |
-| `web` | The page. `web/first` is the first version's, no longer served |
+| `web` | The page |
 | `scripts` | The start commands, and what the operator runs: deployment, keys, extending the contract's life |
 | `bench`, `probe/results` | The readings that set the fee, and those of the technical test |
 | `lib` | What the page, the server and the scripts share |
 | `docs` | The design, the facts it rests on, and where the project stands |
 
 Contract on testnet: [`CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O).
-The first version's: [`CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O`](https://stellar.expert/explorer/testnet/contract/CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O)
+A first version, one market against a pool of our own, ran from 14 to 16 Dec 2026 on
+[`CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O`](https://stellar.expert/explorer/testnet/contract/CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O).
+Its code left the repository after its last round was paid; commit `1773165` is the last that holds it.
 
 Built on [smart-account-kit](https://github.com/stellar/smart-account-kit) and OpenZeppelin's account contracts. The
 kit describes itself as unaudited integration software, and Nova's own contract has not been audited.

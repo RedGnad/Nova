@@ -34,8 +34,10 @@ const REFRESH_MS = 3_000;
 const RECORDS_READ = 20;
 /** Times read once at the start: two days, for the house's figures over 24 hours. */
 const TIMES_AT_START = 2 * 288;
-/** How often the page looks for new settlements and new payments of its player. */
+/** How often the page looks for new settlements and new payments of its player, unless a settlement is seen first. */
 const EVENTS_MS = 20_000;
+/** How often the page looks for a record due and not read yet. */
+const RECORDS_MS = 5_000;
 const LEDGER_SECONDS = 5;
 
 export interface Running {
@@ -75,6 +77,8 @@ export interface House {
   lastStakes: LastStakes | null;
   /** The player's paid bets of the last seven days, oldest first; null until read once. */
   paid: PaidEvent[] | null;
+  /** The player's seats paid since this page opened whose payment event is not read yet: shown at once from the outcome. */
+  landing: Seat[];
   board: Board | null;
   loadBoard: () => void;
   create: () => Promise<boolean>;
@@ -92,6 +96,12 @@ export interface LastStakes {
   demo: bigint;
   /** False while some seats are not paid yet: the split then covers only those paid. */
   complete: boolean;
+}
+
+export interface Seat {
+  time: number;
+  higher: bigint[];
+  lower: bigint[];
 }
 
 interface Base {
@@ -119,6 +129,11 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const [error, setError] = useState<string | null>(null);
   const timesRef = useRef(times);
   const recordsRef = useRef(records);
+  /** The seats last seen in `bets_open`, by time, and the seats paid since whose event has not come yet. */
+  const openSeen = useRef<{ player: string | null; seats: Map<number, Seat> }>({ player: null, seats: new Map() });
+  const [landing, setLanding] = useState<{ player: string | null; seats: Seat[] }>({ player: null, seats: [] });
+  /** Look for events now, instead of waiting for the next round of looks. */
+  const lookNow = useRef<{ settled?: () => void; paid?: () => void; records?: () => void }>({});
   const ledgerRef = useRef<{ sequence: number; at: number }>({ sequence: 0, at: 0 });
 
   const report = useCallback((step: string) => setRunning({ step, since: Date.now() }), []);
@@ -199,11 +214,33 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     for (const bet of view?.bets_open ?? []) wanted.add(Number(bet.time));
     for (const time of nextState.openTimes) wanted.add(time);
     const read = await readTimes(server, target, [...wanted]);
+    const newlySettled = [...read].some(([time, entry]) => entry.settled_at !== 0n && known.get(time)?.settled_at === 0n);
     if (read.size > 0) {
       const grown = new Map(known);
       for (const [time, entry] of read) grown.set(time, entry);
       timesRef.current = grown;
       setTimes(grown);
+    }
+
+    // A seat leaves `bets_open` when it is paid, seconds before the page reads its payment event.
+    const seen = openSeen.current.player === player ? openSeen.current.seats : new Map<number, Seat>();
+    const stillOpen = new Set((view?.bets_open ?? []).map((seat) => Number(seat.time)));
+    const paidNow: Seat[] = [];
+    for (const [time, seat] of seen) {
+      const entry = timesRef.current.get(time);
+      if (stillOpen.has(time) || !entry || entry.settled_at === 0n) continue;
+      paidNow.push(seat);
+      seen.delete(time);
+    }
+    for (const seat of view?.bets_open ?? []) seen.set(Number(seat.time), { time: Number(seat.time), higher: seat.higher, lower: seat.lower });
+    openSeen.current = { player, seats: seen };
+    if (paidNow.length > 0) {
+      setLanding((known) => ({ player, seats: [...(known.player === player ? known.seats : []), ...paidNow] }));
+      lookNow.current.paid?.();
+    }
+    if (newlySettled) {
+      lookNow.current.settled?.();
+      lookNow.current.records?.();
     }
     setState(nextState);
     setMe(view);
@@ -239,13 +276,16 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     setRecords(grown);
   }, [base, now, step]);
 
-  useEffect(() => repeat(base !== null, refreshRecords, 15_000), [base, refreshRecords]);
+  useEffect(() => {
+    lookNow.current.records = () => void refreshRecords().catch((reason: Error) => console.warn(reason.message));
+    return repeat(base !== null, refreshRecords, RECORDS_MS);
+  }, [base, refreshRecords]);
 
   // ---- Events: settlements for everyone, payments for the player ----
   useEffect(() => {
     if (!base) return;
     let from = 0;
-    const look = async () => {
+    const look = once(async () => {
       const { events, through } = await readEvents(base.server, base.target, "settled", [null], from);
       from = through + 1;
       if (events.length === 0) return;
@@ -257,7 +297,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
         }
         return grown;
       });
-    };
+    });
+    lookNow.current.settled = () => void look().catch((reason: Error) => console.warn(reason.message));
     return repeat(true, look, EVENTS_MS);
   }, [base]);
 
@@ -295,14 +336,15 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     }
     let from = 0;
     let mine: PaidEvent[] = [];
-    const look = async () => {
+    const look = once(async () => {
       const { events, through } = await readEvents(base.server, base.target, "paid", [address, null], from);
       from = through + 1;
       if (events.length > 0 || mine.length === 0) {
         mine = [...mine, ...events.map(toPaid)];
         setPaid(mine);
       }
-    };
+    });
+    lookNow.current.paid = () => void look().catch((reason: Error) => console.warn(reason.message));
     return repeat(true, look, EVENTS_MS);
   }, [base, address]);
 
@@ -389,6 +431,9 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       settlements,
       lastStakes: lastStakes?.time === lastTime ? lastStakes : null,
       paid,
+      // Once its event is read, a seat is counted from the event alone.
+      landing:
+        landing.player === address ? landing.seats.filter((seat) => !paid?.some((event) => event.time === seat.time)) : [],
       board,
       loadBoard,
       create: async () => (await act((account) => account.create(report).then(() => true))) ?? false,
@@ -399,6 +444,30 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       withdraw: (shares) => signed("Sending your withdrawal on Stellar", (player) => withdrawCall(target, player, shares)),
       clearError: () => setError(null),
     },
+  };
+}
+
+/**
+ * Never two runs of the same task at once, so that events are not read twice. Asked while it runs, it runs once more
+ * right after, because what it was asked for may have come after the running one started.
+ */
+function once(task: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | null = null;
+  let again = false;
+  return () => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      do {
+        again = false;
+        await task();
+      } while (again);
+    })().finally(() => {
+      running = null;
+    });
+    return running;
   };
 }
 

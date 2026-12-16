@@ -7,9 +7,9 @@ export default defineConfig({
   build: {
     outDir: "../dist",
     emptyOutDir: true,
-    // The page at `/`. The first version's page, `web/first`, is no longer built.
+    // The page at `/`.
     rolldownOptions: { input: { main: "web/index.html" } },
   },
-  // While working on the page: the relay and the settler come from `npm start` in another terminal.
+  // While working on the page: the relay and the keeper come from `npm start` in another terminal.
   server: { port: 4301, proxy: { "/api": "http://localhost:4300" } },
 });

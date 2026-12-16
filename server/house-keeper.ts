@@ -1,5 +1,5 @@
 /**
- * Keeps Nova's second contract moving. Anyone may do each of these calls, the contract decides everything; this
+ * Keeps Nova's contract moving. Anyone may do each of these calls, the contract decides everything; this
  * only makes sure that somebody does: settle each time once its records are due, pay its bets, and put carried-out
  * deposits and withdrawals in their accounts. On our own server it also plays the demo accounts, whose bets only
  * the demo runner can sign.

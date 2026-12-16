@@ -8,14 +8,14 @@
   },
   "scripts": {
     "operator-key": "tsx scripts/operator-key.ts",
-    "deploy": "tsx scripts/deploy.ts",
     "deploy-house": "tsx scripts/deploy-house.ts",
     "extend": "tsx scripts/extend.ts",
     "live-keys": "tsx scripts/live-keys.ts",
     "typecheck": "tsc --noEmit",
-    "test": "cargo test --manifest-path contracts/Cargo.toml -p nova -p house",
+    "test": "cargo test --manifest-path contracts/Cargo.toml -p house",
     "start": "node scripts/start.mjs",
-    "local": "node scripts/start.mjs local"
+    "local": "node scripts/start.mjs local",
+    "replay": "python3 -I -u bench/replay.py"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

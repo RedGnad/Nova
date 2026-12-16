@@ -41,8 +41,8 @@ def house_result(higher, lower, went_up):
     return lower - higher * WIN if went_up else higher - lower * WIN
 
 
-def main():
-    markets = {name: load(path) for name, path in zip(("BTC", "SOL", "XLM"), sys.argv[1:4])}
+def main(paths=None):
+    markets = {name: load(path) for name, path in zip(("BTC", "SOL", "XLM"), paths or sys.argv[1:4])}
     names = list(markets)
     keys = sorted(set.intersection(*(set(m["rows"]) for m in markets.values())))
     half = len(keys) // 2
