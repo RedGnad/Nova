@@ -183,12 +183,15 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
     if (!base) return;
     let timer: ReturnType<typeof setTimeout>;
     let alive = true;
-    let known: Settlement | null = null;
+    let from = 0;
     const look = async () => {
-      const found = await readLastSettlement(base.server, base.network, known ? known.ledger + 1 : 0).catch(
+      const seen = await readLastSettlement(base.server, base.network, from).catch(
         (reason: Error) => (console.warn("Last settlement:", reason.message), null),
       );
-      if (found && alive) setLastSettled((known = found));
+      if (seen && alive) {
+        from = seen.through;
+        if (seen.found) setLastSettled(seen.found);
+      }
       if (alive) timer = setTimeout(look, LAST_SETTLEMENT_MS);
     };
     void look();

@@ -169,15 +169,20 @@ export interface Settlement {
 }
 
 /**
- * The contract's latest settlement, newest window first. The network keeps events for about seven days: a contract
- * nobody played on for longer has none to show. With `after`, only a settlement from that ledger on.
+ * The contract's latest settlement from ledger `from` on, newest window first, and the last ledger searched: the
+ * next look starts again from it, so a page reads each ledger about once. The network keeps events for about seven days: a
+ * contract nobody played on for longer has none to show.
  */
-export async function readLastSettlement(server: rpc.Server, network: Network, after = 0): Promise<Settlement | null> {
+export async function readLastSettlement(
+  server: rpc.Server,
+  network: Network,
+  from = 0,
+): Promise<{ found: Settlement | null; through: number }> {
   const { latestLedger, oldestLedger } = await server.getHealth();
   const filters: rpc.Api.EventFilter[] = [
     { type: "contract", contractIds: [network.nova], topics: [[xdr.ScVal.scvSymbol("settled").toXdr("base64"), "*"]] },
   ];
-  const floor = Math.max(oldestLedger + 10, after);
+  const floor = Math.max(oldestLedger + 10, from);
   for (let end = latestLedger; end >= floor; end -= EVENT_WINDOW) {
     const start = Math.max(floor, end - EVENT_WINDOW + 1);
     let page = await server.getEvents({ startLedger: start, endLedger: end, filters, limit: EVENTS_PER_PAGE });
@@ -190,10 +195,10 @@ export async function readLastSettlement(server: rpc.Server, network: Network, a
     if (last) {
       const { outcome, start_price, final_price } = scValToNative(last.value) as Omit<Settlement, "round" | "hash" | "ledger">;
       const round = Number(scValToNative(last.topic[1]!) as bigint);
-      return { round, outcome, start_price, final_price, hash: last.txHash, ledger: last.ledger };
+      return { found: { round, outcome, start_price, final_price, hash: last.txHash, ledger: last.ledger }, through: latestLedger };
     }
   }
-  return null;
+  return { found: null, through: latestLedger };
 }
 
 /** The player's bets paid or lost lately, latest first, each with the transaction that settled it. */
