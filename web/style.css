@@ -128,6 +128,9 @@ header { position: absolute; inset: 0 0 auto; display: flex; align-items: baseli
 h1 { font-size: 1.15rem; font-weight: 500; }
 .balance { margin-left: auto; text-align: right; }
 .balance strong { margin-right: 0.8rem; font-size: 1.35rem; font-weight: 800; }
+.last-round { position: absolute; top: 3.3rem; left: var(--edge); right: var(--edge); font-size: 0.95rem; pointer-events: none; }
+.last-round b { font-weight: 800; }
+.last-round a { pointer-events: auto; font-weight: 600; }
 footer { position: absolute; left: var(--edge); right: var(--edge); bottom: 1rem; display: flex; gap: 1.5rem; color: var(--sky); pointer-events: none; }
 details { pointer-events: auto; }
 summary { cursor: pointer; font-weight: 600; }
@@ -145,14 +148,15 @@ summary { cursor: pointer; font-weight: 600; }
   .balance span { font-size: 0.8rem; }
 
   .side { width: auto; right: var(--edge); }
-  .sky .side { bottom: auto; top: 5.6rem; }
+  .last-round { top: 5.4rem; font-size: 0.85rem; }
+  .sky .side { bottom: auto; top: 9.2rem; }
   .night .side { top: calc(var(--amp) + 4.4rem); }
   .word { font-size: clamp(2.6rem, 14vw, 5rem); }
   .tick { font-size: 0.75rem; padding-right: 0.35rem; }
   .tick b { font-size: 0.95rem; }
 
   .waiting { left: auto; flex-direction: column; gap: 0.3rem; }
-  .sky .waiting { bottom: auto; top: 5.6rem; }
+  .sky .waiting { bottom: auto; top: 9.2rem; }
   .night .waiting { bottom: auto; top: calc(var(--amp) + 4.4rem); }
   .waiting button { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
   .waiting span { display: none; }

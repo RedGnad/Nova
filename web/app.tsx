@@ -1,5 +1,17 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { DOLLAR, openRound, Outcome, type PaidBet, payoutOf, resultAt, type Round, roomFor, Side, startPriceAt } from "../lib/nova.js";
+import {
+  DOLLAR,
+  openRound,
+  Outcome,
+  type PaidBet,
+  payoutOf,
+  resultAt,
+  type Round,
+  roomFor,
+  type Settlement,
+  Side,
+  startPriceAt,
+} from "../lib/nova.js";
 import { clock, countdown, dollars, price, shortDollars } from "./format.js";
 import { type Scene, sceneOf, Steps, usePastSteps } from "./horizon.js";
 import { type Nova, type Running, useNova } from "./use-nova.js";
@@ -113,6 +125,8 @@ function Game({ nova, running, error }: { nova: Nova; running: Running | null; e
           </span>
         </p>
       </header>
+
+      {!result && nova.lastSettled && <LastRound nova={nova} last={nova.lastSettled} now={now} />}
 
       {!result && (
         <div className="controls">
@@ -308,11 +322,28 @@ function useNewResult(nova: Nova): [Result | null, () => void] {
   return [bet && entry ? { bet, entry } : null, () => setBet(null)];
 }
 
+/** The latest round anybody played, so that a visitor sees a settlement before waiting for one of their own. */
+function LastRound({ nova, last, now }: { nova: Nova; last: Settlement; now: number }) {
+  const at = resultAt(last.round, nova.step);
+  const sameDay = new Date(at * 1000).toDateString() === new Date(now * 1000).toDateString();
+  const day = new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const prices =
+    last.start_price === 0n || last.final_price === 0n
+      ? "the oracle had no price"
+      : `${price(last.start_price)} to ${price(last.final_price)}`;
+  return (
+    <p className="last-round">
+      Last settled round, result {sameDay ? "at" : `on ${day} at`} {clock(at)}: <b>{outcomeText(last)}</b>, {prices}.{" "}
+      <SettlementLink nova={nova} hash={last.hash} />
+    </p>
+  );
+}
+
 const horizonOf = (entry: Round) =>
   entry.outcome === Outcome.Higher ? "higher" : entry.outcome === Outcome.Lower ? "lower" : "refunded";
 const winningHalf = (entry: Round) => (entry.outcome === Outcome.Lower ? Side.Lower : Side.Higher);
 
-function outcomeText(entry: Round): string {
+function outcomeText(entry: Pick<Round, "outcome">): string {
   if (entry.outcome === Outcome.Higher) return "Higher";
   if (entry.outcome === Outcome.Lower) return "Lower";
   return "Refunded";
@@ -328,7 +359,7 @@ function ResultText({ nova, result: { bet, entry }, close }: { nova: Nova; resul
       <p>{pricesText(entry)}</p>
       <p className="bar">
         <button className="strong" onClick={close}>Back to the open round</button>
-        <Settlement nova={nova} hash={bet.hash} />
+        <SettlementLink nova={nova} hash={bet.hash} />
       </p>
     </div>
   );
@@ -345,12 +376,12 @@ function PastResult({ nova, bet }: { nova: Nova; bet: PaidBet }) {
     <p>
       <b>{clock(bet.round)}</b> Bet {shortDollars(bet.stake)}, got {shortDollars(bet.amount)}.{" "}
       {entry && `${outcomeText(entry)}. ${pricesText(entry)} `}
-      <Settlement nova={nova} hash={bet.hash} />
+      <SettlementLink nova={nova} hash={bet.hash} />
     </p>
   );
 }
 
-function Settlement({ nova, hash }: { nova: Nova; hash: string }) {
+function SettlementLink({ nova, hash }: { nova: Nova; hash: string }) {
   if (!nova.network.explorerUrl) return null;
   return <a href={`${nova.network.explorerUrl}/tx/${hash}`} target="_blank" rel="noreferrer">See the settlement</a>;
 }

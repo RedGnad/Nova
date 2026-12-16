@@ -156,6 +156,45 @@ export interface PaidBet {
 
 /** The network only searches this many ledgers per request: about fourteen hours on testnet. */
 const EVENT_WINDOW = 10_000;
+const EVENTS_PER_PAGE = 200;
+
+/** One settlement of a round, as the contract announced it. */
+export interface Settlement {
+  round: number;
+  outcome: Outcome;
+  start_price: bigint;
+  final_price: bigint;
+  hash: string;
+  ledger: number;
+}
+
+/**
+ * The contract's latest settlement, newest window first. The network keeps events for about seven days: a contract
+ * nobody played on for longer has none to show. With `after`, only a settlement from that ledger on.
+ */
+export async function readLastSettlement(server: rpc.Server, network: Network, after = 0): Promise<Settlement | null> {
+  const { latestLedger, oldestLedger } = await server.getHealth();
+  const filters: rpc.Api.EventFilter[] = [
+    { type: "contract", contractIds: [network.nova], topics: [[xdr.ScVal.scvSymbol("settled").toXdr("base64"), "*"]] },
+  ];
+  const floor = Math.max(oldestLedger + 10, after);
+  for (let end = latestLedger; end >= floor; end -= EVENT_WINDOW) {
+    const start = Math.max(floor, end - EVENT_WINDOW + 1);
+    let page = await server.getEvents({ startLedger: start, endLedger: end, filters, limit: EVENTS_PER_PAGE });
+    let last = page.events.at(-1);
+    // A full page may hide later ones. Past this window there is nothing older to find: newer windows were empty.
+    while (page.events.length === EVENTS_PER_PAGE) {
+      page = await server.getEvents({ cursor: page.cursor, filters, limit: EVENTS_PER_PAGE });
+      last = page.events.at(-1) ?? last;
+    }
+    if (last) {
+      const { outcome, start_price, final_price } = scValToNative(last.value) as Omit<Settlement, "round" | "hash" | "ledger">;
+      const round = Number(scValToNative(last.topic[1]!) as bigint);
+      return { round, outcome, start_price, final_price, hash: last.txHash, ledger: last.ledger };
+    }
+  }
+  return null;
+}
 
 /** The player's bets paid or lost lately, latest first, each with the transaction that settled it. */
 export async function readPaidBets(server: rpc.Server, network: Network, player: string): Promise<PaidBet[]> {

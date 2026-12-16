@@ -12,12 +12,14 @@ import {
   type PaidBet,
   type PlayerView,
   readConfig,
+  readLastSettlement,
   readPaidBets,
   readPlayer,
   readPrice,
   readRounds,
   resultAt,
   type Round,
+  type Settlement,
   settleCall,
   type Side,
   startPriceAt,
@@ -30,6 +32,8 @@ const HELP_AFTER_SECONDS = 25;
 /** Oracle records behind the current time that the page draws. */
 const RECORDS_DRAWN = 8;
 const RESULTS_DETAILED = 10;
+/** How often the page looks for a settlement newer than the one it shows. */
+const LAST_SETTLEMENT_MS = 10_000;
 
 export interface Running {
   step: string;
@@ -50,6 +54,8 @@ export interface Nova {
   prices: Map<number, bigint>;
   /** Null until read once: what is added later has just happened. */
   paid: PaidBet[] | null;
+  /** The contract's latest settlement, whoever played: null when there is none in the last seven days. */
+  lastSettled: Settlement | null;
   create: () => void;
   recover: () => void;
   bet: (round: number, side: Side, amount: bigint) => void;
@@ -71,6 +77,7 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
   const [rounds, setRounds] = useState<Map<number, Round>>(new Map());
   const [prices, setPrices] = useState<Map<number, bigint>>(new Map());
   const [paid, setPaid] = useState<PaidBet[] | null>(null);
+  const [lastSettled, setLastSettled] = useState<Settlement | null>(null);
   const [running, setRunning] = useState<Running | null>({ step: "Reaching Stellar", since: Date.now() });
   const [error, setError] = useState<string | null>(null);
   const viewRef = useRef<PlayerView | null>(null);
@@ -172,6 +179,25 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
     };
   }, [base, refresh, address]);
 
+  useEffect(() => {
+    if (!base) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let alive = true;
+    let known: Settlement | null = null;
+    const look = async () => {
+      const found = await readLastSettlement(base.server, base.network, known ? known.ledger + 1 : 0).catch(
+        (reason: Error) => (console.warn("Last settlement:", reason.message), null),
+      );
+      if (found && alive) setLastSettled((known = found));
+      if (alive) timer = setTimeout(look, LAST_SETTLEMENT_MS);
+    };
+    void look();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [base]);
+
   const act = useCallback(
     async (action: (account: PlayerAccount) => Promise<void>) => {
       if (!base) return;
@@ -205,6 +231,7 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
       rounds,
       prices,
       paid,
+      lastSettled,
       create: () => void act((account) => account.create(report)),
       recover: () => void act((account) => account.recover(report)),
       bet: (round, side, amount) =>
