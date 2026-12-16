@@ -7,6 +7,7 @@ import {
   Operation,
   rpc,
   scValToNative,
+  SorobanDataBuilder,
   Transaction,
   TransactionBuilder,
   xdr,
@@ -76,13 +77,16 @@ export async function send(
   passphrase: string,
   payer: Keypair,
   operation: xdr.Operation,
+  /** The ledger entries concerned, for the operations that cannot name them. */
+  entries?: xdr.LedgerKey[],
 ): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
     const source = await server.getAccount(payer.publicKey());
-    const raw = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
+    const builder = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
       .addOperation(operation)
-      .setTimeout(60)
-      .build();
+      .setTimeout(60);
+    if (entries) builder.setSorobanData(new SorobanDataBuilder().setReadOnly(entries).build());
+    const raw = builder.build();
     const simulation = await server.simulateTransaction(raw);
     if (rpc.Api.isSimulationError(simulation)) throw chainError(simulation.error);
     const transaction = rpc.assembleTransaction(raw, simulation).build() as Transaction;

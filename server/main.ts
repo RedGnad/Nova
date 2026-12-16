@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { rpc } from "@stellar/stellar-sdk";
+import { Keypair, rpc } from "@stellar/stellar-sdk";
 import type { Network } from "../lib/network.js";
 import { readConfig } from "../lib/nova.js";
 import { readKey } from "../scripts/home.js";
@@ -30,7 +30,8 @@ const TYPES: Record<string, string> = {
 const networkFile = process.env.NOVA_NETWORK_FILE ?? fileURLToPath(new URL("../networks/testnet.json", import.meta.url));
 const network = JSON.parse(await readFile(networkFile, "utf8")) as Network;
 const port = Number(process.env.PORT ?? 4300);
-/** Set on a host that serves the public: it listens to the outside, and a proxy in front names the visitor. */
+const LARGEST_UPLOAD = 256 * 1024;
+/** Set on our host only: the server listens to the outside, and Railway's proxy names the visitor in X-Real-IP. */
 const isPublic = process.env.NOVA_PUBLIC === "1";
 const server = new rpc.Server(network.rpcUrl, { allowHttp: network.name === "local" });
 const payer = await choosePayer();
@@ -50,7 +51,7 @@ createServer(async (incoming, outgoing) => {
   console.log(`  Fees paid by ${payer.label}\n`);
 });
 
-const { terms } = await readConfig(server, network);
+const { terms } = await untilAnswered(() => readConfig(server, network));
 if (network.madeUpPrices) startFeed(network, payer, Number(terms.step));
 const settler = new Settler(server, network, payer, Number(terms.step));
 for (;;) {
@@ -58,18 +59,31 @@ for (;;) {
   await new Promise((resolve) => setTimeout(resolve, SETTLE_EVERY_MS));
 }
 
+/** A host gives up on a server that stops too often: one that starts while Stellar is away waits for it instead. */
+async function untilAnswered<T>(ask: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await ask();
+    } catch (error) {
+      console.error("Stellar does not answer, trying again:", (error as Error).message.slice(0, 300));
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_EVERY_MS));
+    }
+  }
+}
+
 function visitorOf(incoming: IncomingMessage): string {
-  const forwarded = isPublic ? incoming.headers["x-forwarded-for"]?.toString().split(",").at(-1)?.trim() : undefined;
-  return forwarded ?? incoming.socket.remoteAddress ?? "unknown";
+  const named = isPublic ? incoming.headers["x-real-ip"]?.toString() : undefined;
+  return named ?? incoming.socket.remoteAddress ?? "unknown";
 }
 
 async function choosePayer(): Promise<Payer> {
-  const { NOVA_RELAY_KEY, NOVA_RELAY_KEY_FILE, NOVA_PAYER_FILE } = process.env;
+  const { NOVA_RELAY_KEY, NOVA_RELAY_KEY_FILE, NOVA_PAYER_FILE, NOVA_PAYER_SECRET } = process.env;
   const relayKey =
     NOVA_RELAY_KEY ??
     (NOVA_RELAY_KEY_FILE ? (JSON.parse(await readFile(NOVA_RELAY_KEY_FILE, "utf8")) as { apiKey: string }).apiKey : null);
   const hosted = relayKey ? new HostedPayer(relayKey) : null;
-  const account = NOVA_PAYER_FILE ? new AccountPayer(server, network, readKey(NOVA_PAYER_FILE)) : null;
+  const key = NOVA_PAYER_SECRET ? Keypair.fromSecret(NOVA_PAYER_SECRET) : NOVA_PAYER_FILE ? readKey(NOVA_PAYER_FILE) : null;
+  const account = key ? new AccountPayer(server, network, key) : null;
   if (hosted && account) return new FallbackPayer(hosted, account);
   const only = hosted ?? account;
   if (!only) throw new Error("Nobody pays the fees: set NOVA_PAYER_FILE or NOVA_RELAY_KEY_FILE, or use npm start");
@@ -78,7 +92,12 @@ async function choosePayer(): Promise<Payer> {
 
 async function toRequest(incoming: IncomingMessage): Promise<Request> {
   const chunks: Buffer[] = [];
-  for await (const chunk of incoming) chunks.push(chunk as Buffer);
+  let size = 0;
+  for await (const chunk of incoming) {
+    size += (chunk as Buffer).length;
+    if (size > LARGEST_UPLOAD) throw new Error("Upload refused: too large");
+    chunks.push(chunk as Buffer);
+  }
   const url = new URL(incoming.url ?? "/", `http://localhost:${port}`);
   const body = incoming.method === "POST" ? Buffer.concat(chunks) : undefined;
   return new Request(url, { method: incoming.method ?? "GET", ...(body ? { body } : {}) });
