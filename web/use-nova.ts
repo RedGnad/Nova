@@ -27,6 +27,9 @@ import { PlayerAccount } from "./player.js";
 const REFRESH_MS = 2_000;
 /** The server settles rounds. When it has not done so after this long, the page does it. */
 const HELP_AFTER_SECONDS = 25;
+/** Oracle records behind the current time that the page draws. */
+const RECORDS_DRAWN = 8;
+const RESULTS_DETAILED = 10;
 
 export interface Running {
   step: string;
@@ -45,9 +48,8 @@ export interface Nova {
   rounds: Map<number, Round>;
   /** Oracle records already published, by timestamp. */
   prices: Map<number, bigint>;
-  paid: PaidBet[];
-  running: Running | null;
-  error: string | null;
+  /** Null until read once: what is added later has just happened. */
+  paid: PaidBet[] | null;
   create: () => void;
   recover: () => void;
   bet: (round: number, side: Side, amount: bigint) => void;
@@ -68,10 +70,11 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
   const [view, setView] = useState<PlayerView | null>(null);
   const [rounds, setRounds] = useState<Map<number, Round>>(new Map());
   const [prices, setPrices] = useState<Map<number, bigint>>(new Map());
-  const [paid, setPaid] = useState<PaidBet[]>([]);
+  const [paid, setPaid] = useState<PaidBet[] | null>(null);
   const [running, setRunning] = useState<Running | null>({ step: "Reaching Stellar", since: Date.now() });
   const [error, setError] = useState<string | null>(null);
   const viewRef = useRef<PlayerView | null>(null);
+  const paidRef = useRef<PaidBet[]>([]);
   const pricesRef = useRef(prices);
   const helped = useRef(new Map<number, number>());
 
@@ -117,24 +120,28 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
 
     const nextView = player ? await readPlayer(server, network, player) : null;
     const mine = nextView?.bets.map((bet) => Number(bet.round)) ?? [];
-    const wanted = [...new Set([open, open - step, open - 2 * step, ...mine])];
-    setRounds(await readRounds(server, network, wanted));
 
     const hadBets = viewRef.current?.bets.length ?? 0;
     const first = viewRef.current === null;
+    const readPaid = player !== null && (first || mine.length < hadBets);
+    if (readPaid) paidRef.current = await readPaidBets(server, network, player);
     viewRef.current = nextView;
+
+    const live = [...new Set([open, open - step, open - 2 * step, ...mine])];
+    const results = paidRef.current.slice(0, RESULTS_DETAILED).map((bet) => bet.round);
+    setRounds(await readRounds(server, network, [...new Set([...live, ...results])]));
     setView(nextView);
-    if (player && (first || (nextView?.bets.length ?? 0) < hadBets)) setPaid(await readPaidBets(server, network, player));
+    if (readPaid) setPaid(paidRef.current);
 
     // Records never change once published: each is read once.
-    const due = wanted.flatMap((round) => [startPriceAt(round, step), resultAt(round, step)]).filter((at) => at <= now);
-    let grown: Map<number, bigint> | null = null;
-    for (const at of new Set(due)) {
-      if (pricesRef.current.has(at)) continue;
-      const price = await readPrice(server, network, config.asset, at);
-      if (price !== null) (grown ??= new Map(pricesRef.current)).set(at, price);
-    }
-    if (grown) {
+    const latest = open - step;
+    const drawn = Array.from({ length: RECORDS_DRAWN }, (_, back) => latest - back * step);
+    const due = new Set([...drawn, ...mine.flatMap((round) => [startPriceAt(round, step), resultAt(round, step)])]);
+    const unread = [...due].filter((at) => at <= now && !pricesRef.current.has(at));
+    const read = await Promise.all(unread.map((at) => readPrice(server, network, config.asset, at)));
+    if (read.some((price) => price !== null)) {
+      const grown = new Map(pricesRef.current);
+      unread.forEach((at, index) => read[index] !== null && grown.set(at, read[index]!));
       pricesRef.current = grown;
       setPrices(grown);
     }
@@ -198,8 +205,6 @@ export function useNova(): { nova: Nova | null; running: Running | null; error: 
       rounds,
       prices,
       paid,
-      running,
-      error,
       create: () => void act((account) => account.create(report)),
       recover: () => void act((account) => account.recover(report)),
       bet: (round, side, amount) =>

@@ -1,0 +1,176 @@
+/* One style: the horizon. Sky above, night below, orange only for the player's money, white for what can be touched. */
+
+@property --horizon {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+:root {
+  --sky: #cfeafb;
+  --night: #0b1b45;
+  --money: #ff6a2b;
+  --edge: clamp(1rem, 3vw, 2.5rem);
+  --amp: clamp(64px, 17vh, 150px);
+  --left: 42%;
+  --even: 50%;
+  font-family: "Archivo Variable", sans-serif;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--night);
+  background: var(--sky);
+}
+
+* { box-sizing: border-box; margin: 0; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--money); outline-offset: 2px; }
+b, strong, .word, .brand { font-stretch: 125%; font-variant-numeric: tabular-nums; }
+
+.stage {
+  --horizon: var(--even);
+  position: relative;
+  height: 100dvh;
+  min-height: 560px;
+  overflow: hidden;
+  transition: --horizon 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.stage[data-horizon="loading"] { --horizon: 100%; }
+.stage[data-horizon="higher"] { --horizon: 84%; }
+.stage[data-horizon="lower"] { --horizon: 26%; }
+.stage[data-horizon="refunded"] { --horizon: 66%; }
+@media (hover: hover) {
+  .stage[data-open]:has(.sky .tap:hover) { --horizon: calc(var(--even) + 3%); }
+  .stage[data-open]:has(.night .tap:hover) { --horizon: calc(var(--even) - 3%); }
+}
+
+.half { position: absolute; left: 0; right: 0; overflow: hidden; }
+.sky { top: 0; height: var(--horizon); background: var(--sky); color: var(--night); }
+.night { top: var(--horizon); bottom: 0; background: var(--night); color: var(--sky); }
+.tap { position: absolute; inset: 0; width: 100%; }
+.tap:focus-visible { outline-offset: -6px; }
+
+.line { position: absolute; left: 0; right: 0; top: calc(var(--horizon) - 2px); height: 4px; background: #fff; pointer-events: none; }
+.line.unknown { background: repeating-linear-gradient(90deg, #fff 0 14px, transparent 14px 24px); }
+
+/* The words */
+.word { font-weight: 800; font-size: clamp(3rem, min(8vw, 17vh), 9rem); line-height: 0.95; letter-spacing: -0.035em; margin-left: -0.06em; }
+.side { position: absolute; left: var(--edge); width: calc(var(--left) - var(--edge)); pointer-events: none; }
+.sky .side { bottom: 3.25rem; }
+.night .side { top: 5.5rem; }
+.stage:not([data-open]) .side > .word { opacity: 0.45; }
+
+/* The drawing */
+.chart { position: absolute; left: var(--left); right: var(--edge); pointer-events: none; }
+.sky .chart { bottom: 0; }
+.night .chart { top: 0; }
+.steps { position: relative; height: var(--amp); overflow: hidden; }
+.flat, .riser { position: absolute; background: currentColor; }
+.flat { height: 4px; }
+.sky .flat { margin-bottom: -2px; }
+.night .flat { margin-top: -2px; }
+.riser { width: 4px; margin-left: -2px; }
+.last { position: absolute; padding: 0.6rem 0; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.target {
+  position: absolute; height: 62%; display: grid; place-items: center;
+  border: 2px dashed currentColor; opacity: 0.4;
+  font-size: 1.35rem; font-weight: 800; font-stretch: 125%;
+}
+.sky .target { border-bottom: 0; }
+.night .target { border-top: 0; }
+.target.staked { background: var(--money); color: var(--night); border: 0; opacity: 1; }
+.sky .target.staked { transform-origin: bottom; animation: grow 500ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.night .target.staked { transform-origin: top; animation: grow 500ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes grow { from { transform: scaleY(0); } }
+
+.track { position: absolute; top: var(--horizon); left: var(--left); right: var(--edge); pointer-events: none; }
+.now { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #fff; border: 4px solid var(--night); }
+
+.tick { position: absolute; top: 0; padding: calc(var(--amp) + 0.4rem) 0.6rem 0 0; border-right: 2px solid currentColor; text-align: right; font-size: 0.85rem; white-space: nowrap; }
+.tick b { display: block; font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+
+/* The player's bets in play */
+.waiting { position: absolute; left: var(--left); right: var(--edge); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; padding: 0; list-style: none; pointer-events: none; }
+.sky .waiting { bottom: calc(var(--amp) + 1rem); }
+.night .waiting { bottom: 4rem; }
+.waiting button { pointer-events: auto; padding: 0.5rem 0.8rem; background: var(--money); color: var(--night); font-weight: 600; }
+.waiting button[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
+.waiting b { margin-left: 0.7rem; }
+
+/* What can be touched, on the horizon */
+.controls { position: absolute; left: var(--edge); top: calc(var(--horizon) - 1.6rem); width: calc(var(--left) - var(--edge) - 1.5rem); color: var(--sky); }
+.bar { display: flex; flex-wrap: wrap; align-items: stretch; width: fit-content; padding: 0; border: 0; background: #fff; color: var(--night); }
+.bar button, .bar a, .bar span, .bar.wait { min-height: 3.2rem; display: flex; align-items: center; padding: 0 1.1rem; font-weight: 600; }
+.bar .strong { background: var(--night); color: #fff; box-shadow: inset 0 0 0 3px #fff; }
+.bar.wait { gap: 0.8rem; }
+.bar legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bar label { position: relative; cursor: pointer; }
+.bar input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.bar span { font-stretch: 125%; font-weight: 700; }
+.bar input:checked + span { background: var(--money); }
+.bar input:disabled + span { opacity: 0.3; }
+.bar input:focus-visible + span { outline: 3px solid var(--night); outline-offset: -5px; }
+.note { margin-top: 0.6rem; max-width: 34rem; }
+.note[role="alert"] { width: fit-content; padding: 0.5rem 0.8rem; background: #fff; color: var(--night); font-weight: 600; overflow-wrap: anywhere; }
+
+/* The result */
+.result { display: grid; gap: 0.8rem; pointer-events: auto; animation: arrive 500ms 350ms both; }
+.result .word { font-size: clamp(3.5rem, min(11vw, 26vh), 13rem); }
+.result .gain { font-size: clamp(1.3rem, 2.4vw, 2rem); font-weight: 600; white-space: nowrap; }
+.night .side:has(.result) { top: calc(var(--amp) + 1rem); }
+.result mark { background: var(--money); color: var(--night); padding: 0.1em 0.35em; font-weight: 800; font-stretch: 125%; }
+@keyframes arrive { from { opacity: 0; transform: translateY(1.5rem); } }
+
+/* The edges of the screen */
+header { position: absolute; inset: 0 0 auto; display: flex; align-items: baseline; gap: 1.5rem; padding: 1rem var(--edge); pointer-events: none; }
+.brand { font-weight: 800; font-size: 1.35rem; }
+h1 { font-size: 1.15rem; font-weight: 500; }
+.balance { margin-left: auto; text-align: right; }
+.balance strong { margin-right: 0.8rem; font-size: 1.35rem; font-weight: 800; }
+footer { position: absolute; left: var(--edge); right: var(--edge); bottom: 1rem; display: flex; gap: 1.5rem; color: var(--sky); pointer-events: none; }
+details { pointer-events: auto; }
+summary { cursor: pointer; font-weight: 600; }
+.panel { position: absolute; left: 0; bottom: 2.2rem; display: grid; gap: 0.7rem; width: min(34rem, 100%); max-height: 60vh; overflow: auto; padding: 1.2rem; background: #fff; color: var(--night); z-index: 1; }
+
+.loading { position: absolute; left: var(--edge); bottom: var(--edge); display: grid; gap: 1rem; }
+
+@media (max-width: 799px) {
+  :root { --left: var(--edge); --amp: clamp(56px, 11vh, 100px); --even: 46%; }
+  .stage { min-height: 620px; }
+  header { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding-block: 0.8rem; }
+  h1 { grid-area: 2 / 1; font-size: 0.95rem; }
+  .balance { grid-area: 1 / 2 / span 2; }
+  .balance strong { display: block; margin: 0; }
+  .balance span { font-size: 0.8rem; }
+
+  .side { width: auto; right: var(--edge); }
+  .sky .side { bottom: auto; top: 5.6rem; }
+  .night .side { top: calc(var(--amp) + 4.4rem); }
+  .word { font-size: clamp(2.6rem, 14vw, 5rem); }
+  .tick { font-size: 0.75rem; padding-right: 0.35rem; }
+  .tick b { font-size: 0.95rem; }
+
+  .waiting { left: auto; flex-direction: column; gap: 0.3rem; }
+  .sky .waiting { bottom: auto; top: 5.6rem; }
+  .night .waiting { bottom: auto; top: calc(var(--amp) + 4.4rem); }
+  .waiting button { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  .waiting span { display: none; }
+
+  .controls { top: auto; bottom: 3.2rem; right: var(--edge); width: auto; display: flex; flex-direction: column-reverse; gap: 0.5rem; }
+  .controls .bar:not(.wait) { width: 100%; flex-wrap: nowrap; }
+  .controls .bar button { padding: 0 0.8rem; font-size: 0.95rem; line-height: 1.15; text-align: left; }
+  .bar label { flex: 1; }
+  .bar span { padding: 0; justify-content: center; }
+  .note { margin: 0; font-size: 0.9rem; }
+
+  .sky .side:has(.result) { top: auto; bottom: calc(var(--amp) + 1.5rem); }
+  .night .side:has(.result) { top: calc(var(--amp) + 1.5rem); }
+  .result .gain { white-space: normal; }
+  .result .bar { flex-wrap: nowrap; }
+  .result .bar button, .result .bar a { padding: 0 0.8rem; font-size: 0.95rem; line-height: 1.15; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, .stage { transition: none !important; animation: none !important; }
+}

@@ -15,6 +15,7 @@
     "local": "node scripts/start.mjs local"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@simplewebauthn/browser": "^13.3.0",
     "@stellar/stellar-sdk": "^17.5.0",
     "react": "^19.3.1",
