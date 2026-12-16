@@ -36,18 +36,21 @@ button.link { color: var(--chalk-2); text-decoration: underline; text-align: lef
 .kv dt.sub { color: var(--chalk-3); padding-left: 12px; font-size: 13px; }
 .kv dd.sub { color: var(--chalk-2); }
 
-/* The last round settled, on arrival: one line per market. */
-.last-round { margin: 28px 0; }
-.last-markets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.last-markets li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; font-size: 14px; }
-.last-markets .what { color: var(--chalk-2); }
+/* The last round settled, on arrival: on the grid of the cards below, one line per market on a phone. */
+.last-round { margin: 28px 0 40px; }
+.last-markets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.last-markets li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.last-markets .what { color: var(--chalk); font-weight: 600; }
+.last-markets .prices { flex-basis: 100%; font-size: 12.5px; color: var(--chalk-2); }
 @media (max-width: 700px) {
-  .last-markets li { grid-template-columns: 80px minmax(0, 1fr); }
-  .last-markets li > :last-child { grid-column: 2; }
+  .last-markets { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .last-markets li { display: grid; grid-template-columns: 72px auto minmax(0, 1fr); gap: 10px; }
+  .last-markets .prices { flex-basis: auto; text-align: right; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* The amount of a request, as large as the mockup's; the field's own small text stays small. */
-.field .field-input { font-size: 20px; color: var(--chalk); }
+.field .field-input { font-size: 20px; color: var(--chalk); min-width: 0; }
+.field input { width: 0; }
 /* Both sides of a seat, spaced as in a ride's head. */
 .sides { display: inline-flex; align-items: center; gap: 6px; }
 .sides .mono + .tag { margin-left: 4px; }

@@ -374,6 +374,7 @@ export interface SettledEvent {
   time: number;
   outcomes: Outcome[];
   hash: string;
+  ledger: number;
   ledgerClosedAt: string;
 }
 
@@ -383,14 +384,14 @@ const EVENTS_PER_PAGE = 200;
 
 /**
  * One event of the contract, from ledger `from` (or as far back as the network keeps, about seven days) to now,
- * oldest first, and the last ledger searched: the next read starts after it. `topics` are those after the name,
- * `null` for any.
+ * oldest first, and the last ledger searched: the next read starts after it. `topics` are those after the name:
+ * an address, a time, or `null` for any.
  */
 export async function readEvents(
   server: rpc.Server,
   network: HouseNetwork,
   name: string,
-  topics: (string | null)[],
+  topics: (string | number | null)[],
   from = 0,
 ): Promise<{ events: rpc.Api.EventResponse[]; through: number }> {
   const { latestLedger, oldestLedger } = await server.getHealth();
@@ -401,7 +402,13 @@ export async function readEvents(
       topics: [
         [
           xdr.ScVal.scvSymbol(name).toXdr("base64"),
-          ...topics.map((topic) => (topic === null ? "*" : address(topic).toXdr("base64"))),
+          ...topics.map((topic) =>
+            topic === null
+              ? "*"
+              : typeof topic === "number"
+                ? nativeToScVal(topic, { type: "u64" }).toXdr("base64")
+                : address(topic).toXdr("base64"),
+          ),
         ],
       ],
     },
@@ -437,6 +444,7 @@ export function toSettled(event: rpc.Api.EventResponse): SettledEvent {
     time: Number(scValToNative(event.topic[1]!) as bigint),
     outcomes: value.outcomes as Outcome[],
     hash: event.txHash,
+    ledger: event.ledger,
     ledgerClosedAt: event.ledgerClosedAt,
   };
 }

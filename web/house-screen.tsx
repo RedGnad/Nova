@@ -1,6 +1,6 @@
 /** The house: what it holds and risks, round by round, your share, and a deposit or a withdrawal in one tap. */
 import { useState } from "react";
-import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../../lib/house.js";
+import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../lib/house.js";
 import { Bars, Cell, useNow } from "./blocks.js";
 import { changeSince, houseOver, pricedAt, resultParts, resultsPerRound, sinceStart } from "./derive.js";
 import { clock, countdown, day, dollars, minutes, net, percent, shareValue, shares as shareText } from "./format.js";
@@ -65,10 +65,11 @@ export function HouseScreen({ house }: { house: House }) {
               <span className="small faint">test dollars</span>
             </div>
             <div>
-              <span className="label">One share</span>
-              <span className="figure">{shareValue(value)}</span>
-              <span className={`small ${sinceStartRatio > 0 ? "money" : "faint"}`}>{percent(sinceStartRatio)} since start</span>
-              <span className="small faint">$100 put in at the start: {dollars((100n * DOLLAR * value) / VALUE_ONE)} now</span>
+              <span className="label">$100 put in on {day(started)}</span>
+              <span className={`figure${value > VALUE_ONE ? " money" : ""}`}>{dollars((100n * DOLLAR * value) / VALUE_ONE)}</span>
+              <span className="small faint">
+                {percent(sinceStartRatio)} · one share {shareValue(value)}
+              </span>
             </div>
             <div>
               <span className="label">Worst drop</span>
@@ -112,9 +113,9 @@ export function HouseScreen({ house }: { house: House }) {
               <dd className={state.totals.house_result > 0n ? "money" : undefined}>
                 {net(state.totals.house_result)} · {percent(sinceStartRatio)}
               </dd>
-              <dt className="sub">from demo accounts run by Nova</dt>
+              <dt className="sub">{resultParts(state.totals).demo < 0n ? "Paid to demo accounts run by Nova" : "Won from demo accounts run by Nova"}</dt>
               <dd className="sub">{net(resultParts(state.totals).demo)}</dd>
-              <dt className="sub">from everyone else</dt>
+              <dt className="sub">{resultParts(state.totals).others < 0n ? "Paid to everyone else" : "Won from everyone else"}</dt>
               <dd className="sub">{net(resultParts(state.totals).others)}</dd>
               <dt>Rounds the house lost, last 4 hours</dt>
               <dd>

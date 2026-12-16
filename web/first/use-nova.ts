@@ -1,8 +1,8 @@
 /** Everything the page knows, kept up to date from the chain. */
 import { Config as SdkConfig, rpc } from "@stellar/stellar-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChainError } from "../lib/chain.js";
-import type { Network } from "../lib/network.js";
+import { ChainError } from "../../lib/chain.js";
+import type { Network } from "../../lib/network.js";
 import {
   type Config,
   NovaError,
@@ -23,8 +23,8 @@ import {
   settleCall,
   type Side,
   startPriceAt,
-} from "../lib/nova.js";
-import { PlayerAccount } from "./player.js";
+} from "../../lib/nova.js";
+import { PlayerAccount } from "../player.js";
 
 const REFRESH_MS = 2_000;
 /** The server settles rounds. When it has not done so after this long, the page does it. */

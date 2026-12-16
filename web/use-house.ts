@@ -1,7 +1,7 @@
 /** Everything the page knows about the second contract, kept up to date from the chain. */
 import { Config as SdkConfig, rpc } from "@stellar/stellar-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChainError } from "../../lib/chain.js";
+import { ChainError } from "../lib/chain.js";
 import {
   type Account,
   type AccountView,
@@ -25,9 +25,9 @@ import {
   toPaid,
   toSettled,
   withdrawCall,
-} from "../../lib/house.js";
-import type { Network } from "../../lib/network.js";
-import { PlayerAccount } from "../player.js";
+} from "../lib/house.js";
+import type { Network } from "../lib/network.js";
+import { PlayerAccount } from "./player.js";
 
 const REFRESH_MS = 3_000;
 /** Records read per market: the oracle answers nothing above 20 (testnet, 16 Dec 2026), and gives one more. */
@@ -71,6 +71,8 @@ export interface House {
   times: Map<number, Time>;
   records: Map<string, OracleRecord[]>;
   settlements: Map<number, SettledEvent>;
+  /** Who staked the last settled time, read from its payments; null until read. */
+  lastStakes: LastStakes | null;
   /** The player's paid bets of the last seven days, oldest first; null until read once. */
   paid: PaidEvent[] | null;
   board: Board | null;
@@ -81,6 +83,15 @@ export interface House {
   deposit: (amount: bigint) => Promise<Done | null>;
   withdraw: (shares: bigint) => Promise<Done | null>;
   clearError: () => void;
+}
+
+/** The stakes of one settled time: all of them, and those of the demo accounts run by Nova. */
+export interface LastStakes {
+  time: number;
+  total: bigint;
+  demo: bigint;
+  /** False while some seats are not paid yet: the split then covers only those paid. */
+  complete: boolean;
 }
 
 interface Base {
@@ -250,6 +261,33 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     return repeat(true, look, EVENTS_MS);
   }, [base]);
 
+  // ---- Who staked the last settled time: its payments name each account ----
+  const [lastStakes, setLastStakes] = useState<LastStakes | null>(null);
+  let lastTime: number | null = null;
+  for (const [time, entry] of times) if (entry.settled_at !== 0n && (lastTime === null || time > lastTime)) lastTime = time;
+  const lastEntry = lastTime === null ? undefined : times.get(lastTime);
+  const lastLedger = lastTime === null ? undefined : settlements.get(lastTime)?.ledger;
+  const lastPaid = lastEntry?.paid;
+  useEffect(() => {
+    if (!base || lastTime === null || lastLedger === undefined || lastPaid === undefined) return;
+    let current = true;
+    void (async () => {
+      const { events } = await readEvents(base.server, base.target, "paid", [null, lastTime], lastLedger);
+      const demos = new Set(base.network.demoAccounts ?? []);
+      let total = 0n;
+      let demo = 0n;
+      for (const paid of events.map(toPaid)) {
+        const staked = [...paid.higher, ...paid.lower].reduce((sum, one) => sum + one, 0n);
+        total += staked;
+        if (demos.has(paid.account)) demo += staked;
+      }
+      if (current) setLastStakes({ time: lastTime, total, demo, complete: events.length === lastPaid && lastPaid === lastEntry?.seats });
+    })().catch((reason: Error) => console.warn(reason.message));
+    return () => {
+      current = false;
+    };
+  }, [base, lastTime, lastLedger, lastPaid, lastEntry?.seats]);
+
   useEffect(() => {
     if (!base || !address) {
       setPaid(null);
@@ -349,6 +387,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       times,
       records,
       settlements,
+      lastStakes: lastStakes?.time === lastTime ? lastStakes : null,
       paid,
       board,
       loadBoard,

@@ -1,5 +1,5 @@
 /** One market: its last average, the last hour in blocks, its recent rounds, and the bet on the open round. */
-import { Outcome, Side } from "../../lib/house.js";
+import { Outcome, Side } from "../lib/house.js";
 import { openTime, Past, Ride, SideTag, Steps, useNow } from "./blocks.js";
 import { openBets, outcomeOf } from "./derive.js";
 import { clock, clockSeconds, countdown, nameOf, price } from "./format.js";

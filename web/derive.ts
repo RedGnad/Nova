@@ -13,7 +13,7 @@ import {
   type Totals,
   VALUE_ONE,
   valueOf,
-} from "../../lib/house.js";
+} from "../lib/house.js";
 import { backOf, type RideBet } from "./blocks.js";
 
 const BPS = 10_000n;

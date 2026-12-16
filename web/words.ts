@@ -2,8 +2,8 @@
  * Durations and the oracle's name as the network has them: five-minute records from Reflector on testnet,
  * 30 seconds and made-up prices on a local network. Every sentence that names one is written from these.
  */
-import type { HouseConfig } from "../../lib/house.js";
-import type { Network } from "../../lib/network.js";
+import type { HouseConfig } from "../lib/house.js";
+import type { Network } from "../lib/network.js";
 
 const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const count = (n: number) => NUMBERS[n] ?? String(n);

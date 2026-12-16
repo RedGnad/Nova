@@ -5,7 +5,7 @@
  * minutes. There is no live price here, because the oracle has none.
  */
 import { useEffect, useState } from "react";
-import { resultAt, Side, startPriceAt } from "../lib/nova.js";
+import { resultAt, Side, startPriceAt } from "../../lib/nova.js";
 import { price, priceNumber } from "./format.js";
 
 export interface Scene {

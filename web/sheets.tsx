@@ -1,5 +1,5 @@
 /** The sheets a bet opens: the wait while it goes, the second fingerprint once, and the bet placed. */
-import { payoutOf, Side } from "../../lib/house.js";
+import { payoutOf, Side } from "../lib/house.js";
 import { Cell, openTime, useNow } from "./blocks.js";
 import { clock, countdown, day, dollars, nameOf, shortDollars } from "./format.js";
 import type { House, Running } from "./use-house.js";

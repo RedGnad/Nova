@@ -1,6 +1,6 @@
 /** The pieces every screen is built from: the five-minute block, a bet riding its three blocks, the charts. */
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { type HouseConfig, type OracleRecord, Outcome, payoutOf, Side, type Time } from "../../lib/house.js";
+import { type HouseConfig, type OracleRecord, Outcome, payoutOf, Side, type Time } from "../lib/house.js";
 import { clock, countdown, dollars, nameOf, net, price, shortDollars } from "./format.js";
 
 // ---- Time ----
@@ -160,7 +160,7 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
         ))}
       </div>
       {bet.paid && ending ? (
-        <Landed ending={ending} stake={stake} back={bet.paid.back} link={link} />
+        <Landed ending={ending} stake={stake} back={bet.paid.back} link={link} both={both ? { bet, outcome: round?.outcome } : undefined} />
       ) : now >= finalAt ? (
         <div className="ride-foot">
           <span>
@@ -185,13 +185,40 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
   );
 }
 
-/** A result, net, with what came back under it. Only a win moves and takes the money colour. */
-export function Landed({ ending, stake, back, link }: { ending: Ending; stake: bigint; back: bigint; link: string | null }) {
+/**
+ * A result, net, with what came back under it. Only a gain moves and takes the money colour. A bet on both sides
+ * says which side won and paid, and which stake stays in the house.
+ */
+export function Landed({
+  ending,
+  stake,
+  back,
+  link,
+  both,
+}: {
+  ending: Ending;
+  stake: bigint;
+  back: bigint;
+  link: string | null;
+  both?: { bet: Pick<RideBet, "higher" | "lower">; outcome: Outcome | undefined };
+}) {
   const see = link ? (
     <a href={link} target="_blank" rel="noreferrer">
       See the settlement ↗
     </a>
   ) : null;
+  if (both && (both.outcome === Outcome.Higher || both.outcome === Outcome.Lower)) {
+    const [won, lost] = both.outcome === Outcome.Higher ? ["Higher", "Lower"] : ["Lower", "Higher"];
+    const kept = both.outcome === Outcome.Higher ? both.bet.lower : both.bet.higher;
+    return (
+      <div className={`landed ${back > stake ? "won" : "lost"}`}>
+        <span className={back > stake ? "paid" : "quiet"}>{net(back - stake)}</span>
+        <span>
+          {won} won and paid {dollars(back)}. Your {dollars(kept)} on {lost} stays in the house. {see}
+        </span>
+      </div>
+    );
+  }
   if (ending === "won") {
     return (
       <div className="landed won">

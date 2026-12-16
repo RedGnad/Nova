@@ -1,7 +1,7 @@
 /** Play: the clock, the stake, the three markets, the bets in play; and the welcome a visitor sees instead. */
-import { DOLLAR, Outcome, payoutOf, Side, VALUE_ONE } from "../../lib/house.js";
+import { DOLLAR, Outcome, payoutOf, Side, VALUE_ONE } from "../lib/house.js";
 import { Tick } from "./app.js";
-import { openTime, Ride, type RideContext, Sides, Steps, useNow } from "./blocks.js";
+import { openTime, Ride, type RideBet, type RideContext, Sides, SideTag, Steps, useNow } from "./blocks.js";
 import { capOf, changeSince, houseOver, openBets, paidBets, resultParts, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, percent, price, shortDollars } from "./format.js";
 import type { House } from "./use-house.js";
@@ -10,6 +10,7 @@ import { betweenShort, duration, moveLimit, oracleWords, refundReason } from "./
 export const STAKES = [1n, 5n, 10n, 25n, 50n];
 /** A paid bet stays on Play this long after its result, so that it can resolve in place. */
 const LANDED_SECONDS = 10 * 60;
+const DAY = 24 * 3600;
 
 export interface BetProps {
   house: House;
@@ -43,6 +44,7 @@ export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
       <div className="cols">
         <div className="stack">
           <Tick house={house} />
+          {next ? null : landed.length > 0 ? <LastLanded house={house} bet={landed[0]!} /> : null}
           {next ? (
             <a className="next" href="#/you">
               <Sides bet={next} short />
@@ -64,9 +66,9 @@ export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
         </div>
 
         <aside className="stack">
-          <section className="panel">
+          <section className="panel" id="in-play">
             <div className="panel-head">
-              <h2 className="title">In play</h2>
+              <h2 className="title">{open.length === 0 && rides.length > 0 ? "Your last results" : "In play"}</h2>
               <span className="label">
                 {rides.length === 0
                   ? "No bets yet"
@@ -87,6 +89,26 @@ export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
         </aside>
       </div>
     </main>
+  );
+}
+
+/** On a phone, the strip at the top once the next result is in: the newest settled bet, net, leading to its ride. */
+function LastLanded({ house, bet }: { house: House; bet: RideBet }) {
+  const back = bet.paid?.back ?? 0n;
+  const stake = bet.higher + bet.lower;
+  return (
+    <a
+      className="next"
+      href="#/"
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("in-play")?.scrollIntoView({ behavior: "smooth" });
+      }}
+    >
+      <Sides bet={bet} short />
+      <span>Result: {nameOf(house.config.markets[bet.market]!)}</span>
+      <span className={`eta${back > stake ? " money" : ""}`}>{net(back - stake)}</span>
+    </a>
   );
 }
 
@@ -211,26 +233,52 @@ function MarketCard({ house, market, stake, choose }: { house: House; market: nu
   );
 }
 
-/** What the house won or lost on one settled time, in words. */
-function houseWords(staked: bigint, result: bigint): string {
-  if (staked === 0n) return "Nobody bet on it";
-  if (result > 0n) return `The house won ${dollars(result)}`;
-  if (result < 0n) return `The house lost ${dollars(-result)}`;
-  return "The house neither won nor lost";
+/**
+ * Who staked a settled time and what the house won or lost on it. Stakes of the demo accounts run by Nova are named,
+ * read from the time's payments.
+ */
+function stakeWords(house: House, time: number, staked: bigint, result: bigint): string {
+  if (staked === 0n) return "Nobody bet on it.";
+  const outcome = result > 0n ? `The house won ${dollars(result)}.` : result < 0n ? `The house lost ${dollars(-result)}.` : "The house neither won nor lost.";
+  const split = house.lastStakes?.time === time ? house.lastStakes : null;
+  if (!split) return `${dollars(staked)} staked, reading by whom. ${outcome}`;
+  if (!split.complete) return `${dollars(staked)} staked, demo accounts included. ${outcome}`;
+  if (split.demo === 0n) return `${dollars(staked)} staked. ${outcome}`;
+  if (split.demo === staked) return `Demo accounts run by Nova staked ${dollars(staked)}. ${outcome}`;
+  return `${dollars(staked)} staked, ${dollars(split.demo)} of it by demo accounts. ${outcome}`;
 }
 
-/** The last time settled, all three markets, what the house won or lost on it, with its transaction. */
+/** A settled market's outcome as a tag; the arrow alone on a phone. */
+function OutcomeTag({ outcome, why }: { outcome: Outcome; why: string }) {
+  if (outcome === Outcome.Higher || outcome === Outcome.Lower) {
+    const side = outcome === Outcome.Higher ? Side.Higher : Side.Lower;
+    return (
+      <>
+        <span className="hide-phone">
+          <SideTag side={side} />
+        </span>
+        <span className="hide-desk">
+          <SideTag side={side} short />
+        </span>
+      </>
+    );
+  }
+  return <span className="tag plain">Stakes back · {why}</span>;
+}
+
+/** The last time settled, all three markets, who staked it and what the house won or lost, with its transaction. */
 export function LastResult({ house, panel }: { house: House; panel?: boolean }) {
   const latest = latestSettled(house);
   if (latest === null) return null;
   const entry = house.times.get(latest)!;
   const settlement = house.settlements.get(latest);
   const staked = entry.rounds.reduce((sum, round) => sum + round.higher + round.lower, 0n);
+  const why = (index: number) => refundReason(entry.rounds[index]!.start_price, entry.rounds[index]!.final_price, house.config);
   const outcomeOf = (index: number) => {
     const round = entry.rounds[index]!;
     if (round.outcome === Outcome.Higher) return <span className="up">Higher</span>;
     if (round.outcome === Outcome.Lower) return <span className="down">Lower</span>;
-    return <span>{refundReason(round.start_price, round.final_price, house.config)}, stakes returned</span>;
+    return <span>{why(index)}, stakes returned</span>;
   };
   const link =
     settlement && house.network.explorerUrl ? (
@@ -253,17 +301,16 @@ export function LastResult({ house, panel }: { house: House; panel?: boolean }) 
             return (
               <li key={market}>
                 <span className="what">{nameOf(market)}</span>
-                <span>{outcomeOf(index)}</span>
-                <span className="mono small faint">
-                  {round.start_price > 0n && round.final_price > 0n ? `${price(round.start_price, market)} → ${price(round.final_price, market)}` : ""}
+                <OutcomeTag outcome={round.outcome} why={why(index)} />
+                <span className="prices mono">
+                  {round.start_price > 0n && round.final_price > 0n ? `${price(round.start_price, market)} → ${price(round.final_price, market)}` : "no price"}
                 </span>
               </li>
             );
           })}
         </ul>
-        <p className={`small${entry.house_result > 0n ? " money" : ""}`} style={{ marginTop: 12 }}>
-          {houseWords(staked, entry.house_result)}
-          {staked > 0n ? `, on ${dollars(staked)} staked` : ""}. {link}
+        <p className="small rule-top" style={{ marginTop: 16 }}>
+          {stakeWords(house, latest, staked, entry.house_result)} {link}
         </p>
       </section>
     );
@@ -277,7 +324,7 @@ export function LastResult({ house, panel }: { house: House; panel?: boolean }) 
           {nameOf(house.config.markets[index]!)} {outcomeOf(index)}
         </span>
       ))}
-      . {houseWords(staked, entry.house_result)}. {link}
+      . {stakeWords(house, latest, staked, entry.house_result)} {link}
     </p>
   );
 }
@@ -298,11 +345,15 @@ export function HouseCard({ house }: { house: House }) {
         Test dollars. Seeded by Nova with {shortDollars(state.totals.seeded)}.
       </p>
       <dl className="kv" style={{ margin: "18px 0" }}>
-        <dt>Last 24 hours</dt>
-        <dd className={day && day.result > 0n ? "money" : undefined}>
-          {day ? net(day.result) : "$0.00"}
-          {before !== undefined ? ` · ${percent(changeSince(state, before))}` : ""}
-        </dd>
+        {house.now() - Number(state.totals.started) >= DAY ? (
+          <>
+            <dt>Last 24 hours</dt>
+            <dd className={day && day.result > 0n ? "money" : undefined}>
+              {day ? net(day.result) : "$0.00"}
+              {before !== undefined ? ` · ${percent(changeSince(state, before))}` : ""}
+            </dd>
+          </>
+        ) : null}
         <dt>Worst drop since start</dt>
         <dd>{percent(-Number(state.totals.worst_drop_ppm) / 1e6)}</dd>
         <ResultRows house={house} />
@@ -322,16 +373,16 @@ export function HouseCard({ house }: { house: House }) {
   );
 }
 
-/** The house's result since the start and its two parts: what demo accounts run by Nova lost, and everyone else. */
+/** The house's result since the start and its two parts, each named by what the house did: won from, or paid to. */
 export function ResultRows({ house }: { house: House }) {
   const parts = resultParts(house.state.totals);
   return (
     <>
       <dt>Result since start</dt>
-      <dd className={parts.total > 0n ? "money" : undefined}>{net(parts.total)}</dd>
-      <dt className="sub">from demo accounts</dt>
+      <dd>{net(parts.total)}</dd>
+      <dt className="sub">{parts.demo < 0n ? "Paid to demo accounts run by Nova" : "Won from demo accounts run by Nova"}</dt>
       <dd className="sub">{net(parts.demo)}</dd>
-      <dt className="sub">from everyone else</dt>
+      <dt className="sub">{parts.others < 0n ? "Paid to everyone else" : "Won from everyone else"}</dt>
       <dd className="sub">{net(parts.others)}</dd>
     </>
   );

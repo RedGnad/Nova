@@ -1,5 +1,5 @@
 /** You: the balance, every settled bet net, the bets in play, and what the account can and cannot do. */
-import { Kind, valueOf, worth } from "../../lib/house.js";
+import { Kind, valueOf, worth } from "../lib/house.js";
 import { endingOf, Ride, Sides, stakeOf, useNow } from "./blocks.js";
 import { openBets, paidBets } from "./derive.js";
 import { clock, day, dollars, nameOf, net, shortAddress, shortPrice } from "./format.js";

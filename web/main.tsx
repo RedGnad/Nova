@@ -1,8 +1,8 @@
-import "@fontsource-variable/archivo/wdth.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.js";
-import "./style.css";
+import "./nova.css";
+import "./app.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
