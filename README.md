@@ -1,9 +1,15 @@
 # Nova
 
-Will bitcoin, solana or stellar end higher or lower ten minutes from now? Bet on it in one tap, or be the house that
-takes the other side of every bet. Nova is for anyone who wants to try a market settled by a public oracle, with no
-wallet, no seed phrase and no fee. The [Reflector](https://reflector.network) oracle on Stellar sets both prices of a
-round: nobody signs the result, and anyone can trigger the settlement.
+**Everyone bets against the house. Here, you can be the house.**
+
+Will bitcoin, solana or stellar end higher or lower ten minutes from now? A player bets on it in one tap. A depositor
+puts dollars in the house, which takes the other side of every bet, and shares what it wins or loses. The
+[Reflector](https://reflector.network) oracle on Stellar sets both prices of a round: nobody signs the result, and
+anyone can trigger the settlement.
+
+**Who it is for.** People who already place short bets on prices, and people who want to earn on their dollars and
+accept that the house can lose. Neither needs a wallet, a seed phrase or a fee. Whether holders of dollars on Stellar
+would use it is not established: nobody but us has played yet.
 
 **What is staged.** It runs on Stellar testnet with test dollars: numbers inside the contract, worth nothing. Nova,
 the operator, seeded the house with 300,000 test dollars, as a depositor like any other. Three demo accounts run by
@@ -58,6 +64,14 @@ Bets close before the start price begins to form, because someone watching the l
 If the oracle is missing a price, the round waits 30 minutes, then refunds everyone. A final price more than 10 % away
 from the start, up or down, refunds that market's round: one of the two records is taken as wrong.
 
+**The oracle's guards**, all in the contract:
+
+| If the price is | Then |
+|---|---|
+| stale | it is refused: a record must carry the exact time expected |
+| absent or zero | the round waits 30 minutes, then refunds |
+| wildly different | a move past 10 % refunds. The largest in 60 days of five-minute averages, rebuilt from public candles, was 4.9 % |
+
 ## The house
 
 Every bet is against the house. Anyone can put test dollars in it and receives shares; a share is worth the house's
@@ -65,8 +79,30 @@ money divided by its shares. A deposit or a withdrawal gets its price once the r
 nobody picks the moment of their price. The house can lose: it pays winners from its own balance. The most it can
 lose on the rounds closing at one time is capped at 0.5 % of its free money.
 
-The transactions that show it on testnet (wins, losses, refunds, deposits, withdrawals, a full side) are in
+## Proven on testnet
+
+| What | Transaction |
+|---|---|
+| The live server settles a round on the public contract; the house loses 1.40 | [10d2cd05](https://stellar.expert/explorer/testnet/tx/10d2cd05303875e38b7b891fe8d500cc781e06c9dff66c199a3e5321b8298851) |
+| One call settles bitcoin, solana and stellar, then prices a waiting deposit | [7f4a74b1](https://stellar.expert/explorer/testnet/tx/7f4a74b1e852ca681c1d45c2801daa4a07768c27e2c92323297b5cb9c8c8878c) |
+| A withdrawal is accepted while the operator has paused the game | [a46615bd](https://stellar.expert/explorer/testnet/tx/a46615bd71890a269b07f4c12b2467fd190011df5f62b64765644f08cc717109) |
+| That withdrawal gets its price at the next settlement | [0a378496](https://stellar.expert/explorer/testnet/tx/0a378496747b503389e1b44ab4e10d19e21163ccd787609ff015c362dce084a1) |
+| A full side takes a bet again after a bet on the other side | [1e3224a9](https://stellar.expert/explorer/testnet/tx/1e3224a9e793749db2ef73d98facab9eefd256cafb93fc79f7e8d545a8949d57) |
+| The oracle has no price: every stake comes back | [10f83410](https://stellar.expert/explorer/testnet/tx/10f834100c57b75eab9c6cebe069825e7a9568a93939a058d68756098b227b3b) |
+| The oracle has dropped its records: every stake comes back | [25085af5](https://stellar.expert/explorer/testnet/tx/25085af514061dc562631273d6ea2a6be451251fea988fa7be2907bd72b42329) |
+
+The first ran on the public contract. The next four ran on a separate proof contract, so that our own tests do not
+count in the public house's results. The two refunds ran on the first version's contract. Details, and more proofs:
 [the notes](the notes).
+
+## Limits
+
+- One price source. A wrong record that moves the price by less than 10 % is not seen; the cap bounds what it costs.
+- The refund of a move past 10 % is shown by the tests, not on testnet: the real oracle has not produced one.
+- The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal.
+- One person can open several accounts, so the leaderboard can be gamed.
+- If testnet is reset, everything is erased. `npm run local` does not depend on it.
+- Not audited.
 
 ## What is where
 
@@ -88,4 +124,4 @@ A first version, one market against a pool of our own, ran from 14 to 16 Dec 202
 Its code left the repository after its last round was paid; commit `1773165` is the last that holds it.
 
 Built on [smart-account-kit](https://github.com/stellar/smart-account-kit) and OpenZeppelin's account contracts. The
-kit describes itself as unaudited integration software, and Nova's own contract has not been audited.
+kit describes itself as unaudited integration software.
