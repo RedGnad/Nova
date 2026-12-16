@@ -1,0 +1,33 @@
+/* What the page adds to the agreed mockup styles (nova.css): real buttons, a real field, an error. */
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.45; }
+.market-head { text-decoration: none; color: inherit; }
+.segmented button { height: 38px; display: grid; place-items: center; border-radius: 6px; font-weight: 560; color: var(--chalk-2); }
+.segmented button.on { background: var(--surface); color: var(--chalk); box-shadow: 0 0 0 1px var(--rule); }
+.small-seg button { height: 32px; font-size: 13px; }
+.chip.off { pointer-events: none; }
+.bet { cursor: pointer; text-align: left; }
+span.bet { cursor: default; }
+.field { cursor: text; }
+.field-input { display: flex; align-items: center; gap: 2px; flex: 1; }
+.field input { flex: 1; min-width: 0; font: inherit; color: var(--chalk); background: transparent; border: 0; outline: none; }
+.field button.link { font-family: var(--mono); font-size: 12px; color: var(--chalk-2); text-decoration: underline; }
+button.link { color: var(--chalk-2); text-decoration: underline; text-align: left; padding: 0; }
+.landed { flex-wrap: wrap; }
+.toast { position: fixed; z-index: 10; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--raised); border: 1px solid var(--rule); border-left: 3px solid var(--chalk); border-radius: var(--r-control); }
+.toast p { font-size: 14px; }
+@media (max-width: 700px) {
+  .toast { bottom: 96px; }
+}
+/* The mockup's tall buttons run past their panel at 1440 px: here the line under the side wraps instead. */
+.bets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.bet { min-width: 0; }
+.bet.tall small { white-space: normal; line-height: 1.3; }
+/* The fixed bet bar of a market holds the two buttons side by side. */
+.stickybet > .bets { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  /* The mockup's 26 px bitcoin price runs out of its cell at 390 px. */
+  .figures > div { min-width: 0; }
+  .figures .big .figure { font-size: 20px; }
+  .stickybet .bet.tall { height: 56px; }
+}

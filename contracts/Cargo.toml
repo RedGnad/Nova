@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["nova", "stand-in-oracle"]
+members = ["nova", "house", "stand-in-oracle"]
 
 [workspace.package]
 version = "0.1.0"

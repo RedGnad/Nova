@@ -5,10 +5,10 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Address, Keypair, rpc, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { simulate } from "../lib/chain.js";
 import type { Network } from "../lib/network.js";
-import { createContract, createNova, type Deployer, uploadWasm, wasmFile } from "./contracts.js";
+import { createContract, createNova, type Deployer, openHouse, uploadWasm, wasmFile } from "./contracts.js";
 
 const IMAGE = "stellar/quickstart:v696-b1691.1-testing";
 const CONTAINER = "nova-local";
@@ -85,12 +85,15 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
   const ed25519Verifier = await createContract(deployer, await uploadWasm(deployer, wasmFile("ed25519_verifier")));
   const oracle = await createContract(deployer, await uploadWasm(deployer, wasmFile("stand_in_oracle")), [
     Address.fromString(payer.publicKey()).toScVal(),
+    nativeToScVal(STEP_SECONDS, { type: "u64" }),
   ]);
   const nova = await createNova(deployer, await uploadWasm(deployer, wasmFile("nova")), {
     oracle,
     asset: "BTC",
     step: STEP_SECONDS,
   });
+  // The second version: three markets and a house, whose demo accounts this machine's server plays.
+  const { house, demoAccounts } = await openHouse(deployer, { oracle, step: STEP_SECONDS, demoRunner: payer.publicKey() }, () => {});
   return {
     name: "local",
     label: "Local network",
@@ -104,6 +107,9 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
     accountWasmHash,
     webauthnVerifier,
     ed25519Verifier,
+    house,
+    demoAccounts,
+    demoRunner: payer.publicKey(),
   };
 });
 

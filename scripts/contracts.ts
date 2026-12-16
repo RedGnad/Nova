@@ -2,8 +2,9 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Address, hash, type Keypair, nativeToScVal, Operation, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, hash, type Keypair, nativeToScVal, Operation, rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { confirm, send } from "../lib/chain.js";
+import { MARKETS, openDemoCall, seedCall, topUpCall } from "../lib/house.js";
 import { DOLLAR } from "../lib/nova.js";
 
 export interface Deployer {
@@ -68,4 +69,65 @@ export function createNova(
     terms,
     i128(POOL),
   ]);
+}
+
+/** The second version's rules (docs/design.md, page 4, validated on 16 Dec 2026). Only the step depends on the network. */
+const CAP_BPS = 50n;
+export const HOUSE_SEED = 300_000n * DOLLAR;
+
+export function createHouse(
+  deployer: Deployer,
+  wasmHash: string,
+  { oracle, markets, step, demoRunner }: { oracle: string; markets: readonly string[]; step: number; demoRunner: string },
+): Promise<string> {
+  // The fields of a contract struct travel in the alphabetical order of their names.
+  const terms = xdr.ScVal.scvMap(
+    Object.entries({
+      cap_bps: i128(CAP_BPS),
+      max_bet: i128(MAX_BET),
+      min_bet: i128(MIN_BET),
+      payout_bps: i128(PAYOUT_BPS),
+      step: nativeToScVal(step, { type: "u64" }),
+      welcome: i128(WELCOME),
+    }).map(([name, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(name), val })),
+  );
+  return createContract(deployer, wasmHash, [
+    Address.fromString(deployer.payer.publicKey()).toScVal(),
+    Address.fromString(demoRunner).toScVal(),
+    Address.fromString(oracle).toScVal(),
+    xdr.ScVal.scvVec(markets.map((market) => xdr.ScVal.scvSymbol(market))),
+    terms,
+  ]);
+}
+
+const DEMO_ACCOUNTS = 3;
+const DEMO_TOP_UP = 10_000n * DOLLAR;
+
+/**
+ * Puts a house on a network with the deployer as its operator: seeds it with 300,000 test dollars, opens the demo
+ * accounts and tops them up. A demo account is only a name in the contract: an address nobody holds a key for, whose
+ * bets `demoRunner` signs.
+ */
+export async function openHouse(
+  deployer: Deployer,
+  { oracle, step, demoRunner }: { oracle: string; step: number; demoRunner: string },
+  log: (line: string) => void,
+): Promise<{ house: string; demoAccounts: string[] }> {
+  const wasmHash = await uploadWasm(deployer, wasmFile("house"));
+  log(`Code uploaded: ${wasmHash}`);
+  const house = await createHouse(deployer, wasmHash, { oracle, markets: MARKETS, step, demoRunner });
+  log(`Contract: ${house}`);
+  const target = { passphrase: deployer.passphrase, house };
+  const run = async (what: string, func: xdr.HostFunction) => {
+    const sent = await send(deployer.server, deployer.passphrase, deployer.payer, Operation.invokeHostFunction({ func, auth: [] }));
+    await confirm(deployer.server, sent);
+    log(`${what}: ${sent}`);
+  };
+  await run("Seed of 300,000 test dollars", seedCall(target, HOUSE_SEED));
+  const demoAccounts = Array.from({ length: DEMO_ACCOUNTS }, () => StrKey.encodeContract(randomBytes(32)));
+  for (const demo of demoAccounts) {
+    await run(`Demo account ${demo}`, openDemoCall(target, demo));
+    await run(`Top-up of ${demo}`, topUpCall(target, demo, DEMO_TOP_UP));
+  }
+  return { house, demoAccounts };
 }

@@ -1,0 +1,6 @@
+probe CCPZA7AEK2QGUG6NDTZ3LRUKVSTGCHA3HXT5P2IXH7VO3T47AOS3KRK2, round of 2026-12-16T14:55:00.000Z
+seats 0: instructions 5324492 (1.3 %), entries 10 (2.5 %), written 5 (2.5 %), disk read 0 B (0.0 %), written 1492 B (1.1 %), resource fee 0.0016 XLM, records found 6 of 6
+seats 20: instructions 13539362 (3.4 %), entries 50 (12.5 %), written 45 (22.5 %), disk read 0 B (0.0 %), written 16532 B (12.5 %), resource fee 0.0093 XLM, records found 6 of 6
+seats 40: instructions 24621187 (6.2 %), entries 90 (22.5 %), written 85 (42.5 %), disk read 0 B (0.0 %), written 31572 B (23.9 %), resource fee 0.0171 XLM, records found 6 of 6
+seats 60: instructions 38381148 (9.6 %), entries 130 (32.5 %), written 125 (62.5 %), disk read 0 B (0.0 %), written 46612 B (35.3 %), resource fee 0.0250 XLM, records found 6 of 6
+sent with 20 seats: 9ad4fc3163932a2fd3c29677cc7c97d18a076cb71bd30952b6a54b630c50a448, charged 0.0087 XLM

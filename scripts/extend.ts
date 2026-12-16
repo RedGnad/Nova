@@ -27,6 +27,8 @@ const entries: [string, xdr.LedgerKey][] = [
   ["Fingerprint verifier, its code", codeOf("webauthn_verifier")],
   ["Second key verifier", new Contract(testnet.ed25519Verifier).getFootprint()],
   ["Second key verifier, its code", codeOf("ed25519_verifier")],
+  ["House, the second version", new Contract(testnet.house).getFootprint()],
+  ["House, its code", codeOf("house")],
 ];
 
 for (const [name, key] of entries) {

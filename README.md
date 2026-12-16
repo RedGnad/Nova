@@ -26,7 +26,8 @@ npm run local
 npm start
 ```
 
-Both commands install what they need, then open the game at http://localhost:4300. On the first run, `npm start` makes
+Both commands install what they need, then open the game at http://localhost:4300. The second version, three markets
+and a house anyone can put test dollars in, is being built: with either command it opens at http://localhost:4300/next/. On the first run, `npm start` makes
 a testnet account on your machine (`.nova/payer.json`) and fills it from the network's free faucet: it pays the network
 fees of your game, so the player never does.
 

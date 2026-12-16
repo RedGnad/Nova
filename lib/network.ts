@@ -14,4 +14,8 @@ export interface Network {
   accountWasmHash: string;
   webauthnVerifier: string;
   ed25519Verifier: string;
+  /** Nova's second contract, its demo accounts and the address that signs their bets: absent until deployed. */
+  house?: string;
+  demoAccounts?: string[];
+  demoRunner?: string;
 }

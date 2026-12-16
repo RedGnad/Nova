@@ -30,9 +30,11 @@ export class PlayerAccount {
   address: string | null = null;
   private secondKey: SecondKey | null = null;
 
+  /** `contract` is the one contract the second key may call: the first contract unless told otherwise. */
   constructor(
     private readonly network: Network,
     private readonly server: rpc.Server,
+    private readonly contract: string = network.nova,
   ) {
     // A local network starts empty each time: its accounts must not be mistaken for those of the last one.
     this.storage = new IndexedDBStorage(`nova-account-${network.name === "local" ? network.nova : network.name}`);
@@ -141,7 +143,7 @@ export class PlayerAccount {
       const made = await makeKeys();
       const signer = signerOf(made, this.network.ed25519Verifier).signer;
       const change = await this.kit.rules.add(
-        createCallContractContext(this.network.nova),
+        createCallContractContext(this.contract),
         "Nova bets",
         [signer],
         new Map(),
@@ -150,7 +152,7 @@ export class PlayerAccount {
       const hash = await this.submitChange(change);
       const { returnValue } = await confirm(this.server, hash);
       const rule = scValToNative(returnValue!) as { id: number };
-      this.secondKey = { ...made, player, nova: this.network.nova, ruleId: rule.id, validUntil };
+      this.secondKey = { ...made, player, nova: this.contract, ruleId: rule.id, validUntil };
     }
     await saveSecondKey(this.secondKey);
   }
@@ -162,11 +164,20 @@ export class PlayerAccount {
   }
 
   /** No fingerprint: the second key signs. Returns the hash of the confirmed transaction. */
-  async bet(round: number, side: Side, amount: bigint, report: Report): Promise<string> {
+  bet(round: number, side: Side, amount: bigint, report: Report): Promise<string> {
+    report("Placing your bet on Stellar");
+    return this.signed(betCall(this.network, this.requireAddress(), round, side, amount));
+  }
+
+  /** The last ledger at which the second key still signs, or null when there is none. */
+  get secondKeyUntil(): number | null {
+    return this.secondKey?.validUntil ?? null;
+  }
+
+  /** Any call of the second key's contract, signed by that key with no fingerprint, sent and confirmed. */
+  async signed(func: xdr.HostFunction): Promise<string> {
     const key = this.secondKey;
     if (!key) throw new Error("One-tap bets are not allowed yet");
-    report("Placing your bet on Stellar");
-    const func = betCall(this.network, this.requireAddress(), round, side, amount);
     const simulation = await simulate(this.server, this.network.passphrase, func);
     const asked = simulation.result!.auth[0]!;
     const signed = await signAuthEntryWithSigners(asked, [signerOf(key, this.network.ed25519Verifier)], {
@@ -201,7 +212,7 @@ export class PlayerAccount {
 
   private async connected(address: string | null): Promise<void> {
     this.address = address;
-    this.secondKey = address ? ((await loadSecondKey(address, this.network.nova)) ?? null) : null;
+    this.secondKey = address ? ((await loadSecondKey(address, this.contract)) ?? null) : null;
   }
 
   private requireAddress(): string {
