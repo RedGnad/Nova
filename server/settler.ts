@@ -42,7 +42,12 @@ export class Settler {
           moved.push(round);
         } catch (error) {
           const code = error instanceof ChainError ? error.contractCode : undefined;
-          if (code === undefined || !HARMLESS.includes(code)) {
+          if (code !== undefined && HARMLESS.includes(code)) continue;
+          // Several servers may watch the same contract, and the slower one sees its transaction fail.
+          const entry = (await readRounds(this.server, this.network, [round])).get(round);
+          if (entry && entry.outcome !== Outcome.Open && entry.paid === entry.seats) {
+            console.log(`Round ${new Date(round * 1000).toISOString()}: already settled by somebody else`);
+          } else {
             console.error(`Round ${round} not settled, trying again:`, (error as Error).message.slice(0, 300));
           }
         }
