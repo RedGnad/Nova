@@ -1,0 +1,25 @@
+create             SUCCESS total 17900 fee XLM 0.0373 instr 3048885 payer GCNJB6 ro/rw 4 5
+rule-probe         SUCCESS total 17147 fee XLM 0.1283 instr 7638913 payer GCNJB6 ro/rw 9 8
+call               SUCCESS total 12012 fee XLM 0.1539 instr 3607094 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 3937 fee XLM 0.0140 instr 3631659 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 7026 fee XLM 0.0140 instr 3643442 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 3316 fee XLM 0.0140 instr 3655226 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 6974 fee XLM 0.0140 instr 3667009 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 3007 fee XLM 0.0140 instr 3678794 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 5950 fee XLM 0.0140 instr 3690578 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 3803 fee XLM 0.0140 instr 3702361 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 6877 fee XLM 0.0140 instr 3714145 payer GCNJB6 ro/rw 11 3
+call               SUCCESS total 3291 fee XLM 0.0140 instr 3725930 payer GCNJB6 ro/rw 11 3
+call-after-reload  SUCCESS total 3525 fee XLM 0.0140 instr 3737713 payer GCNJB6 ro/rw 11 3
+call-after-reload  SUCCESS total 4991 fee XLM 0.0140 instr 3749497 payer GCNJB6 ro/rw 11 3
+call-after-reload  SUCCESS total 4984 fee XLM 0.0140 instr 3761280 payer GCNJB6 ro/rw 11 3
+renew              SUCCESS total 14584 fee XLM 0.0012 instr 6199649 payer GCNJB6 ro/rw 8 2
+call-after-renew   SUCCESS total 2631 fee XLM 0.0140 instr 3773064 payer GCNJB6 ro/rw 11 3
+rule-token         SUCCESS total 14068 fee XLM 0.0604 instr 7655227 payer GCNJB6 ro/rw 11 6
+call-with-token    SUCCESS total 3891 fee XLM 0.1441 instr 5259923 payer GCNJB6 ro/rw 13 6
+call-with-token    SUCCESS total 4514 fee XLM 0.0276 instr 5305135 payer GCNJB6 ro/rw 13 6
+call-with-token    SUCCESS total 5454 fee XLM 0.0276 instr 5328703 payer GCNJB6 ro/rw 13 6
+page polls   { n: 12, min: 2631, median: 3847, max: 5454 }
+relay waits  { n: 5, min: 5950, median: 6974, max: 12012 }
+wallet balance, stroops 99949999985n
+ledgers left: wallet instance 518399 | rule 0 517763 | rule 1 517765

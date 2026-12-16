@@ -1,0 +1,14 @@
+instance {
+  lastModified: 6269589,
+  liveUntil: 6788001,
+  lifeAtLastWrite: 518413,
+  left: 517424
+}
+temporary absent
+persistent {
+  lastModified: 6269599,
+  liveUntil: 6788001,
+  lifeAtLastWrite: 518403,
+  left: 517424
+}
+code { lastModified: 6269587, liveUntil: 6788001, left: 517424 }

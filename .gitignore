@@ -1,0 +1,8 @@
+node_modules/
+dist/
+contracts/target/
+test_snapshots/
+.nova/
+.env*
+.vercel/
+.DS_Store

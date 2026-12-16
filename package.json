@@ -1,0 +1,33 @@
+{
+  "name": "nova",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "operator-key": "tsx scripts/operator-key.ts",
+    "deploy": "tsx scripts/deploy.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "cargo test --manifest-path contracts/Cargo.toml -p nova",
+    "start": "node scripts/start.mjs",
+    "local": "node scripts/start.mjs local"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "smart-account-kit": "^0.11.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,95 @@
+/**
+ * The server a clone runs: the built page, the relay, and the settler.
+ * Which network and who pays come from the environment, set by scripts/start.mjs or scripts/local.ts.
+ */
+import { readFile } from "node:fs/promises";
+import { createServer, type IncomingMessage } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { rpc } from "@stellar/stellar-sdk";
+import type { Network } from "../lib/network.js";
+import { readConfig } from "../lib/nova.js";
+import { readKey } from "../scripts/home.js";
+import { createApi } from "./api.js";
+import { AccountPayer, FallbackPayer, HostedPayer, type Payer } from "./payer.js";
+import { Settler } from "./settler.js";
+import { startFeed } from "./stand-in-feed.js";
+
+const SETTLE_EVERY_MS = 4_000;
+const PAGE = fileURLToPath(new URL("../dist/", import.meta.url));
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".png": "image/png",
+  ".json": "application/json",
+};
+
+const networkFile = process.env.NOVA_NETWORK_FILE ?? fileURLToPath(new URL("../networks/testnet.json", import.meta.url));
+const network = JSON.parse(await readFile(networkFile, "utf8")) as Network;
+const port = Number(process.env.PORT ?? 4300);
+/** Set on a host that serves the public: it listens to the outside, and a proxy in front names the visitor. */
+const isPublic = process.env.NOVA_PUBLIC === "1";
+const server = new rpc.Server(network.rpcUrl, { allowHttp: network.name === "local" });
+const payer = await choosePayer();
+const handle = createApi(server, network, payer);
+
+createServer(async (incoming, outgoing) => {
+  try {
+    const response = (await handle(await toRequest(incoming), visitorOf(incoming))) ?? (await page(incoming.url ?? "/"));
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    console.error(error);
+    outgoing.writeHead(500).end();
+  }
+}).listen(port, isPublic ? "0.0.0.0" : "127.0.0.1", () => {
+  console.log(`\n  Nova on ${network.label}: http://localhost:${port}`);
+  console.log(`  Fees paid by ${payer.label}\n`);
+});
+
+const { terms } = await readConfig(server, network);
+if (network.madeUpPrices) startFeed(network, payer, Number(terms.step));
+const settler = new Settler(server, network, payer, Number(terms.step));
+for (;;) {
+  await settler.run().catch((error: Error) => console.error("Settler:", error.message.slice(0, 300)));
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_EVERY_MS));
+}
+
+function visitorOf(incoming: IncomingMessage): string {
+  const forwarded = isPublic ? incoming.headers["x-forwarded-for"]?.toString().split(",").at(-1)?.trim() : undefined;
+  return forwarded ?? incoming.socket.remoteAddress ?? "unknown";
+}
+
+async function choosePayer(): Promise<Payer> {
+  const { NOVA_RELAY_KEY, NOVA_RELAY_KEY_FILE, NOVA_PAYER_FILE } = process.env;
+  const relayKey =
+    NOVA_RELAY_KEY ??
+    (NOVA_RELAY_KEY_FILE ? (JSON.parse(await readFile(NOVA_RELAY_KEY_FILE, "utf8")) as { apiKey: string }).apiKey : null);
+  const hosted = relayKey ? new HostedPayer(relayKey) : null;
+  const account = NOVA_PAYER_FILE ? new AccountPayer(server, network, readKey(NOVA_PAYER_FILE)) : null;
+  if (hosted && account) return new FallbackPayer(hosted, account);
+  const only = hosted ?? account;
+  if (!only) throw new Error("Nobody pays the fees: set NOVA_PAYER_FILE or NOVA_RELAY_KEY_FILE, or use npm start");
+  return only;
+}
+
+async function toRequest(incoming: IncomingMessage): Promise<Request> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of incoming) chunks.push(chunk as Buffer);
+  const url = new URL(incoming.url ?? "/", `http://localhost:${port}`);
+  const body = incoming.method === "POST" ? Buffer.concat(chunks) : undefined;
+  return new Request(url, { method: incoming.method ?? "GET", ...(body ? { body } : {}) });
+}
+
+async function page(url: string): Promise<Response> {
+  const path = normalize(decodeURIComponent(new URL(url, "http://localhost").pathname));
+  const file = path === "/" ? "index.html" : path;
+  const body = await readFile(join(PAGE, file)).catch(() => null);
+  if (!body) return new Response("Not found", { status: 404 });
+  return new Response(new Uint8Array(body), {
+    headers: { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream" },
+  });
+}
