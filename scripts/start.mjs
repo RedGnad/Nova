@@ -3,7 +3,7 @@
  * Plain Node with no package, because on a fresh clone nothing is installed yet.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -21,7 +21,13 @@ function run(label, command, args) {
   console.log(`  done in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 }
 
-if (!existsSync(`${root}/node_modules/tsx`)) run("Installing the packages", "npm", ["ci", "--no-audit", "--no-fund"]);
+/** On a fresh clone, and again when an update of the repository brought other packages. */
+function packagesAreMissing() {
+  const installed = statSync(`${root}/node_modules/.package-lock.json`, { throwIfNoEntry: false });
+  return !installed || installed.mtimeMs < statSync(`${root}/package-lock.json`).mtimeMs;
+}
+
+if (packagesAreMissing()) run("Installing the packages", "npm", ["ci", "--no-audit", "--no-fund"]);
 run("Building the page", "npx", ["vite", "build", "--logLevel", "error"]);
 
 const script = process.argv[2] === "local" ? "scripts/local.ts" : "scripts/testnet.ts";

@@ -13,8 +13,13 @@ export const dollars = (units: bigint) => `$${(Number(units) / Number(DOLLAR)).t
 /** Drops the cents when there are none. */
 export const shortDollars = (units: bigint) => dollars(units).replace(/\.00$/, "");
 
+/** With the seconds when the time does not fall on a minute: rounds are that short on the local network. */
 export const clock = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  new Date(seconds * 1000).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(seconds % 60 ? { second: "2-digit" } : {}),
+  });
 
 export function countdown(seconds: number): string {
   const left = Math.max(0, Math.floor(seconds));

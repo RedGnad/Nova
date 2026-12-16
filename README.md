@@ -4,6 +4,9 @@ Will bitcoin be higher or lower in a few minutes? Bet test dollars on it, agains
 side at a payout shown before the bet. The [Reflector](https://reflector.network) oracle on Stellar settles the round:
 nobody signs the result, and anyone can trigger it.
 
+**Play it: https://playnova.up.railway.app** One fingerprint makes an account with 100 test dollars, with no wallet and
+no sign-up. The first bet asks for the fingerprint once more. After that a bet is one tap, with no fee, for 7 days.
+
 **Test money on testnet only.** The test dollars are numbers inside the contract and are worth nothing.
 
 ## How to run
@@ -44,6 +47,8 @@ npm test
 Bets close before the start price begins to form, because someone watching the live price could otherwise guess it.
 If the oracle is missing a price, the round waits 30 minutes, then refunds everyone.
 
+The transactions that show it on testnet, a win, a loss and a refund, are in [the notes](the notes).
+
 ## What is where
 
 | Folder | Content |
@@ -53,6 +58,8 @@ If the oracle is missing a price, the round waits 30 minutes, then refunds every
 | `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet |
 | `server` | The relay that pays the fees, and the settler that calls the settlement of each round |
 | `web` | The page |
+| `scripts` | The start commands, and what the operator runs: deployment, keys, extending the contract's life |
+| `bench`, `probe/results` | The readings that set the fee, and those of the technical test |
 | `lib` | What the page, the server and the scripts share |
 | `docs` | The design, the facts it rests on, and where the project stands |
 
