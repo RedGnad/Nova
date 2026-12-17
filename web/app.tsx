@@ -13,6 +13,7 @@ import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
 import { type House, useHouse } from "./use-house.js";
+import { useLanding } from "./use-landing.js";
 import { YouScreen } from "./you.js";
 
 type Tab = "Play" | "House" | "Leaderboard" | "You";
@@ -79,13 +80,15 @@ export function App() {
   const [first, second] = route;
   const tab: Tab = first === "house" ? "House" : first === "leaderboard" ? "Leaderboard" : first === "you" ? "You" : "Play";
   const market = house && first === "market" && second ? house.config.markets.indexOf(second) : -1;
+  // A result arriving on the cards: the balance shown waits for its payment to land. Display only.
+  const landing = useLanding(house, bets.reading, tab === "Play");
 
   let screen: ReactNode = null;
   if (house) {
     if (market >= 0) {
       screen = (
         <>
-          <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} only={market} />
+          <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market} />
           <div className="legacy">
             <MarketScreen house={house} market={second!} />
           </div>
@@ -116,7 +119,7 @@ export function App() {
         </div>
       );
     } else {
-      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} />;
+      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} />;
     }
   }
 
@@ -141,7 +144,7 @@ export function App() {
             ))}
           </nav>
           <p className="purse">
-            <Roll text={bets.balance === null ? "$…" : dollars(bets.balance)} />
+            <Roll text={bets.balance === null ? "$…" : dollars(bets.balance - landing.held)} />
             <span>Test dollars</span>
           </p>
           {tab === "Play" && market < 0 ? (
@@ -171,6 +174,7 @@ export function App() {
 
       {house ? (
         <>
+          <Title house={house} />
           <FirstBet house={house} bets={bets} />
           <CheckingNote bets={bets} />
           {bets.tell ? (
@@ -225,4 +229,17 @@ function MarketHero({ house, market }: { house: House; market: number }) {
       </p>
     </section>
   );
+}
+
+/** The tab's title gives the time left to bet: "3:53 · Nova". */
+function Title({ house }: { house: House }) {
+  const now = useTick(house);
+  const open = openTime(now, house.step);
+  const closing = now >= open - 5;
+  const text = countdown(closing ? open - now : open - 5 - now).replace(/^0(\d:)/, "$1");
+  useEffect(() => {
+    document.title = `${text} · Nova`;
+  }, [text]);
+  useEffect(() => () => void (document.title = "Nova"), []);
+  return null;
 }

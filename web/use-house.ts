@@ -83,6 +83,8 @@ export interface House {
   /** False while the tab is hidden: nothing is read then, except bets on their way. */
   visible: boolean;
   times: Map<number, Time>;
+  /** The times the last read asked for: one of them absent from `times` has no bet yet. Until then, nothing is known. */
+  timesRead: Set<number>;
   records: Map<string, OracleRecord[]>;
   settlements: Map<number, SettledEvent>;
   /** Who staked the last settled time, read from its payments; null until read. */
@@ -145,6 +147,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const stateRef = useRef<HouseState | null>(null);
   const meRef = useRef<AccountView | null>(null);
   const [times, setTimes] = useState<Map<number, Time>>(new Map());
+  const [timesRead, setTimesRead] = useState<Set<number>>(new Set());
   const [records, setRecords] = useState<Map<string, OracleRecord[]>>(new Map());
   const [settlements, setSettlements] = useState<Map<number, SettledEvent>>(new Map());
   const [paid, setPaid] = useState<PaidEvent[] | null>(null);
@@ -237,7 +240,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
 
     // The times wanted are known from the last read: the contract's entry and them come in one request.
     const known = timesRef.current;
-    const wanted = new Set<number>(Array.from({ length: 4 }, (_, back) => open - back * step));
+    // The next round too, in the same request: when it opens, its stakes are already known.
+    const wanted = new Set<number>(Array.from({ length: 5 }, (_, back) => open + step - back * step));
     for (const [time, entry] of known) if (entry.settled_at === 0n || entry.paid < entry.seats) wanted.add(time);
     if (meRef.current?.address === player) for (const bet of meRef.current?.bets_open ?? []) wanted.add(Number(bet.time));
     for (const time of stateRef.current?.openTimes ?? []) wanted.add(time);
@@ -279,6 +283,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       lookNow.current.settled?.();
       lookNow.current.records?.();
     }
+    setTimesRead(wanted);
     stateRef.current = nextState;
     meRef.current = view;
     setState(nextState);
@@ -522,6 +527,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       reading,
       visible,
       times,
+      timesRead,
       records,
       settlements,
       lastStakes: lastStakes?.time === lastTime ? lastStakes : null,

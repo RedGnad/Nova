@@ -12,6 +12,8 @@ import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDolla
 import { type Bets, coming, refusalWord } from "./use-bets.js";
 import type { Feed, FeedEvent } from "./use-feed.js";
 import type { House } from "./use-house.js";
+import { type Landing, resultKey, type Stage } from "./use-landing.js";
+import { bump, buzz, calm, fly } from "./motion.js";
 import { duration } from "./words.js";
 
 export const STAKES = [5n, 10n, 25n];
@@ -22,51 +24,8 @@ const BAR_FLOOR = 40n * DOLLAR;
 const CLOSING = 5;
 /** Measured on the live page: 34 to 39 s from the final price's time to the payment. */
 const PAYING = 40;
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
 const sideName = (side: Side) => (side === 0 ? "Higher" : "Lower");
-const buzz = (ms: number) => {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    // Not offered here.
-  }
-};
-
-/** Plays a class's animation again from its start. */
-export function bump(node: Element | null | undefined, name = "bump"): void {
-  if (!node) return;
-  node.classList.remove(name);
-  void (node as HTMLElement).offsetWidth;
-  node.classList.add(name);
-  node.addEventListener("animationend", () => node.classList.remove(name), { once: true });
-}
-
-/** Moves a copy of a token from one place to another, then removes it. */
-export function fly(text: string, from: Element | null, to: Element | null, { ms = 420, lift = 40, end = 0.9, win = false } = {}) {
-  if (calm() || !from || !to) return Promise.resolve();
-  const node = document.createElement("span");
-  node.className = `token num flying${win ? " win" : ""}`;
-  node.textContent = text;
-  const [a, b] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
-  Object.assign(node.style, { left: `${a.left}px`, top: `${a.top}px` });
-  document.body.append(node);
-  const box = node.getBoundingClientRect();
-  const start = [a.left + a.width / 2 - box.left - box.width / 2, a.top + a.height / 2 - box.top - box.height / 2];
-  const stop = [b.left + b.width / 2 - box.left - box.width / 2, b.top + b.height / 2 - box.top - box.height / 2];
-  const middle = [(start[0]! + stop[0]!) / 2, Math.min(start[1]!, stop[1]!) + Math.abs(start[1]! - stop[1]!) * 0.35 - lift];
-  const at = (point: number[], scale: number) => `translate(${point[0]}px, ${point[1]}px) scale(${scale})`;
-  return node
-    .animate([{ transform: at(start, 1) }, { transform: at(middle, 1.04), offset: 0.5 }, { transform: at(stop, end) }], {
-      duration: ms,
-      easing: "cubic-bezier(.45,.05,.4,1)",
-      fill: "forwards",
-    })
-    .finished.then(
-      () => node.remove(),
-      () => node.remove(),
-    );
-}
 
 // ---- Figures whose digits roll ----
 
@@ -228,16 +187,18 @@ interface CardProps {
   onTap: (market: number, side: Side, button: HTMLElement) => void;
   /** Per time and market, the demo stakes last seen to agree with the chain's totals. */
   agreed: Map<string, [bigint, bigint]>;
-  fresh: (key: string) => boolean;
+  landing: Landing;
 }
 
-export function Card({ house, bets, market, now, feed, onTap, agreed, fresh }: CardProps) {
+export function Card({ house, bets, market, now, feed, onTap, agreed, landing }: CardProps) {
   const name = house.config.markets[market]!;
   const { step } = house;
   const open = openTime(now, step);
   const closing = now >= open - CLOSING;
   const entry = house.times.get(open);
   const round = entry?.rounds[market];
+  // Until the round's entry has been asked for, its stakes are unknown: blank, never a false zero.
+  const known = house.timesRead.has(open);
   // Until the account is read (as when it was just made), the bets on their way still show, on a balance of nothing.
   const reading = bets.reading ?? { ledger: 0, balance: 0n, seats: [] };
   const records = house.records.get(name);
@@ -265,11 +226,11 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, fresh }: C
             <i aria-hidden="true">›</i>
           </a>
         </h2>
-        <span className="price num">{last ? price(last.price, name) : ""}</span>
+        <Roll text={last ? price(last.price, name) : ""} className="price" />
       </div>
       <Chart house={house} market={name} />
       <div className="stakes num">
-        <span className="h">{shortDollars(totals[0])}</span>
+        <span className="h">{known ? shortDollars(totals[0]) : ""}</span>
         <div className="meter">
           <i className={`mh${comingOn(0).length ? " sending" : ""}`} style={{ width: width(totals[0] - demo[0]) }} />
           <i className="dh" style={{ width: width(demo[0]) }} />
@@ -277,7 +238,7 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, fresh }: C
           <i className="dl" style={{ width: width(demo[1]) }} />
           <i className={`ml${comingOn(1).length ? " sending" : ""}`} style={{ width: width(totals[1] - demo[1]) }} />
         </div>
-        <span className="r">{shortDollars(totals[1])}</span>
+        <span className="r">{known ? shortDollars(totals[1]) : ""}</span>
       </div>
       <div className="pair">
         {SIDES.map((side) => {
@@ -313,7 +274,7 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, fresh }: C
           );
         })}
       </div>
-      <Way house={house} bets={bets} market={market} now={now} fresh={fresh} />
+      <Way house={house} bets={bets} market={market} now={now} landing={landing} />
     </article>
   );
 }
@@ -388,13 +349,14 @@ function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[
       const sum = (side: Side) => times.reduce((total, one) => total + seen(one, side), 0n);
       return { time: late[0]!, stakes: [sum(0), sum(1)], unsure: unsureOf(times), paid: null };
     }
-    const result = results.find((bet) => bet.time === time);
+    // A result counts once the reading shows its payment (its seat gone): the balance and the strip then agree.
+    const result = reading?.seats.some((seat) => seat.time === time) ? undefined : results.find((bet) => bet.time === time);
     const stakes: [bigint, bigint] = result ? [result.higher, result.lower] : [seen(time, 0), seen(time, 1)];
     return { time, stakes, unsure: unsureOf([time]), paid: result?.paid ? { back: result.paid.back } : null };
   });
 }
 
-function Way({ house, bets, market, now, fresh }: { house: House; bets: Bets; market: number; now: number; fresh: (key: string) => boolean }) {
+function Way({ house, bets, market, now, landing }: { house: House; bets: Bets; market: number; now: number; landing: Landing }) {
   const strips = stripsOf(house, bets, market, now);
   const name = house.config.markets[market]!;
   return (
@@ -402,10 +364,11 @@ function Way({ house, bets, market, now, fresh }: { house: House; bets: Bets; ma
       <div>
         {strips.map((strip) => {
           const has = strip.stakes[0] + strip.stakes[1] > 0n;
-          const over = strip.paid !== null && strip.unsure === null;
+          const stage = landing.stage(resultKey(strip.time, market));
+          const over = strip.paid !== null && strip.unsure === null && stage !== "queued";
           return (
             <div key={strip.time} className={`place${has ? " has" : ""}${has && over ? " wide" : ""}`}>
-              {has ? <Ride house={house} market={market} name={name} strip={strip} now={now} fresh={fresh} /> : null}
+              {has ? <Ride house={house} market={market} name={name} strip={strip} now={now} stage={stage} /> : null}
             </div>
           );
         })}
@@ -414,7 +377,7 @@ function Way({ house, bets, market, now, fresh }: { house: House; bets: Bets; ma
   );
 }
 
-function Ride({ house, market, name, strip, now, fresh }: { house: House; market: number; name: string; strip: Strip; now: number; fresh: (key: string) => boolean }) {
+function Ride({ house, market, name, strip, now, stage }: { house: House; market: number; name: string; strip: Strip; now: number; stage?: Stage }) {
   const { step, config } = house;
   const entry = house.times.get(strip.time);
   const round = entry?.rounds[market];
@@ -431,7 +394,9 @@ function Ride({ house, market, name, strip, now, fresh }: { house: House; market
     </b>
   ));
 
-  if (strip.paid && !strip.unsure) {
+  const key = resultKey(strip.time, market);
+  // A result arriving while watched waits its turn as being paid, then shows its prices before its net.
+  if (strip.paid && !strip.unsure && stage !== "queued") {
     const result = strip.paid.back - stake;
     const outcome = round?.outcome ?? Outcome.Refunded;
     const refunded = outcome !== Outcome.Higher && outcome !== Outcome.Lower;
@@ -439,10 +404,17 @@ function Ride({ house, market, name, strip, now, fresh }: { house: House; market
       from !== undefined && to !== undefined && from > 0n && to > 0n
         ? `${price(from, name)} → ${price(to, name)} ${to > from ? "↑" : to < from ? "↓" : "="}`
         : "";
+    if (stage === "prices") {
+      return (
+        <div className="ride over" data-result={key} data-key={key}>
+          <span className="what">{what}</span>
+          <span className="moves">{moves}</span>
+        </div>
+      );
+    }
     const ending = refunded ? "refund lost" : result > 0n ? "won" : "lost";
-    const key = `${strip.time}-${market}`;
     return (
-      <div className={`ride over ${ending}${fresh(key) ? " fresh" : ""}`} data-result={key} data-won={result > 0n ? "1" : undefined}>
+      <div className={`ride over ${ending}`} data-result={key} data-key={key}>
         <span className="what">{refunded ? `${refundWhy(from, to, house)}, ${shortDollars(strip.paid.back)} back` : net(result)}</span>
         <span className="moves">{refunded ? refundMoves(from, to, name) : moves}</span>
       </div>
@@ -456,6 +428,7 @@ function Ride({ house, market, name, strip, now, fresh }: { house: House; market
   return (
     <div
       className={`ride${paying ? " paying" : ""}`}
+      data-key={key}
       style={{ "--done": Math.min(1, Math.max(0, 1 - left / (2 * step))).toFixed(3) } as CSSProperties}
       title={from ? `Start price ${price(from, name)}` : "Waiting for its start price"}
     >
@@ -635,7 +608,11 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
       <>
         <h2>{found ? "Finding your account" : "Opening your account on Stellar"}</h2>
         {gone ?? <p>{found ? "Then one last touch." : "About 20 seconds, then one last touch. You can keep betting."}</p>}
-        <div className="bar">{found ? null : <i style={{ animationDuration: "18000ms" }} />}</div>
+        {found ? null : (
+          <div className="bar">
+            <i style={{ animationDuration: "18000ms" }} />
+          </div>
+        )}
       </>
     ),
     explain2: (
@@ -754,6 +731,7 @@ export function PlayScreen({
   feed,
   stake,
   setStake,
+  landing,
   only,
 }: {
   house: House;
@@ -761,12 +739,14 @@ export function PlayScreen({
   feed: Feed | null;
   stake: bigint;
   setStake: (stake: bigint) => void;
+  landing: Landing;
   /** One market's page shows its own card only. */
   only?: number;
 }) {
   const now = useTick(house);
   const agreed = useRef(new Map<string, [bigint, bigint]>()).current;
-  const fresh = useFresh();
+  useComingBack(bets);
+  useSlide(openTime(now, house.step));
 
   const onTap = (market: number, side: Side, button: HTMLElement) => {
     const amount = stake * DOLLAR;
@@ -789,7 +769,7 @@ export function PlayScreen({
       {only === undefined ? <Latest house={house} feed={feed} /> : null}
       <section className="cards">
         {markets.map((market) => (
-          <Card key={market} house={house} bets={bets} market={market} now={now} feed={feed} onTap={onTap} agreed={agreed} fresh={fresh} />
+          <Card key={market} house={house} bets={bets} market={market} now={now} feed={feed} onTap={onTap} agreed={agreed} landing={landing} />
         ))}
       </section>
       <Dock house={house} stake={stake} setStake={setStake} />
@@ -807,15 +787,49 @@ export function useTick(house: House): number {
   return house.now();
 }
 
-/** True for a result this page saw arrive, not for one already there when it opened. */
-function useFresh(): (key: string) => boolean {
-  const seen = useRef<Map<string, boolean> | null>(null);
-  const started = useRef(Date.now());
-  return (key: string) => {
-    seen.current ??= new Map();
-    if (!seen.current.has(key)) seen.current.set(key, Date.now() - started.current > 4_000);
-    return seen.current.get(key)!;
-  };
+/**
+ * An amount coming back flies from its button to the balance: taken back with Undo, or not taken by the chain, which
+ * also shakes the button. A first bet whose round closed while the account was made comes back without a shake.
+ */
+function useComingBack(bets: Bets) {
+  const before = useRef(new Map<string, Bet["phase"]>());
+  useEffect(() => {
+    const was = before.current;
+    for (const bet of bets.bets) {
+      const then = was.get(bet.id);
+      if (bet.phase !== "back" || then === undefined || then === "back" || bet.market < 0 || !bet.mine) continue;
+      const button = document.querySelector(`.card[data-market="${bet.market}"] [data-side="${bet.side}"]`);
+      if (!(button instanceof HTMLElement) || button.offsetParent === null) continue;
+      if (bet.back !== "undone" && then !== "waiting") bump(button, "no");
+      void fly(shortDollars(bet.amount), button, document.querySelector(".purse b"), { ms: 480 }).then(() => bump(document.querySelector(".purse b")));
+    }
+    before.current = new Map(bets.bets.map((bet) => [bet.id, bet.phase]));
+  }, [bets.bets]);
+}
+
+/** When a round closes, each strip slides from where it stood to its new place (520 ms). */
+function useSlide(open: number) {
+  const stood = useRef(new Map<string, DOMRect>());
+  const last = useRef(open);
+  useLayoutEffect(() => {
+    const nodes = [...document.querySelectorAll<HTMLElement>("main.play [data-key]")];
+    if (last.current !== open && !calm()) {
+      for (const node of nodes) {
+        const from = stood.current.get(node.dataset.key!);
+        const to = node.getBoundingClientRect();
+        if (!from || !to.width || (Math.abs(from.left - to.left) < 2 && Math.abs(from.top - to.top) < 2)) continue;
+        node.animate(
+          [
+            { transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / Math.max(to.height, 1)})` },
+            { transformOrigin: "0 0", transform: "none" },
+          ],
+          { duration: 520, easing: "cubic-bezier(.3,1.25,.5,1)" },
+        );
+      }
+    }
+    last.current = open;
+    stood.current = new Map(nodes.map((node) => [node.dataset.key!, node.getBoundingClientRect()]));
+  });
 }
 
 /** Left and right choose the market, up and down bet on it, Backspace takes back, 1 2 3 the stake. */
