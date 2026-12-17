@@ -16,13 +16,6 @@ export function price(units: bigint, market: string): string {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
 
-/** A price without the dollar sign and with fewer decimals, for tight table cells. */
-export function shortPrice(units: bigint): string {
-  const value = Number(units) / PRICE_UNIT;
-  const decimals = value >= 1000 ? 0 : value >= 1 ? 2 : 5;
-  return value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-}
-
 /** Test dollars: `$1,234.50`, or `−$10.00`. */
 export function dollars(units: bigint, decimals = 2): string {
   const negative = units < 0n;

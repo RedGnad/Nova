@@ -61,7 +61,8 @@ export function useLanding(house: House | null, reading: Reading | null, active:
   }, []);
 
   // Every result paid on the chain whose payment the reading already shows: its seat has left `bets_open`.
-  const results = house && reading ? paidBets(house.paid, house.times, house.config, house.landing) : [];
+  // A result whose time is not read since its settlement waits until it is: its amount back is unknown.
+  const results = house && reading ? paidBets(house.paid, house.times, house.config, house.landing).filter((one) => one.paid?.back != null) : [];
   const arrived = results.filter((one) => !reading?.seats.some((seat) => seat.time === one.time));
   const watching = active && Boolean(house?.visible);
   // A player's history, read a few seconds after opening, is never played as if it had just arrived.

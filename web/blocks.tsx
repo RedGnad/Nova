@@ -68,8 +68,11 @@ export interface RideBet {
   market: number;
   higher: bigint;
   lower: bigint;
-  /** Set once the bet is paid: what came back for this market, and the transaction once its event is read. */
-  paid?: { back: bigint; hash: string | null };
+  /**
+   * Set once the bet is paid: what came back for this market (`null` while its time is not read since its
+   * settlement), and the transaction once its event is read.
+   */
+  paid?: { back: bigint | null; hash: string | null };
 }
 
 export function sideOf(bet: Pick<RideBet, "higher" | "lower">): Side {
@@ -185,7 +188,7 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
           <Cell key={k} state={state} k={k} v={v} progress={progress} faint={v === "then" || v === "next"} />
         ))}
       </div>
-      {bet.paid && ending ? (
+      {bet.paid && bet.paid.back !== null && ending ? (
         <Landed
           ending={ending}
           stake={stake}

@@ -40,6 +40,20 @@ export function HouseHero({ house }: { house: House }) {
   );
 }
 
+/**
+ * Your share: shares × share value; its change: less what is in (deposited − withdrawn), plus a request waiting, whose
+ * dollars the contract counts in `deposited` from its asking. Read on the account; House and You show the same.
+ */
+export function shareOf(house: House) {
+  const me = house.me?.account ?? null;
+  const value = valueOf(house.state.house);
+  const mine = me ? worth(me.shares, value) : 0n;
+  const waiting = me?.requests[0] ?? null;
+  const pending = waiting ? (waiting.kind === Kind.Deposit ? waiting.amount : worth(waiting.amount, value)) : 0n;
+  const put = me ? me.deposited - me.withdrawn : 0n;
+  return { me, value, mine, waiting, pending, put, gain: mine + pending - put };
+}
+
 /** `running`: what the page is doing on Stellar for the player (opening the account, sending a request), shown in the panel. */
 export function HouseScreen({ house, bets, running, openAccount }: { house: House; bets: Bets; running: string | null; openAccount: () => void }) {
   return (
@@ -69,16 +83,8 @@ function Share({ house, bets, running, openAccount }: { house: House; bets: Bets
   const [mode, setMode] = useState<Mode>("deposit");
   const [text, setText] = useState("25");
   const [said, setSaid] = useState<string | null>(null);
-  const me = house.me?.account ?? null;
-  const value = valueOf(house.state.house);
+  const { me, value, mine, waiting, pending, put, gain } = shareOf(house);
   const deposit = mode === "deposit";
-
-  // Your share: shares × share value; its change: less what is in (deposited − withdrawn), plus a request waiting.
-  const mine = me ? worth(me.shares, value) : 0n;
-  const waiting = me?.requests[0] ?? null;
-  const pending = waiting ? (waiting.kind === Kind.Deposit ? waiting.amount : worth(waiting.amount, value)) : 0n;
-  const put = me ? me.deposited - me.withdrawn : 0n;
-  const gain = mine + pending - put;
   // Below a cent, nothing to say: shares hold seven decimals, dollars are shown with two.
   const part =
     !me || put <= 0n || mine + pending === 0n

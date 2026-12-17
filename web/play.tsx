@@ -6,7 +6,7 @@
 import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
 import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
-import { backOf, openTime } from "./blocks.js";
+import { backOf, openTime, type RideBet } from "./blocks.js";
 import { capOf, paidBets, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
 import { type Bets, coming, refusalWord } from "./use-bets.js";
@@ -17,14 +17,14 @@ import { bump, buzz, calm, fly } from "./motion.js";
 import { duration } from "./words.js";
 
 export const STAKES = [5n, 10n, 25n];
-const SIDES: Side[] = [0, 1];
+export const SIDES: Side[] = [0, 1];
 const LOGOS: Record<string, string> = { BTC: "bitcoin", SOL: "solana", XLM: "stellar" };
 /** The bar holds at least this much, so that one small stake never looks like the whole market. */
 const BAR_FLOOR = 40n * DOLLAR;
 const CLOSING = 5;
 /** Measured on the live page: 34 to 39 s from the final price's time to the payment. Past it a missing price is late. */
 export const PAYING = 40;
-const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
+export const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
 const sideName = (side: Side) => (side === 0 ? "Higher" : "Lower");
 
 // ---- Figures whose digits roll ----
@@ -318,18 +318,33 @@ function Chart({ house, market }: { house: House; market: string }) {
 
 // ---- Bets on their way: one strip per round still to be paid, oldest first ----
 
-interface Strip {
+export interface Strip {
   time: number;
   stakes: [bigint, bigint];
   unsure: "Sending" | "Checking" | null;
   paid: { back: bigint } | null;
 }
 
+/** What a strip says while one of its bets is signed and sent, or its fate is unknown. */
+export function unsureOn(bets: Bets, times: number[], market: number): Strip["unsure"] {
+  const onWay = bets.bets.filter(
+    (bet) =>
+      times.includes(bet.time) &&
+      bet.market === market &&
+      bets.reading !== null &&
+      (bet.phase === "sending" || bet.phase === "again" || bet.phase === "opening" || bet.phase === "checking"),
+  );
+  return onWay.some((bet) => bet.phase === "checking") ? "Checking" : onWay.length ? "Sending" : null;
+}
+
 function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[] {
   const { step } = house;
   const open = openTime(now, step);
   const reading = bets.reading;
-  const results = paidBets(house.paid, house.times, house.config, house.landing).filter((bet) => bet.market === market);
+  // A result whose time is not read since its settlement is not shown until it is: never as a refund.
+  const results = paidBets(house.paid, house.times, house.config, house.landing).filter(
+    (bet): bet is RideBet & { paid: { back: bigint } } => bet.market === market && bet.paid?.back != null,
+  );
   const first = open - 3 * step;
   // Rounds older than the first strip still unpaid on this market: their price is late, and the contract can wait 30
   // minutes. They share the first strip, oldest first, until each is paid or refunded; the contract settles in order,
@@ -342,16 +357,7 @@ function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[
     const seat = reading?.seats.find((one) => one.time === time);
     return reading ? stakeOn(reading, bets.bets, time, market, side) : ((side === 0 ? seat?.higher : seat?.lower)?.[market] ?? 0n);
   };
-  const unsureOf = (times: number[]) => {
-    const onWay = bets.bets.filter(
-      (bet) =>
-        times.includes(bet.time) &&
-        bet.market === market &&
-        reading &&
-        (bet.phase === "sending" || bet.phase === "again" || bet.phase === "opening" || bet.phase === "checking"),
-    );
-    return onWay.some((bet) => bet.phase === "checking") ? "Checking" : onWay.length ? "Sending" : null;
-  };
+  const unsureOf = (times: number[]) => unsureOn(bets, times, market);
   return [3, 2, 1].map((back): Strip => {
     const time = open - back * step;
     if (back === 3 && late.length > 0) {
@@ -395,7 +401,7 @@ function Way({ house, market, now, landing, strips }: { house: House; market: nu
   );
 }
 
-function Ride({ house, market, name, strip, now, stage }: { house: House; market: number; name: string; strip: Strip; now: number; stage?: Stage }) {
+export function Ride({ house, market, name, strip, now, stage }: { house: House; market: number; name: string; strip: Strip; now: number; stage?: Stage }) {
   const { step, config } = house;
   const entry = house.times.get(strip.time);
   const round = entry?.rounds[market];
@@ -473,14 +479,14 @@ function Ride({ house, market, name, strip, now, stage }: { house: House; market
   void config;
 }
 
-function refundWhy(from: bigint | undefined, to: bigint | undefined, house: House): string {
+export function refundWhy(from: bigint | undefined, to: bigint | undefined, house: House): string {
   if (!from || !to) return "No price";
   if (from === to) return "Equal";
   const bps = house.config.terms.max_move_bps;
   return bps === undefined ? "Refunded" : `Moved past ${Number(bps) / 100}%`;
 }
 
-function refundMoves(from: bigint | undefined, to: bigint | undefined, name: string): string {
+export function refundMoves(from: bigint | undefined, to: bigint | undefined, name: string): string {
   if (!from || !to) return "";
   if (from === to) return price(to, name);
   const change = (Number(to - from) / Number(from)) * 100;
@@ -535,10 +541,24 @@ export function CheckingNote({ bets }: { bets: Bets }) {
 type FirstStep = "explain" | "opening" | "explain2" | "allowing" | "declined1" | "declined2" | "closed";
 
 /**
- * `wanted`: opened on purpose, with no bet behind it (House's "Open my account"); `done` says it is over. Once the
- * account is open, nothing is bet or deposited by itself.
+ * `wanted`: opened on purpose, with no bet behind it: at its first step (House's "Open my account"), or looking for an
+ * account already made (You's "I already have an account"). `done` says it is over; `opening` says, while an account
+ * is being opened, whether it is one already made (`true`), a new one (`false`), or none (`null`). Once the account is
+ * open, nothing is bet or deposited by itself.
  */
-export function FirstBet({ house, bets, wanted = false, done }: { house: House; bets: Bets; wanted?: boolean; done?: () => void }) {
+export function FirstBet({
+  house,
+  bets,
+  wanted = null,
+  done,
+  opening,
+}: {
+  house: House;
+  bets: Bets;
+  wanted?: "explain" | "found" | null;
+  done?: () => void;
+  opening?: (found: boolean | null) => void;
+}) {
   const now = useTick(house);
   const [step, setStep] = useState<FirstStep | null>(null);
   const [found, setFound] = useState(false);
@@ -557,12 +577,19 @@ export function FirstBet({ house, bets, wanted = false, done }: { house: House; 
       if (wanted) done?.();
       return;
     }
+    if (step === null && wanted === "found" && !house.address) {
+      void openAccount(true);
+      return;
+    }
     if (step === null && (waiting || wanted)) setStep(house.address ? "explain2" : "explain");
     if (step === null && bets.missed.length) setStep("closed");
     // Its only bet taken back: nothing is behind it any more, unless a fingerprint is already asked for.
     const asking = step === "opening" || step === "allowing" || step === "closed";
     if (step !== null && !asking && !pending && !wanted && !bets.missed.length) setStep(null);
   }, [bets.ready, waiting, pending, wanted, done, step, house.address, bets.missed.length]);
+
+  const accountOpening = step === "opening" && !house.address;
+  useEffect(() => opening?.(accountOpening ? found : null), [opening, accountOpening, found]);
 
   const allow = async (byTap: boolean) => {
     setStep(byTap ? "allowing" : "opening");

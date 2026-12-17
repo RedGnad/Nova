@@ -15,6 +15,7 @@ import {
   type PaidEvent,
   readAccountLedger,
   readAccounts,
+  closedAt,
   readEvents,
   readOracleLast,
   readRecords,
@@ -108,6 +109,8 @@ export interface House {
   lastStakes: LastStakes | null;
   /** The player's paid bets of the last seven days, oldest first; null until read once. */
   paid: PaidEvent[] | null;
+  /** When the first ledger searched for them closed, in seconds: older payments are no longer kept by the network. */
+  paidSince: number | null;
   /** The player's seats paid since this page opened whose payment event is not read yet: shown at once from the outcome. */
   landing: Seat[];
   board: Board | null;
@@ -172,6 +175,10 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const [records, setRecords] = useState<Map<string, OracleRecord[]>>(new Map());
   const [settlements, setSettlements] = useState<Map<number, SettledEvent>>(new Map());
   const [paid, setPaid] = useState<PaidEvent[] | null>(null);
+  const [paidSince, setPaidSince] = useState<number | null>(null);
+  // The times of the player's payments, read like the past times: a result is unknown until its time is.
+  const paidRef = useRef<PaidEvent[] | null>(null);
+  paidRef.current = paid;
   const [board, setBoard] = useState<Board | null>(null);
   const [running, setRunning] = useState<Running | null>({ step: "Reaching Stellar", since: Date.now() });
   const [error, setError] = useState<string | null>(null);
@@ -328,7 +335,9 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const fillPast = useCallback(async () => {
     if (!base || filling.current) return;
     const at = now();
-    const missing = missingTimes(pastRef.current, at, step, TIMES_AT_START);
+    const unread = (time: number) => !pastRef.current.has(time);
+    const paidTimes = [...new Set((paidRef.current ?? []).map((one) => one.time))].filter(unread);
+    const missing = [...new Set([...missingTimes(pastRef.current, at, step, TIMES_AT_START), ...paidTimes])];
     if (missing.length === 0) return;
     filling.current = true;
     try {
@@ -434,12 +443,14 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   useEffect(() => {
     if (!base || !address) {
       setPaid(null);
+      setPaidSince(null);
       return;
     }
     let from = 0;
     let mine: PaidEvent[] = [];
     const look = once(async () => {
-      const { events, through } = await readEvents(base.server, base.target, "paid", [address, null], from);
+      const { events, since, through } = await readEvents(base.server, base.target, "paid", [address, null], from);
+      if (from === 0) setPaidSince(await closedAt(base.server, since));
       from = through + 1;
       if (events.length > 0 || mine.length === 0) {
         mine = [...mine, ...events.map(toPaid)];
@@ -580,6 +591,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       settlements,
       lastStakes: lastStakes?.time === lastTime ? lastStakes : null,
       paid,
+      paidSince,
       // Once its event is read, a seat is counted from the event alone.
       landing:
         landing.player === address ? landing.seats.filter((seat) => !paid?.some((event) => event.time === seat.time)) : [],

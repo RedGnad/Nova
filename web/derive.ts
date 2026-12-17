@@ -44,6 +44,7 @@ export function openBets(me: AccountView | null): RideBet[] {
 /**
  * The bets of a player paid lately, one per market of each payment, newest first. `landing` are seats paid whose
  * event is not read yet: what came back is worked out from the outcome, and the transaction comes with the event.
+ * While a bet's time is not read since its settlement, what came back is `null`: unknown, never taken for a refund.
  */
 export function paidBets(
   paid: PaidEvent[] | null,
@@ -58,11 +59,12 @@ export function paidBets(
   ];
   for (const seat of seats) {
     const entry = times.get(seat.time);
+    const known = entry !== undefined && entry.settled_at !== 0n;
     seat.higher.forEach((higher, market) => {
       const lower = seat.lower[market]!;
       if (higher + lower === 0n) return;
-      const outcome = entry?.rounds[market]?.outcome ?? Outcome.Refunded;
-      bets.push({ time: seat.time, market, higher, lower, paid: { back: backOf({ higher, lower }, outcome, config), hash: seat.hash } });
+      const back = known ? backOf({ higher, lower }, entry.rounds[market]!.outcome, config) : null;
+      bets.push({ time: seat.time, market, higher, lower, paid: { back, hash: seat.hash } });
     });
   }
   return bets.sort((left, right) => right.time - left.time || left.market - right.market);

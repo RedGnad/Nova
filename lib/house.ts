@@ -410,8 +410,8 @@ const EVENTS_PER_PAGE = 200;
 
 /**
  * One event of the contract, from ledger `from` (or as far back as the network keeps, about seven days) to now,
- * oldest first, and the last ledger searched: the next read starts after it. `topics` are those after the name:
- * an address, a time, or `null` for any.
+ * oldest first, the first ledger searched (`since`: older events are not in the answer), and the last (`through`): the
+ * next read starts after it. `topics` are those after the name: an address, a time, or `null` for any.
  */
 export async function readEvents(
   server: rpc.Server,
@@ -419,8 +419,9 @@ export async function readEvents(
   name: string,
   topics: (string | number | null)[],
   from = 0,
-): Promise<{ events: rpc.Api.EventResponse[]; through: number }> {
+): Promise<{ events: rpc.Api.EventResponse[]; since: number; through: number }> {
   const { latestLedger, oldestLedger } = await server.getHealth();
+  const since = Math.max(oldestLedger + 10, from);
   const filters: rpc.Api.EventFilter[] = [
     {
       type: "contract",
@@ -440,7 +441,7 @@ export async function readEvents(
     },
   ];
   const events: rpc.Api.EventResponse[] = [];
-  for (let start = Math.max(oldestLedger + 10, from); start <= latestLedger; start += EVENT_WINDOW) {
+  for (let start = since; start <= latestLedger; start += EVENT_WINDOW) {
     const endLedger = Math.min(latestLedger + 1, start + EVENT_WINDOW);
     let page = await server.getEvents({ startLedger: start, endLedger, filters, limit: EVENTS_PER_PAGE });
     events.push(...page.events);
@@ -449,7 +450,15 @@ export async function readEvents(
       events.push(...page.events.filter((event) => event.ledger < endLedger));
     }
   }
-  return { events, through: latestLedger };
+  return { events, since, through: latestLedger };
+}
+
+/** When a ledger closed, in seconds: to say from when a list of events starts. */
+export async function closedAt(server: rpc.Server, ledger: number): Promise<number> {
+  const { ledgers } = await server.getLedgers({ startLedger: ledger, pagination: { limit: 1 } });
+  const first = ledgers[0];
+  if (!first) throw new Error(`Ledger ${ledger} is not kept`);
+  return Number(first.ledgerCloseTime);
 }
 
 export function toPaid(event: rpc.Api.EventResponse): PaidEvent {

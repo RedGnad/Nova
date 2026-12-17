@@ -14,7 +14,7 @@ import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
 import { type House, useHouse } from "./use-house.js";
 import { useLanding } from "./use-landing.js";
-import { YouScreen } from "./you.js";
+import { YouHero, YouScreen } from "./you.js";
 
 type Tab = "Play" | "House" | "Leaderboard" | "You";
 const TABS: { name: Tab; path: string; icon: ReactNode }[] = [
@@ -62,8 +62,10 @@ export function App() {
   const route = useRoute();
   const [stake, setStake] = useState(10n);
   const [help, setHelp] = useState(false);
-  // The account tray opened from House, with no bet behind it.
-  const [opening, setOpening] = useState(false);
+  // The account tray opened on purpose, with no bet behind it: from House at its first step, from You to find an
+  // account already made. And, while an account is being opened, whether it is one already made.
+  const [opening, setOpening] = useState<"explain" | "found" | null>(null);
+  const [accountOpening, setAccountOpening] = useState<boolean | null>(null);
   // Decided when the page loads, never during a visit.
   const [returning] = useState(remembered);
   const bets = useBets(house);
@@ -97,7 +99,7 @@ export function App() {
         </>
       );
     } else if (tab === "House") {
-      screen = <HouseScreen house={house} bets={bets} running={running?.step ?? null} openAccount={() => setOpening(true)} />;
+      screen = <HouseScreen house={house} bets={bets} running={running?.step ?? null} openAccount={() => setOpening("explain")} />;
     } else if (tab === "Leaderboard") {
       screen = (
         <div className="legacy">
@@ -105,17 +107,7 @@ export function App() {
         </div>
       );
     } else if (tab === "You") {
-      screen = (
-        <div className="legacy">
-          {house.address ? (
-            <YouScreen house={house} />
-          ) : (
-            <main className="page">
-              <p className="muted">Your bets show here after your first one.</p>
-            </main>
-          )}
-        </div>
-      );
+      screen = <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} />;
     } else {
       screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} />;
     }
@@ -153,6 +145,7 @@ export function App() {
         </header>
         {house && tab === "Play" && market < 0 ? <PlayHero house={house} held={landing.houseHeld} /> : null}
         {house && tab === "House" ? <HouseHero house={house} /> : null}
+        {house && tab === "You" ? <YouHero house={house} bets={bets} /> : null}
         {house && market >= 0 ? <MarketHero house={house} market={market} /> : null}
       </div>
 
@@ -174,7 +167,7 @@ export function App() {
       {house ? (
         <>
           <Title house={house} />
-          <FirstBet house={house} bets={bets} wanted={opening} done={() => setOpening(false)} />
+          <FirstBet house={house} bets={bets} wanted={opening} done={() => setOpening(null)} opening={setAccountOpening} />
           <CheckingNote bets={bets} />
           {bets.tell ? (
             <p className="later" role="status">
