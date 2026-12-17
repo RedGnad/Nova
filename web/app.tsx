@@ -3,7 +3,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { DOLLAR, type Side } from "../lib/house.js";
 import { openTime, useNow } from "./blocks.js";
 import { BoardScreen } from "./board.js";
-import { countdown, dollars, shortAddress } from "./format.js";
+import { clock, countdown, dollars, shortAddress } from "./format.js";
 import { HouseScreen } from "./house-screen.js";
 import { MarketScreen } from "./market.js";
 import { PlayScreen, Welcome } from "./play.js";
@@ -226,11 +226,11 @@ export function Tick({ house }: { house: House }) {
       </div>
       <div className="when">
         <p className="label">
-          Round of {clockOf(close)}
+          Round of {clock(close)}
           <span className="hide-phone"> · one clock for three markets</span>
         </p>
         <p className="lead">
-          <b>{clockOf(close)}</b> bets close · <b>{clockOf(close + step)}</b> start price · <b>{clockOf(close + 2 * step)}</b> result.
+          <b>{clock(close)}</b> bets close · <b>{clock(close + step)}</b> start price · <b>{clock(close + 2 * step)}</b> result.
           <span className="hide-phone"> Each price is the oracle's average of {duration(step)}.</span>
         </p>
       </div>
@@ -247,14 +247,12 @@ export function Tick({ house }: { house: House }) {
         })}
       </div>
       <div className="tickfoot">
-        <span className="label">{clockOf(from)}</span>
+        <span className="label">{clock(from)}</span>
         <span className="label hide-phone">The oracle writes one average every {duration(step)}</span>
-        <span className="label">{clockOf(close)}</span>
+        <span className="label">{clock(close)}</span>
       </div>
     </section>
   );
 }
 
-const clockOf = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 

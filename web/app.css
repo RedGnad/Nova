@@ -65,3 +65,7 @@ button.link { color: var(--chalk-2); text-decoration: underline; text-align: lef
 @media (prefers-reduced-motion: reduce) {
   .arrive { animation: none; }
 }
+
+/* A time with seconds (the local network's 30 s steps) wraps its label: the cell grows instead of cutting its figure. */
+.cell { height: auto; min-height: 46px; gap: 2px; }
+.cell .k { line-height: 1.3; }

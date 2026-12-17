@@ -2,6 +2,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type HouseConfig, type OracleRecord, Outcome, payoutOf, Side, type Time } from "../lib/house.js";
 import { clock, countdown, dollars, nameOf, net, price, shortDollars } from "./format.js";
+import { refundReason } from "./words.js";
 
 // ---- Time ----
 
@@ -191,7 +192,14 @@ export function Ride({ bet, context, showMarket = true }: { bet: RideBet; contex
         ))}
       </div>
       {bet.paid && ending ? (
-        <Landed ending={ending} stake={stake} back={bet.paid.back} link={link} both={both ? { bet, outcome: round?.outcome } : undefined} />
+        <Landed
+          ending={ending}
+          stake={stake}
+          back={bet.paid.back}
+          link={link}
+          both={both ? { bet, outcome: round?.outcome } : undefined}
+          why={round && ending === "back" ? refundReason(round.start_price, round.final_price, config) : undefined}
+        />
       ) : now >= finalAt ? (
         <div className="ride-foot">
           <span>
@@ -226,12 +234,15 @@ export function Landed({
   back,
   link,
   both,
+  why,
 }: {
   ending: Ending;
   stake: bigint;
   back: bigint;
   link: string | null;
   both?: { bet: Pick<RideBet, "higher" | "lower">; outcome: Outcome | undefined };
+  /** For a refund: why every stake came back. */
+  why?: string;
 }) {
   const see = link ? (
     <a href={link} target="_blank" rel="noreferrer">
@@ -275,7 +286,7 @@ export function Landed({
     <div className="landed back">
       <span className="quiet">$0.00</span>
       <span>
-        {dollars(back)} back into your balance. {see}
+        {dollars(back)} back into your balance{why ? `: ${why === "equal" ? "equal prices" : why}` : ""}. {see}
       </span>
     </div>
   );

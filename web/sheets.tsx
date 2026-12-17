@@ -1,9 +1,9 @@
 /** The sheets a bet opens: the wait while it goes, the second fingerprint once, and the bet placed. */
 import { payoutOf, Side } from "../lib/house.js";
-import { Cell, openTime, useNow } from "./blocks.js";
+import { backOf, Cell, endingOf, Landed, openTime, useNow } from "./blocks.js";
 import { clock, countdown, day, dollars, nameOf, shortDollars } from "./format.js";
 import type { House, Running } from "./use-house.js";
-import { refundCases } from "./words.js";
+import { refundCases, refundReason } from "./words.js";
 
 export interface Choice {
   time: number;
@@ -92,6 +92,18 @@ export function PlacedSheet({ house, placed, close }: { house: House; placed: { 
   const final = shut + 2 * house.step;
   const open = now < shut;
   const average = house.step % 60 === 0 ? `${house.step / 60} min average` : `${house.step} s average`;
+  // Left open, the sheet turns into the result once the round is settled.
+  const bet = {
+    time: shut,
+    market: choice.market,
+    higher: choice.side === Side.Higher ? choice.amount : 0n,
+    lower: choice.side === Side.Lower ? choice.amount : 0n,
+  };
+  const entry = house.times.get(shut);
+  const ending = endingOf(bet, entry, house.config);
+  const back = ending && entry ? backOf(bet, entry.rounds[choice.market]!.outcome, house.config) : 0n;
+  const settlement = house.settlements.get(shut);
+  const link = settlement && house.network.explorerUrl ? `${house.network.explorerUrl}/tx/${settlement.hash}` : null;
   return (
     <>
       <div className="scrim" onClick={close} />
@@ -104,11 +116,25 @@ export function PlacedSheet({ house, placed, close }: { house: House; placed: { 
         <div className="cells big3">
           <Cell state={open ? "now" : "done"} k="Bets close" v={clock(shut)} s={open ? `in ${countdown(shut - now)}` : "closed"} progress={open ? (now - (shut - house.step)) / house.step : undefined} />
           <Cell state={!open && now < start ? "now" : now >= start ? "done" : ""} k="Start price" v={clock(start)} s={average} progress={!open && now < start ? (now - shut) / house.step : undefined} />
-          <Cell state={now >= start && now < final ? "now" : now >= final ? "done" : ""} k="Final price" v={clock(final)} s={average} progress={now >= start && now < final ? (now - start) / house.step : undefined} />
+          <Cell state={ending ?? (now >= start && now < final ? "now" : now >= final ? "done" : "")} k="Final price" v={clock(final)} s={average} progress={now >= start && now < final ? (now - start) / house.step : undefined} />
         </div>
-        <p className="wait">
-          <span className="mono">{countdown(final - now)}</span> until your result. You can close Nova: the round settles without you.
-        </p>
+        {ending ? (
+          <Landed
+            ending={ending}
+            stake={choice.amount}
+            back={back}
+            link={link}
+            why={ending === "back" && entry ? refundReason(entry.rounds[choice.market]!.start_price, entry.rounds[choice.market]!.final_price, house.config) : undefined}
+          />
+        ) : now >= final ? (
+          <p className="wait">
+            Being settled on Stellar, for <span className="mono">{countdown(now - final)}</span>. You can close Nova: the round settles without you.
+          </p>
+        ) : (
+          <p className="wait">
+            <span className="mono">{countdown(final - now)}</span> until your result. You can close Nova: the round settles without you.
+          </p>
+        )}
         <dl className="kv rule-top">
           <dt>A win pays</dt>
           <dd>{dollars(payoutOf(choice.amount, house.config))}</dd>
