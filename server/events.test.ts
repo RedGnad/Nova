@@ -5,14 +5,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Address, nativeToScVal, type rpc, StrKey, xdr } from "@stellar/stellar-sdk";
-import type { HouseConfig } from "../lib/house.js";
+import { type HouseConfig, Outcome } from "../lib/house.js";
 import { EventFeed } from "./events.js";
 
 const STEP = 300;
 const HOUSE = StrKey.encodeContract(Buffer.alloc(32, 1));
 const PLAYER = StrKey.encodeContract(Buffer.alloc(32, 2));
 const DEMO = StrKey.encodeContract(Buffer.alloc(32, 3));
-const config = { terms: { step: BigInt(STEP) }, markets: ["BTC", "SOL", "XLM"] } as unknown as HouseConfig;
+/** A win pays 1.7 times the stake. */
+const config = { terms: { step: BigInt(STEP), payout_bps: 17_000n }, markets: ["BTC", "SOL", "XLM"] } as unknown as HouseConfig;
 /** The round open now. */
 const OPEN = Math.floor(Date.now() / 1000 / STEP) * STEP + STEP;
 
@@ -24,6 +25,26 @@ const placed = (account: string, ledger: number, dollars: number, market = 0, si
       { amount: BigInt(dollars) * 10_000_000n, market, side },
       { type: { amount: ["symbol", "i128"], market: ["symbol", "u32"], side: ["symbol", "u32"] } },
     ),
+  }) as unknown as rpc.Api.EventResponse;
+
+const units = (dollars: number) => BigInt(Math.round(dollars * 100)) * 100_000n;
+const amounts = (dollars: number[]) => xdr.ScVal.scvVec(dollars.map((one) => nativeToScVal(units(one), { type: "i128" })));
+
+const settled = (ledger: number, outcomes: number[]) =>
+  ({
+    ledger,
+    topic: [xdr.ScVal.scvSymbol("settled"), nativeToScVal(BigInt(OPEN), { type: "u64" })],
+    value: nativeToScVal({
+      house_result: nativeToScVal(0n, { type: "i128" }),
+      outcomes: xdr.ScVal.scvVec(outcomes.map((outcome) => xdr.ScVal.scvU32(outcome))),
+    }),
+  }) as unknown as rpc.Api.EventResponse;
+
+const paid = (account: string, ledger: number, higher: number[], lower: number[]) =>
+  ({
+    ledger,
+    topic: [xdr.ScVal.scvSymbol("paid"), Address.fromString(account).toScVal(), nativeToScVal(BigInt(OPEN), { type: "u64" })],
+    value: nativeToScVal({ amount: nativeToScVal(0n, { type: "i128" }), higher: amounts(higher), lower: amounts(lower) }),
   }) as unknown as rpc.Api.EventResponse;
 
 /** A network that keeps ledgers `oldest` to `latest`, and refuses to read outside them as testnet does. */
@@ -126,4 +147,21 @@ test("a real gap starts over: nothing read twice, and nothing said complete unti
   network.getEvents = getEvents;
   await feed.read();
   assert.deepEqual(roundOf(feed).all[0], [String(5 * 10_000_000), "0"]);
+});
+
+test("a refund in the latest line gives the stake that came back, a win its net", async () => {
+  const network = new StandIn();
+  network.events = [
+    placed(PLAYER, 990, 10, 0, 0),
+    placed(PLAYER, 991, 4, 1, 1),
+    settled(996, [Outcome.Refunded, Outcome.Lower, Outcome.Higher]),
+    paid(PLAYER, 997, [10, 0, 0], [0, 4, 0]),
+  ];
+  const feed = feedOn(network);
+  await feed.read();
+  const lines = feed.view().latest.flatMap((event) => (event.kind === "paid" ? [[event.market, event.back, event.returned, event.net]] : []));
+  assert.deepEqual(lines, [
+    [1, false, String(units(6.8)), String(units(2.8))],
+    [0, true, String(units(10)), "0"],
+  ]);
 });

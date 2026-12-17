@@ -5,7 +5,8 @@ const FEED_MS = 5_000;
 
 export type FeedEvent =
   | { kind: "placed"; account: string; demo: boolean; time: number; market: number; side: number; amount: bigint; ledger: number }
-  | { kind: "paid"; account: string; demo: boolean; time: number; market: number; net: bigint; back: boolean; ledger: number }
+  /** `returned`: what the contract paid on that market, the stake for a refund; `back`: it was a refund. */
+  | { kind: "paid"; account: string; demo: boolean; time: number; market: number; net: bigint; returned: bigint; back: boolean; ledger: number }
   | { kind: "settled"; time: number; house: bigint; ledger: number };
 
 export interface FeedRound {
@@ -35,7 +36,7 @@ function parse(raw: Raw): Feed {
     through: raw.through,
     latest: raw.latest.map((event) => {
       if (event.kind === "placed") return { ...event, amount: BigInt(event.amount as string) } as FeedEvent;
-      if (event.kind === "paid") return { ...event, net: BigInt(event.net as string) } as FeedEvent;
+      if (event.kind === "paid") return { ...event, net: BigInt(event.net as string), returned: BigInt(event.returned as string) } as FeedEvent;
       return { ...event, house: BigInt(event.house as string) } as FeedEvent;
     }),
     rounds: raw.rounds.map((round) => ({ ...round, all: pairs(round.all), demo: pairs(round.demo) })),

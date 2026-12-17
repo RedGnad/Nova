@@ -155,7 +155,7 @@ export function Latest({ house, feed }: { house: House; feed: Feed | null }) {
       item.animate([{ transform: `translateX(${-width}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" });
     }
   }, [first]);
-  if (items.length === 0) return null;
+  // The row is always there, empty if need be: its first line must never push the buttons down.
   return (
     <ol className="feed" ref={list} aria-label="Latest on the contract">
       {items.map((event) => (
@@ -199,7 +199,7 @@ function FeedLine({ house, event }: { house: House; event: FeedEvent }) {
   }
   return (
     <>
-      {who} {event.back ? `${shortDollars(-event.net === 0n ? 0n : event.net)} back` : net(event.net)} <Mark market={market} />
+      {who} {event.back ? `${shortDollars(event.returned)} back` : net(event.net)} <Mark market={market} />
       <span>{nameOf(market)}</span>
     </>
   );
@@ -359,17 +359,38 @@ function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[
   const open = openTime(now, step);
   const reading = bets.reading;
   const results = paidBets(house.paid, house.times, house.config, house.landing).filter((bet) => bet.market === market);
-  return [3, 2, 1].map((back) => {
-    const time = open - back * step;
+  const first = open - 3 * step;
+  // Rounds older than the first strip still unpaid on this market: their price is late, and the contract can wait 30
+  // minutes. They share the first strip, oldest first, until each is paid or refunded; the contract settles in order,
+  // so a newer round is never paid before them.
+  const late = (reading?.seats ?? [])
+    .filter((seat) => seat.time < first && (seat.higher[market] ?? 0n) + (seat.lower[market] ?? 0n) > 0n)
+    .map((seat) => seat.time)
+    .sort((left, right) => left - right);
+  const seen = (time: number, side: Side) => {
     const seat = reading?.seats.find((one) => one.time === time);
-    const own = bets.bets.filter((bet) => bet.time === time && bet.market === market && reading && bet.phase !== "back");
-    const onWay = own.filter((bet) => reading && (bet.phase === "sending" || bet.phase === "again" || bet.phase === "opening" || bet.phase === "checking"));
+    return reading ? stakeOn(reading, bets.bets, time, market, side) : ((side === 0 ? seat?.higher : seat?.lower)?.[market] ?? 0n);
+  };
+  const unsureOf = (times: number[]) => {
+    const onWay = bets.bets.filter(
+      (bet) =>
+        times.includes(bet.time) &&
+        bet.market === market &&
+        reading &&
+        (bet.phase === "sending" || bet.phase === "again" || bet.phase === "opening" || bet.phase === "checking"),
+    );
+    return onWay.some((bet) => bet.phase === "checking") ? "Checking" : onWay.length ? "Sending" : null;
+  };
+  return [3, 2, 1].map((back): Strip => {
+    const time = open - back * step;
+    if (back === 3 && late.length > 0) {
+      const times = [...late, time];
+      const sum = (side: Side) => times.reduce((total, one) => total + seen(one, side), 0n);
+      return { time: late[0]!, stakes: [sum(0), sum(1)], unsure: unsureOf(times), paid: null };
+    }
     const result = results.find((bet) => bet.time === time);
-    const seen = (side: Side) =>
-      reading ? stakeOn(reading, bets.bets, time, market, side) : ((side === 0 ? seat?.higher : seat?.lower)?.[market] ?? 0n);
-    const stakes: [bigint, bigint] = result ? [result.higher, result.lower] : [seen(0), seen(1)];
-    const unsure = onWay.some((bet) => bet.phase === "checking") ? "Checking" : onWay.length ? "Sending" : null;
-    return { time, stakes, unsure, paid: result?.paid ? { back: result.paid.back } : null };
+    const stakes: [bigint, bigint] = result ? [result.higher, result.lower] : [seen(time, 0), seen(time, 1)];
+    return { time, stakes, unsure: unsureOf([time]), paid: result?.paid ? { back: result.paid.back } : null };
   });
 }
 
@@ -528,7 +549,10 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
   const [found, setFound] = useState(false);
   const latest = useRef(house);
   latest.current = house;
-  const waiting = bets.bets.some((bet) => bet.mine && (bet.phase === "held" || bet.phase === "waiting"));
+  // The tray rises once a bet waits for the account, not during its Undo time: on a phone it would cover the third
+  // card's button and its Undo.
+  const waiting = bets.bets.some((bet) => bet.mine && bet.phase === "waiting");
+  const pending = waiting || bets.bets.some((bet) => bet.mine && bet.phase === "held");
   const open = openTime(now, house.step);
 
   useEffect(() => {
@@ -541,8 +565,8 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
     if (step === null && bets.missed.length) setStep("closed");
     // Its only bet taken back: nothing is behind it any more, unless a fingerprint is already asked for.
     const asking = step === "opening" || step === "allowing" || step === "closed";
-    if (step !== null && !asking && !waiting && !bets.missed.length) setStep(null);
-  }, [bets.ready, waiting, step, house.address, bets.missed.length]);
+    if (step !== null && !asking && !pending && !bets.missed.length) setStep(null);
+  }, [bets.ready, waiting, pending, step, house.address, bets.missed.length]);
 
   const allow = async (byTap: boolean) => {
     setStep(byTap ? "allowing" : "opening");

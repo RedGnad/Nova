@@ -14,7 +14,8 @@ const STALE_MS = 20_000;
 
 export type FeedEvent =
   | { kind: "placed"; account: string; demo: boolean; time: number; market: number; side: number; amount: string; ledger: number }
-  | { kind: "paid"; account: string; demo: boolean; time: number; market: number; net: string; back: boolean; ledger: number }
+  /** `returned`: what the contract paid on that market, the stake for a refund; `back`: it was a refund. */
+  | { kind: "paid"; account: string; demo: boolean; time: number; market: number; net: string; returned: string; back: boolean; ledger: number }
   | { kind: "settled"; time: number; house: string; ledger: number };
 
 /** Per market, [higher, lower], in units. */
@@ -220,7 +221,17 @@ export class EventFeed {
               ? payoutOf(lower, this.config)
               : higher + lower;
         const refunded = outcome !== Outcome.Higher && outcome !== Outcome.Lower;
-        found.push({ kind: "paid", account, demo, time, market, net: String(back - higher - lower), back: refunded, ledger: event.ledger });
+        found.push({
+          kind: "paid",
+          account,
+          demo,
+          time,
+          market,
+          net: String(back - higher - lower),
+          returned: String(back),
+          back: refunded,
+          ledger: event.ledger,
+        });
       });
     }
     this.latest = [...found.reverse(), ...this.latest].slice(0, KEPT);
