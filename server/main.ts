@@ -36,6 +36,8 @@ const isPublic = process.env.NOVA_PUBLIC === "1";
 const server = new rpc.Server(network.rpcUrl, { allowHttp: network.name === "local" });
 const { NOVA_PAYER_FILE, NOVA_PAYER_SECRET } = process.env;
 const payerKey = NOVA_PAYER_SECRET ? Keypair.fromSecret(NOVA_PAYER_SECRET) : NOVA_PAYER_FILE ? readKey(NOVA_PAYER_FILE) : null;
+/** The one queue of our own account's key: every call it sends waits for the one before, so none takes another's sequence. */
+const accountPayer = payerKey ? new AccountPayer(server, network, payerKey) : null;
 const payer = await choosePayer();
 const handle = createApi(server, network, payer);
 
@@ -76,8 +78,8 @@ async function untilAnswered<T>(ask: () => Promise<T>): Promise<T> {
 
 /** The contract's keeper. It plays the demo accounts only where the key that signs their bets is ours. */
 function houseKeeper(step: number): HouseKeeper {
-  const runner = payerKey && payerKey.publicKey() === network.demoRunner ? payerKey : null;
-  const demo = runner ? { runner, accounts: network.demoAccounts } : null;
+  const runs = accountPayer !== null && payerKey?.publicKey() === network.demoRunner;
+  const demo = runs ? { payer: accountPayer, accounts: network.demoAccounts } : null;
   console.log(`  Contract kept${demo ? `, with ${demo.accounts.length} demo accounts played` : ""}`);
   return new HouseKeeper(server, target, payer, step, demo);
 }
@@ -93,9 +95,8 @@ async function choosePayer(): Promise<Payer> {
     NOVA_RELAY_KEY ??
     (NOVA_RELAY_KEY_FILE ? (JSON.parse(await readFile(NOVA_RELAY_KEY_FILE, "utf8")) as { apiKey: string }).apiKey : null);
   const hosted = relayKey ? new HostedPayer(relayKey) : null;
-  const account = payerKey ? new AccountPayer(server, network, payerKey) : null;
-  if (hosted && account) return new FallbackPayer(hosted, account);
-  const only = hosted ?? account;
+  if (hosted && accountPayer) return new FallbackPayer(hosted, accountPayer);
+  const only = hosted ?? accountPayer;
   if (!only) throw new Error("Nobody pays the fees: set NOVA_PAYER_FILE or NOVA_RELAY_KEY_FILE, or use npm start");
   return only;
 }

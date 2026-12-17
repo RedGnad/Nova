@@ -4,8 +4,8 @@
  * deposits and withdrawals in their accounts. On our own server it also plays the demo accounts, whose bets only
  * the demo runner can sign.
  */
-import { Keypair, Operation, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { ChainError, confirm, send, simulate } from "../lib/chain.js";
+import { rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { ChainError, confirm, simulate } from "../lib/chain.js";
 import {
   betCall,
   collectCall,
@@ -55,8 +55,11 @@ export class HouseKeeper {
     private readonly network: HouseNetwork,
     private readonly payer: Payer,
     private readonly step: number,
-    /** Set only where the key that signs demo bets is at hand: our own server. */
-    private readonly demo: { runner: Keypair; accounts: string[] } | null,
+    /**
+     * Set only where the key that signs demo bets is at hand: our own server. `payer` is the one queue of that key: its
+     * account, as the transaction's source, is the demo bets' signature, so they never go through the hosted relay.
+     */
+    private readonly demo: { payer: Payer; accounts: string[] } | null,
   ) {
     const now = Math.floor(Date.now() / 1000);
     this.demoTime = now - (now % step) + step;
@@ -141,7 +144,7 @@ export class HouseKeeper {
       const stake = DEMO_STAKES[Math.floor(Math.random() * DEMO_STAKES.length)]!;
       const func = betCall(this.network, account, open, market, side, stake);
       try {
-        const hash = await send(this.server, this.network.passphrase, this.demo.runner, Operation.invokeHostFunction({ func, auth: [] }));
+        const hash = await this.demo.payer.submit({ func, auth: [] });
         await confirm(this.server, hash);
         console.log(`Demo bet of ${account.slice(0, 8)}, ${MARKETS[market]} ${side === Side.Higher ? "Higher" : "Lower"} ${stake / DOLLAR}: ${hash}`);
       } catch (error) {
