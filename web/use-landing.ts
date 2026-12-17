@@ -6,9 +6,12 @@
  * Display only: while a payment travels, the balance shown leaves it out. Taps are checked against the real balance
  * (lib/bets.ts `available`), never against this. The true balance shows at once when the tab is hidden, the screen
  * changes or an animation fails, and every result is shown in its final state at once to whoever asked for less motion.
+ * The house's figure is held back the same way on a win: it pays at its settlement, and shows it when its coin lands.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Reading } from "../lib/bets.js";
+import { Outcome } from "../lib/house.js";
+import { backOf } from "./blocks.js";
 import { paidBets } from "./derive.js";
 import { shortDollars } from "./format.js";
 import { bump, buzz, calm, fly, wait } from "./motion.js";
@@ -29,6 +32,8 @@ export interface Landing {
   stage: (key: string) => Stage | undefined;
   /** What the balance shown leaves out: payments still travelling. Display only. */
   held: bigint;
+  /** What the house's figure shown adds back: the player's wins it paid whose coin has not reached the strip. */
+  houseHeld: bigint;
 }
 
 /** A result's key: its time and its market, as the strips carry it in `data-result`. */
@@ -132,5 +137,26 @@ export function useLanding(house: House | null, reading: Reading | null, active:
   const stage = (key: string): Stage | undefined =>
     stages.get(key) ?? (playing && arrivedKeys.has(key) && !seen.current.has(key) ? "queued" : undefined);
   const held = arrived.reduce((sum, one) => (stage(resultKey(one.time, one.market)) ? sum + (one.paid?.back ?? 0n) : sum), 0n);
-  return { stage, held };
+
+  // The house paid a win at its settlement, seconds before the payment reaches the account: until its coin leaves
+  // for the strip, the house's figure still counts it. Settled seats not yet paid, then results not yet past "net".
+  let houseHeld = 0n;
+  if (house && reading && playing) {
+    for (const seat of reading.seats) {
+      const entry = house.times.get(seat.time);
+      if (!entry || entry.settled_at === 0n || !recent(seat.time)) continue;
+      seat.higher.forEach((higher, market) => {
+        const lower = seat.lower[market] ?? 0n;
+        if (higher + lower === 0n) return;
+        const won = backOf({ higher, lower }, entry.rounds[market]?.outcome ?? Outcome.Refunded, house.config) - higher - lower;
+        if (won > 0n) houseHeld += won;
+      });
+    }
+    for (const one of arrived) {
+      const now = stage(resultKey(one.time, one.market));
+      const won = (one.paid?.back ?? 0n) - one.higher - one.lower;
+      if (won > 0n && (now === "queued" || now === "prices" || now === "net")) houseHeld += won;
+    }
+  }
+  return { stage, held, houseHeld };
 }

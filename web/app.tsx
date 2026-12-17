@@ -153,7 +153,7 @@ export function App() {
             </button>
           ) : null}
         </header>
-        {house && tab === "Play" && market < 0 ? <PlayHero house={house} /> : null}
+        {house && tab === "Play" && market < 0 ? <PlayHero house={house} held={landing.houseHeld} /> : null}
         {house && market >= 0 ? <MarketHero house={house} market={market} /> : null}
       </div>
 

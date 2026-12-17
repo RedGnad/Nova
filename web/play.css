@@ -218,6 +218,12 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
   .dock p { font-size: 16px; margin-left: 12px; } .dock p b { font-size: 20px; } .key { display: inline; margin-left: 18px; }
   footer { font-size: 13px; text-align: center; padding: 20px 40px; }
 }
+@media (min-width: 900px) and (max-width: 1023px) { .card { padding-inline: 16px; } .top { gap: 10px; } .top .mark { --m: 32px; } .top h2 { font-size: 20px; } .top .price { font-size: 16px; } .cards { gap: 14px; } }
+/* Too narrow for the sentence beside the figures: it goes above them, on one line. Every band with the sentence. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .hero:has(> h1) { grid-template-columns: 1fr auto; gap: 8px 32px; padding-top: 8px; }
+  .hero > h1 { grid-column: 1 / -1; font-size: 22px; white-space: nowrap; } .hero > h1 b { display: inline; }
+}
 @media (min-width: 900px) and (max-height: 820px) { .hero { padding-block: 18px 84px; } .chart { height: 52px; } .btn { height: 72px; } .card { gap: 14px; padding: 18px; } }
 @media (max-width: 899px) {
   .checking-note { bottom: calc(var(--proto) + var(--nav) + 8px + env(safe-area-inset-bottom)); } /* the other screens stay within reach */

@@ -11,13 +11,21 @@ export const buzz = (ms: number) => {
   }
 };
 
-/** Plays a class's animation again from its start. */
+/**
+ * Plays a class's animation again from its start. Its keyframes carry the class's name: the class goes when that
+ * animation ends, not when another one ends inside the node and climbs to it (a strip's bump inside a lit card).
+ */
 export function bump(node: Element | null | undefined, name = "bump"): void {
   if (!node) return;
   node.classList.remove(name);
   void (node as HTMLElement).offsetWidth;
   node.classList.add(name);
-  node.addEventListener("animationend", () => node.classList.remove(name), { once: true });
+  const ended = (event: Event) => {
+    if ((event as AnimationEvent).animationName !== name) return;
+    node.removeEventListener("animationend", ended);
+    node.classList.remove(name);
+  };
+  node.addEventListener("animationend", ended);
 }
 
 /** Moves a copy of a token from one place to another, then removes it. */

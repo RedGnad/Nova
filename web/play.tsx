@@ -71,7 +71,8 @@ export function Mark({ market }: { market: string }) {
 
 // ---- The band ----
 
-export function PlayHero({ house }: { house: House }) {
+/** `held`: what the house's figure adds back while a win's coin has not left it (web/use-landing.ts). Display only. */
+export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) {
   const now = useTick(house);
   const open = openTime(now, house.step);
   const closing = now >= open - CLOSING;
@@ -83,7 +84,7 @@ export function PlayHero({ house }: { house: House }) {
       </h1>
       <a className="them" href="#/house">
         <span>The house</span>
-        <Roll text={dollars(house.state.house.money)} />
+        <Roll text={dollars(house.state.house.money + held)} />
         <i>Be the house</i>
       </a>
       <p className="time">
@@ -99,9 +100,15 @@ export function PlayHero({ house }: { house: House }) {
 
 // ---- Latest events ----
 
-export function Latest({ house, feed }: { house: House; feed: Feed | null }) {
+export function Latest({ house, feed, reading, landing }: { house: House; feed: Feed | null; reading: Reading | null; landing: Landing }) {
   const list = useRef<HTMLOListElement>(null);
-  const items = feed?.latest ?? [];
+  // The player's own payment shows once its card has played it: its seat gone from the reading, its landing over.
+  const items = (feed?.latest ?? []).filter(
+    (event) =>
+      event.kind !== "paid" ||
+      event.account !== house.address ||
+      (!reading?.seats.some((seat) => seat.time === event.time) && landing.stage(resultKey(event.time, event.market)) === undefined),
+  );
   const first = items[0] ? keyOf(items[0]) : null;
   const before = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -215,9 +222,12 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing }:
   const demo: [bigint, bigint] = read?.complete ? (agreed.get(key) ?? [0n, 0n]) : [0n, 0n];
   const whole = totals[0] + totals[1] > BAR_FLOOR ? totals[0] + totals[1] : BAR_FLOOR;
   const width = (value: bigint) => `${(Number((value * 10_000n) / whole) / 100).toFixed(2)}%`;
+  // On a phone the strips take the chart's place: it must not show between them.
+  const strips = stripsOf(house, bets, market, now);
+  const rides = strips.some((strip) => strip.stakes[0] + strip.stakes[1] > 0n);
 
   return (
-    <article className={`card${closing ? " locked" : ""}`} data-market={market} aria-label={nameOf(name)}>
+    <article className={`card${closing ? " locked" : ""}${rides ? " rides" : ""}`} data-market={market} aria-label={nameOf(name)}>
       <div className="top">
         <Mark market={name} />
         <h2>
@@ -274,7 +284,7 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing }:
           );
         })}
       </div>
-      <Way house={house} bets={bets} market={market} now={now} landing={landing} />
+      <Way house={house} market={market} now={now} landing={landing} strips={strips} />
     </article>
   );
 }
@@ -349,6 +359,15 @@ function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[
       const sum = (side: Side) => times.reduce((total, one) => total + seen(one, side), 0n);
       return { time: late[0]!, stakes: [sum(0), sum(1)], unsure: unsureOf(times), paid: null };
     }
+    // A late round paid since: its result stays in the first strip until the round open at its settlement closes,
+    // unless the first strip's own round has a stake to show.
+    if (back === 3 && seen(time, 0) + seen(time, 1) === 0n) {
+      const shown = results.find((bet) => {
+        const settled = Number(house.times.get(bet.time)?.settled_at ?? 0n);
+        return bet.time < first && settled > 0 && openTime(settled, step) === open && !reading?.seats.some((seat) => seat.time === bet.time);
+      });
+      if (shown?.paid) return { time: shown.time, stakes: [shown.higher, shown.lower], unsure: null, paid: { back: shown.paid.back } };
+    }
     // A result counts once the reading shows its payment (its seat gone): the balance and the strip then agree.
     const result = reading?.seats.some((seat) => seat.time === time) ? undefined : results.find((bet) => bet.time === time);
     const stakes: [bigint, bigint] = result ? [result.higher, result.lower] : [seen(time, 0), seen(time, 1)];
@@ -356,8 +375,7 @@ function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[
   });
 }
 
-function Way({ house, bets, market, now, landing }: { house: House; bets: Bets; market: number; now: number; landing: Landing }) {
-  const strips = stripsOf(house, bets, market, now);
+function Way({ house, market, now, landing, strips }: { house: House; market: number; now: number; landing: Landing; strips: Strip[] }) {
   const name = house.config.markets[market]!;
   return (
     <div className="way num">
@@ -766,7 +784,7 @@ export function PlayScreen({
   const markets = house.config.markets.map((_, index) => index).filter((index) => only === undefined || index === only);
   return (
     <main className="play">
-      {only === undefined ? <Latest house={house} feed={feed} /> : null}
+      {only === undefined ? <Latest house={house} feed={feed} reading={bets.reading} landing={landing} /> : null}
       <section className="cards">
         {markets.map((market) => (
           <Card key={market} house={house} bets={bets} market={market} now={now} feed={feed} onTap={onTap} agreed={agreed} landing={landing} />
