@@ -33,7 +33,7 @@ export function App() {
   const route = useRoute();
   const [stake, setStake] = useState(10n);
   const [asking, setAsking] = useState<Choice | null>(null);
-  const [placed, setPlaced] = useState<{ choice: Choice; hash: string; seconds: number } | null>(null);
+  const [placed, setPlaced] = useState<{ choice: Choice; hash: string | null; seconds: number } | null>(null);
 
   const place = useCallback(
     async (choice: Choice) => {

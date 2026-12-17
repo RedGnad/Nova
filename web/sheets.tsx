@@ -83,7 +83,7 @@ export function FirstBetSheet({ house, choice, confirm, cancel }: { house: House
   );
 }
 
-export function PlacedSheet({ house, placed, close }: { house: House; placed: { choice: Choice; hash: string; seconds: number }; close: () => void }) {
+export function PlacedSheet({ house, placed, close }: { house: House; placed: { choice: Choice; hash: string | null; seconds: number }; close: () => void }) {
   const now = useNow(house.now);
   const { choice } = placed;
   const market = house.config.markets[choice.market]!;
@@ -140,7 +140,7 @@ export function PlacedSheet({ house, placed, close }: { house: House; placed: { 
           <dd>{dollars(payoutOf(choice.amount, house.config))}</dd>
           <dt>{refundCases(house.config)}</dt>
           <dd>{dollars(choice.amount)} back</dd>
-          {house.network.explorerUrl ? (
+          {house.network.explorerUrl && placed.hash ? (
             <>
               <dt>Your bet on {nameOf(market)}</dt>
               <dd>

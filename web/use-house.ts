@@ -27,7 +27,7 @@ import {
   withdrawCall,
 } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
-import { PlayerAccount } from "./player.js";
+import { NotOpenYet, NotTaken, Plain, PlayerAccount, Unconfirmed } from "./player.js";
 
 const REFRESH_MS = 3_000;
 /** Records read per market: the oracle answers nothing above 20 (testnet, 16 Dec 2026), and gives one more. */
@@ -46,7 +46,8 @@ export interface Running {
 }
 
 export interface Done {
-  hash: string;
+  /** Null when it went through in a transaction whose hash we never got. */
+  hash: string | null;
   seconds: number;
 }
 
@@ -399,12 +400,12 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   );
 
   const signed = useCallback(
-    (what: string, build: (player: string) => ReturnType<typeof betCall>) =>
+    (what: string, build: (player: string) => ReturnType<typeof betCall>, opening?: () => boolean) =>
       act(async (account) => {
         if (await account.needsFingerprint()) await account.allowSecondKey(report);
         report(what);
         const started = Date.now();
-        const hash = await account.signed(build(account.address!));
+        const hash = await account.signed(build(account.address!), { report, opening });
         return { hash, seconds: (Date.now() - started) / 1000 };
       }),
     [act, report],
@@ -439,7 +440,12 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       create: async () => (await act((account) => account.create(report).then(() => true))) ?? false,
       recover: async () => (await act((account) => account.recover(report).then(() => true))) ?? false,
       bet: (time, market, side, amount) =>
-        signed("Placing your bet on Stellar", (player) => betCall(target, player, time, market, side, amount)),
+        signed(
+          "Placing your bet on Stellar",
+          (player) => betCall(target, player, time, market, side, amount),
+          // In the first half of a round, "not open" can only mean the chain has not reached it yet.
+          () => now() < time - step / 2,
+        ),
       deposit: (amount) => signed("Sending your deposit on Stellar", (player) => depositCall(target, player, amount)),
       withdraw: (shares) => signed("Sending your withdrawal on Stellar", (player) => withdrawCall(target, player, shares)),
       clearError: () => setError(null),
@@ -503,9 +509,18 @@ function explain(reason: unknown): string {
   if (reason instanceof ChainError && reason.contractCode && REFUSALS[reason.contractCode]) {
     return REFUSALS[reason.contractCode]!;
   }
+  if (reason instanceof Plain) return reason.message;
+  if (reason instanceof NotOpenYet) return "Stellar has not opened this round yet. Nothing was taken. Try again in a few seconds.";
+  if (reason instanceof NotTaken) return "Stellar did not take it, even sent again. Nothing was taken.";
+  if (reason instanceof Unconfirmed) {
+    return "Stellar did not confirm it. If it is not in your bets in two minutes, nothing was taken.";
+  }
   const error = reason as Error;
-  if (error.name === "NotAllowedError" || /NotAllowedError|timed out or was not allowed/.test(error.message)) {
+  const message = String(error?.message ?? reason);
+  if (error?.name === "NotAllowedError" || /NotAllowedError|timed out or was not allowed/.test(message)) {
     return "The fingerprint was cancelled. Nothing was done.";
   }
-  return `It did not go through: ${error.message.slice(0, 200)}`;
+  // Never a transaction's encoded result or any other long code: only the words around it.
+  const words = message.replace(/\S{40,}/g, "…").slice(0, 160);
+  return `It did not go through: ${words}`;
 }

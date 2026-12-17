@@ -8,7 +8,9 @@ import {
   signAuthEntryWithSigners,
   SmartAccountKit,
 } from "smart-account-kit";
-import { ChainError, confirm, simulate } from "../lib/chain.js";
+import { ChainError, chainError, confirm, ENTRY_USED, NotConfirmed, simulate, TransactionFailed } from "../lib/chain.js";
+import { type Check, deliver, PASSING_LEDGERS, type Sent } from "../lib/deliver.js";
+import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
 
@@ -16,8 +18,13 @@ import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from
 const SECOND_KEY_LEDGERS = 7 * 17_280;
 /** Do not start a bet with a key about to end. */
 const LEDGER_MARGIN = 12;
-/** A signed bet that the network has not taken after about five minutes is worth nothing any more. */
-const SIGNATURE_LEDGERS = 60;
+/**
+ * A signed call the network has not taken after about two minutes on testnet is worth nothing any more. It is also the
+ * longest a call of unknown fate keeps the screen waiting: until then it may still go through.
+ */
+const SIGNATURE_LEDGERS = 24;
+const LEDGER_LOOK_MS = 500;
+const LEDGER_WAIT_MS = 10_000;
 
 /** A credential's id, which the browser gives in base64url, in lowercase hex. */
 function hexOf(base64url: string): string {
@@ -29,12 +36,29 @@ function hexOf(base64url: string): string {
 /** Tells the page what is running. */
 export type Report = (step: string) => void;
 
+/** A sentence our server wrote for the player, such as its limit on calls. Nothing was sent. */
+export class Plain extends Error {}
+/** The chain has not opened the round yet, after a few ledgers. Nothing was sent. */
+export class NotOpenYet extends Error {}
+/** Sent, and failed each time. Nothing was taken. */
+export class NotTaken extends Error {}
+/** Sent, and its fate could not be read: it may have gone through or not. */
+export class Unconfirmed extends Error {}
+
+export interface Signing {
+  report?: Report;
+  /** True while a refusal for a round not open only means the chain has not reached it yet. */
+  opening?: () => boolean;
+}
+
 export class PlayerAccount {
   private readonly kit: SmartAccountKit;
   private readonly storage: IndexedDBStorage;
   private afterFingerprint: () => void = () => undefined;
   address: string | null = null;
   private secondKey: SecondKey | null = null;
+  /** The expiration of a signed call left of unknown fate: no new call is signed while it may still go through. */
+  private unknownUntil = 0;
 
   /** `contract` is the one contract the second key may call: Nova's. */
   constructor(
@@ -175,40 +199,148 @@ export class PlayerAccount {
     return this.secondKey?.validUntil ?? null;
   }
 
-  /** Any call of the second key's contract, signed by that key with no fingerprint, sent and confirmed. */
-  async signed(func: xdr.HostFunction): Promise<string> {
+  /**
+   * Any call of the second key's contract, signed by that key with no fingerprint, sent and confirmed. Returns its
+   * transaction, or null when it went through in a transaction whose hash we never got. Throws when it did not go in.
+   * When and how it is sent again: lib/deliver.ts.
+   */
+  async signed(func: xdr.HostFunction, { report, opening }: Signing = {}): Promise<string | null> {
     const key = this.secondKey;
     if (!key) throw new Error("One-tap bets are not allowed yet");
-    const simulation = await simulate(this.server, this.network.passphrase, func);
-    const asked = simulation.result!.auth[0]!;
-    const signed = await signAuthEntryWithSigners(asked, [signerOf(key, this.network.ed25519Verifier)], {
+    if (this.unknownUntil && (await this.latestLedger()) <= this.unknownUntil) {
+      throw new Plain("Your last call is not confirmed yet, and may still go through. Try again in two minutes.");
+    }
+    const passing = (code: number) => code === HouseError.RoundNotOpen && (opening?.() ?? false);
+
+    // In the first seconds of a round the chain's last ledger may still be older than it: wait for the next ones.
+    let simulation: Awaited<ReturnType<typeof simulate>>;
+    for (let waits = 0; ; waits += 1) {
+      try {
+        simulation = await simulate(this.server, this.network.passphrase, func);
+        break;
+      } catch (error) {
+        if (!(error instanceof ChainError) || error.contractCode === undefined || !passing(error.contractCode)) throw error;
+        if (waits === PASSING_LEDGERS) throw new NotOpenYet("The chain has not opened this round yet");
+        report?.("Waiting for Stellar to open this round");
+        await this.nextLedger();
+      }
+    }
+    const expiration = simulation.latestLedger + SIGNATURE_LEDGERS;
+    const signed = await signAuthEntryWithSigners(simulation.result!.auth[0]!, [signerOf(key, this.network.ed25519Verifier)], {
       networkPassphrase: this.network.passphrase,
       authDigestScheme: KNOWN_AUTH_DIGEST_SCHEMES[this.network.accountWasmHash]!,
       contextRuleIds: [key.ruleId],
-      expiration: simulation.latestLedger + SIGNATURE_LEDGERS,
+      expiration,
     });
-    const hash = await this.relay(func, [signed]);
-    await confirm(this.server, hash);
-    return hash;
+
+    let sent = false;
+    try {
+      const delivered = await deliver(
+        {
+          check: () => this.check(func, signed),
+          send: () => {
+            sent = true;
+            return this.send(func, signed);
+          },
+          confirm: (hash) =>
+            confirm(this.server, hash).then(
+              () => "success" as const,
+              (error: unknown) => {
+                if (error instanceof TransactionFailed) return "failed" as const;
+                if (error instanceof NotConfirmed) return "timeout" as const;
+                throw error;
+              },
+            ),
+          landing: async (hash) => {
+            const found = await this.server.getTransaction(hash).catch(() => null);
+            return found?.status === "SUCCESS" ? "success" : found?.status === "FAILED" ? "failed" : "pending";
+          },
+          ledger: () => this.latestLedger(),
+          pause: () => this.nextLedger(),
+          onResend: (failed) => {
+            if (!failed) return report?.("Waiting for Stellar to open this round");
+            console.info(`Sent again with the same signature: ${failed} failed, as another account took the seat first`);
+            report?.("Another bet took that place first. Sending yours again");
+          },
+        },
+        { expiration, passing },
+      );
+      if (delivered.placed) return delivered.hash;
+      if (delivered.reason === "refused") {
+        if (delivered.code !== undefined && passing(delivered.code)) throw new NotOpenYet(delivered.detail);
+        throw new ChainError(delivered.detail, delivered.code);
+      }
+      if (delivered.reason === "failed") throw new NotTaken(delivered.detail);
+      throw new Unconfirmed(delivered.detail);
+    } catch (error) {
+      // Once sent, a failure to read the chain leaves the call's fate unknown, never "nothing taken".
+      const known = error instanceof Plain || error instanceof NotOpenYet || error instanceof NotTaken || error instanceof ChainError;
+      if (sent && !known && !(error instanceof Unconfirmed)) {
+        this.unknownUntil = expiration;
+        throw new Unconfirmed((error as Error).message);
+      }
+      throw error;
+    }
   }
 
-  /** Sends a call that needs no signature: settling or paying a round. */
-  async callForAnyone(func: xdr.HostFunction): Promise<string> {
-    await simulate(this.server, this.network.passphrase, func);
-    const hash = await this.relay(func, []);
-    await confirm(this.server, hash);
-    return hash;
+  /** Simulates the signed call as the network would run it now. */
+  private async check(func: xdr.HostFunction, signed: xdr.SorobanAuthorizationEntry): Promise<Check> {
+    try {
+      await simulate(this.server, this.network.passphrase, func, [signed]);
+      return { kind: "runs" };
+    } catch (error) {
+      const detail = (error as Error).message ?? String(error);
+      if (ENTRY_USED.test(detail)) return { kind: "used" };
+      if (error instanceof ChainError && error.contractCode !== undefined) return { kind: "refused", code: error.contractCode };
+      return { kind: "other", detail: detail.slice(0, 300) };
+    }
   }
 
-  private async relay(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): Promise<string> {
-    const response = await fetch("/api/relay", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ func: func.toXdr("base64"), auth: auth.map((entry) => entry.toXdr("base64")) }),
-    });
-    const answer = (await response.json()) as { success: boolean; data?: { hash: string }; error?: string };
-    if (!answer.success || !answer.data) throw new ChainError(answer.error ?? "The relay did not answer");
-    return answer.data.hash;
+  /** One sending through our relay, and what became of it. */
+  private async send(func: xdr.HostFunction, signed: xdr.SorobanAuthorizationEntry): Promise<Sent> {
+    let response: Response;
+    try {
+      response = await fetch("/api/relay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ func: func.toXdr("base64"), auth: [signed.toXdr("base64")] }),
+      });
+    } catch (error) {
+      return { kind: "unknown", detail: (error as Error).message };
+    }
+    const answer = (await response.json().catch(() => null)) as { success: boolean; data?: { hash: string }; error?: string } | null;
+    // Not our server's answer (a proxy's, or none): the call may have gone on.
+    if (!answer) return { kind: "unknown", detail: `status ${response.status}` };
+    if (answer.success && answer.data?.hash) return { kind: "taken", hash: answer.data.hash };
+    const detail = answer.error ?? `status ${response.status}`;
+    // Our server refused before sending anything, in a sentence written for the player.
+    if (response.status === 403 || response.status === 429) throw new Plain(detail);
+    if (ENTRY_USED.test(detail)) return { kind: "used" };
+    // The hosted relay took the call and never named its transaction (server/payer.ts): it may be on its way.
+    if (/took the call/.test(detail)) return { kind: "unknown", detail };
+    // Every other answer of the relay is a refusal before any transaction: by the contract when it names a code.
+    return { kind: "refused", code: chainError(detail).contractCode, detail };
+  }
+
+  private async latestLedger(): Promise<number> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return (await this.server.getLatestLedger()).sequence;
+      } catch (error) {
+        if (attempt === 5) throw error;
+        await new Promise((resolve) => setTimeout(resolve, LEDGER_LOOK_MS * attempt));
+      }
+    }
+  }
+
+  /** Waits until a ledger closes after the last one seen. */
+  private async nextLedger(): Promise<void> {
+    const seen = await this.latestLedger();
+    const deadline = Date.now() + LEDGER_WAIT_MS;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, LEDGER_LOOK_MS));
+      if ((await this.latestLedger().catch(() => seen)) > seen) return;
+    }
   }
 
   private async connected(address: string | null): Promise<void> {

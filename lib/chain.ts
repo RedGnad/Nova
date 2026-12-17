@@ -38,10 +38,45 @@ export class ChainError extends Error {
   }
 }
 
+/** The network's final word on a transaction: it failed, and changed nothing. */
+export class TransactionFailed extends ChainError {
+  constructor(readonly hash: string, result: string) {
+    super(`Transaction ${hash} failed: ${result}`);
+  }
+}
+
+/** No final word in time: the transaction may still go through. */
+export class NotConfirmed extends ChainError {
+  constructor(readonly hash: string, seconds: number) {
+    super(`Transaction ${hash} is not confirmed after ${seconds} s`);
+  }
+}
+
 /** Reads the contract's own error number out of a simulation failure. */
 export function chainError(diagnostic: string): ChainError {
   const code = /Error\(Contract, #(\d+)\)/.exec(diagnostic)?.[1];
   return new ChainError(diagnostic, code === undefined ? undefined : Number(code));
+}
+
+/** A simulation's answer when the signed entry's nonce is used up: the call it signs already went through. */
+export const ENTRY_USED = /Error\(Auth, ExistingValue\)/;
+
+/** The public testnet RPC sometimes turns simulations away under load (9 times in our server's log on 17 Dec 2026). */
+const BUSY = /preflight queue full|retry later/i;
+const BUSY_RETRIES = 2;
+
+/** Simulates, trying again after a short pause when the RPC is busy. */
+async function simulateRaw(server: rpc.Server, transaction: Transaction): Promise<rpc.Api.SimulateTransactionResponse> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const result = await server.simulateTransaction(transaction);
+      if (!rpc.Api.isSimulationError(result) || !BUSY.test(result.error) || attempt === BUSY_RETRIES) return result;
+    } catch (error) {
+      const message = (error as { message?: string } | null)?.message ?? String(error);
+      if (!BUSY.test(message) || attempt === BUSY_RETRIES) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_000 * (attempt + 1)));
+  }
 }
 
 export async function simulate(
@@ -54,7 +89,7 @@ export async function simulate(
     .addOperation(Operation.invokeHostFunction({ func, auth }))
     .setTimeout(60)
     .build();
-  const result = await server.simulateTransaction(transaction);
+  const result = await simulateRaw(server, transaction);
   if (rpc.Api.isSimulationError(result)) throw chainError(result.error);
   return result;
 }
@@ -87,7 +122,7 @@ export async function send(
       .setTimeout(60);
     if (entries) builder.setSorobanData(new SorobanDataBuilder().setReadOnly(entries).build());
     const raw = builder.build();
-    const simulation = await server.simulateTransaction(raw);
+    const simulation = await simulateRaw(server, raw);
     if (rpc.Api.isSimulationError(simulation)) throw chainError(simulation.error);
     const transaction = rpc.assembleTransaction(raw, simulation).build() as Transaction;
     transaction.sign(payer);
@@ -114,10 +149,8 @@ export async function confirm(
   for (;;) {
     const found = await server.getTransaction(hash).catch(() => null);
     if (found?.status === "SUCCESS") return found;
-    if (found?.status === "FAILED") {
-      throw new ChainError(`Transaction ${hash} failed: ${found.resultXdr?.toXdr("base64") ?? ""}`);
-    }
-    if (Date.now() > deadline) throw new ChainError(`Transaction ${hash} is not confirmed after ${timeoutMs / 1000} s`);
+    if (found?.status === "FAILED") throw new TransactionFailed(hash, found.resultXdr?.toXdr("base64") ?? "");
+    if (Date.now() > deadline) throw new NotConfirmed(hash, timeoutMs / 1000);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }

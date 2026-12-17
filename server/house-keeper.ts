@@ -5,7 +5,7 @@
  * the demo runner can sign.
  */
 import { rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { ChainError, confirm, simulate } from "../lib/chain.js";
+import { ChainError, confirm, simulate, TransactionFailed } from "../lib/chain.js";
 import {
   betCall,
   collectCall,
@@ -40,6 +40,8 @@ const DEMO_CHANCE = 0.5;
  * on testnet's five-minute times, a third of the step on the local network's 30 seconds.
  */
 const demoMargin = (step: number) => Math.min(60, step / 3);
+/** Seconds after a time opens when no demo bet starts: the chain's last ledger may still be older than the time. */
+const DEMO_OPENING = 10;
 const DEMO_STAKES = [1n, 2n, 5n, 10n].map((dollars) => dollars * DOLLAR);
 
 export class HouseKeeper {
@@ -136,6 +138,7 @@ export class HouseKeeper {
     const margin = demoMargin(this.step);
     if (open - now > margin + (this.step - margin) * Math.random()) return;
     if (open - now < margin / 2) return;
+    if (open - now > this.step - DEMO_OPENING) return;
     this.demoTime = open;
     for (const account of this.demo.accounts) {
       if (Math.random() > DEMO_CHANCE) continue;
@@ -143,13 +146,19 @@ export class HouseKeeper {
       const side = Math.random() < 0.5 ? Side.Higher : Side.Lower;
       const stake = DEMO_STAKES[Math.floor(Math.random() * DEMO_STAKES.length)]!;
       const func = betCall(this.network, account, open, market, side, stake);
-      try {
-        const hash = await this.demo.payer.submit({ func, auth: [] });
-        await confirm(this.server, hash);
-        console.log(`Demo bet of ${account.slice(0, 8)}, ${MARKETS[market]} ${side === Side.Higher ? "Higher" : "Lower"} ${stake / DOLLAR}: ${hash}`);
-      } catch (error) {
-        // A full side or a closed round only means "not this time".
-        console.error(`Demo bet of ${account.slice(0, 8)} refused:`, (error as Error).message.slice(0, 200));
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          const hash = await this.demo.payer.submit({ func, auth: [] });
+          await confirm(this.server, hash);
+          console.log(`Demo bet of ${account.slice(0, 8)}, ${MARKETS[market]} ${side === Side.Higher ? "Higher" : "Lower"} ${stake / DOLLAR}: ${hash}`);
+          break;
+        } catch (error) {
+          // A failed transaction changed nothing: another account took that seat first. Simulated again, it gets the next.
+          if (error instanceof TransactionFailed && attempt === 1) continue;
+          // A full side or a closed round only means "not this time".
+          console.error(`Demo bet of ${account.slice(0, 8)} refused:`, (error as Error).message.slice(0, 200));
+          break;
+        }
       }
     }
   }
