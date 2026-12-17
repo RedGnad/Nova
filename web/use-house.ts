@@ -511,7 +511,7 @@ function explain(reason: unknown): string {
   }
   if (reason instanceof Plain) return reason.message;
   if (reason instanceof NotOpenYet) return "Stellar has not opened this round yet. Nothing was taken. Try again in a few seconds.";
-  if (reason instanceof NotTaken) return "Stellar did not take it, even sent again. Nothing was taken.";
+  if (reason instanceof NotTaken) return "It did not go through on Stellar. Nothing was taken.";
   if (reason instanceof Unconfirmed) {
     return "Stellar did not confirm it. If it is not in your bets in two minutes, nothing was taken.";
   }

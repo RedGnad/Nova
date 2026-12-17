@@ -12,7 +12,7 @@
     "extend": "tsx scripts/extend.ts",
     "live-keys": "tsx scripts/live-keys.ts",
     "typecheck": "tsc --noEmit",
-    "test": "cargo test --manifest-path contracts/Cargo.toml -p house && node --import tsx --test lib/deliver.test.ts",
+    "test": "cargo test --manifest-path contracts/Cargo.toml -p house && node --import tsx --test lib/deliver.test.ts lib/held.test.ts lib/chain.test.ts server/payer.test.ts",
     "start": "node scripts/start.mjs",
     "local": "node scripts/start.mjs local",
     "replay": "python3 -I -u bench/replay.py"

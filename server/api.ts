@@ -1,5 +1,6 @@
 /** The two addresses the page calls. Written on the web's own Request and Response, so it runs on any host. */
 import { rpc } from "@stellar/stellar-sdk";
+import { NotSent } from "../lib/chain.js";
 import type { Network } from "../lib/network.js";
 import { checkCall, parseCall, Refused } from "./guard.js";
 import type { Payer } from "./payer.js";
@@ -32,17 +33,24 @@ export function createApi(server: rpc.Server, network: Network, payer: Payer) {
     if (pathname !== "/api/relay" || request.method !== "POST") {
       return pathname.startsWith("/api/") ? json(404, { success: false, error: "No such address" }) : null;
     }
-    if (tooMany(visitor)) return json(429, { success: false, error: "Too many calls in a minute. Wait a little." });
+    // `nothingSent: true` is a promise to the page that the call did not leave: it may then sign another. It is given
+    // only with a proof; without it, the page treats the call's fate as unknown.
+    if (tooMany(visitor)) {
+      return json(429, { success: false, error: "Too many calls in a minute. Wait a little.", nothingSent: true });
+    }
+    let handed = false;
     try {
       const text = await request.text();
       if (text.length > LARGEST_BODY) throw new Refused("This call is too large");
       const call = parseCall(parseJson(text));
       await checkCall(server, network, call);
+      handed = true;
       return json(200, { success: true, data: { hash: await payer.submit(call) } });
     } catch (error) {
-      if (error instanceof Refused) return json(403, { success: false, error: error.message });
+      if (error instanceof Refused) return json(403, { success: false, error: error.message, nothingSent: true });
       console.error("Relay:", (error as Error).message.slice(0, 500));
-      return json(502, { success: false, error: (error as Error).message });
+      const nothingSent = !handed || error instanceof NotSent;
+      return json(502, { success: false, error: (error as Error).message, ...(nothingSent ? { nothingSent } : {}) });
     }
   };
 }

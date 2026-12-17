@@ -11,13 +11,17 @@
  * transaction reaches a ledger entry its footprint does not name and fails. Simulated again, it gets the next seat.
  *
  * The rule:
+ * - A sending counts as refused only with a proof that nothing left; any other failure leaves its fate unknown.
  * - Sent again only after the network's final word, a failed transaction, and only when a new simulation of the same
- *   entry says it would now go through. At most `RESENDS` times.
- * - A call whose fate is unknown (no answer in time, a lost connection) is never sent again: the chain is read until
- *   the entry is used up, or can no longer be used.
+ *   entry says it would now go through. At most `RESENDS` times. Our relay sends at most one transaction per sending,
+ *   so a failed transaction is the entry's only copy in flight.
+ * - A call whose fate is unknown (no answer in time, a lost connection, a chain that cannot be read) is never sent
+ *   again: the network's record of the entry's nonce is read until the entry is used, or can no longer be used.
  * - A refusal the caller names as passing (a round not open yet on the chain) is retried after a ledger, with the same
  *   entry: nothing was sent.
  */
+
+import { chainError, ENTRY_USED } from "./chain.js";
 
 /** What a simulation of the signed call says now. */
 export type Check =
@@ -30,11 +34,11 @@ export type Check =
 /** What became of one sending. */
 export type Sent =
   | { kind: "taken"; hash: string }
-  /** Nothing was sent: refused before any transaction, with the contract's code when there is one. */
+  /** Proven that nothing was sent: refused before any transaction, with the contract's code when there is one. */
   | { kind: "refused"; code?: number; detail: string }
   /** The entry was already used up when this sending was checked. */
   | { kind: "used" }
-  /** It may be on its way: the answer was lost, or came without a transaction. */
+  /** It may be on its way: the answer was lost, or came without a proof that nothing left. */
   | { kind: "unknown"; hash?: string; detail: string };
 
 export type Confirmed = "success" | "failed" | "timeout";
@@ -47,8 +51,8 @@ export interface Way {
   confirm(hash: string): Promise<Confirmed>;
   /** A transaction's state right now. */
   landing(hash: string): Promise<Landing>;
-  /** The last closed ledger. */
-  ledger(): Promise<number>;
+  /** Whether the entry's nonce is on record, and the ledger of that reading. */
+  spent(): Promise<{ spent: boolean; ledger: number }>;
   /** Waits about one ledger. */
   pause(): Promise<void>;
   /** Told before each sending after the first, with the failed transaction when there is one. */
@@ -60,9 +64,10 @@ export type Delivered =
   | {
       placed: false;
       sends: number;
-      /** refused: the contract said no, nothing taken. failed: sent and failed every time, nothing taken.
-       *  unknown: could not be confirmed either way. */
-      reason: "refused" | "failed" | "unknown";
+      /** refused: the contract or the relay said no, nothing sent. failed: sent and failed every time.
+       *  lapsed: the entry can no longer be used and was not. Nothing was taken in these three.
+       *  unknown: could not be read either way. */
+      reason: "refused" | "failed" | "lapsed" | "unknown";
       code?: number;
       detail: string;
     };
@@ -70,15 +75,23 @@ export type Delivered =
 export const RESENDS = 2;
 /** Ledgers a passing refusal is retried for. */
 export const PASSING_LEDGERS = 3;
+/** Simulations tried after a failure, a ledger apart, before its outcome counts as unknown. */
+export const CHECKS = 3;
 
 export interface Options {
   /** The last ledger at which the signed entry can be used. */
   expiration: number;
+  /**
+   * The last ledger at which a nonce used before `expiration` is surely still on record: the ledger of signing plus
+   * the network's shortest life of a temporary entry, less one. Its absence is a proof only until then.
+   */
+  readableUntil: number;
   /** True for a refusal that only means "not yet", such as a round the chain has not opened. */
   passing?: (code: number) => boolean;
 }
 
-export async function deliver(way: Way, { expiration, passing = () => false }: Options): Promise<Delivered> {
+export async function deliver(way: Way, options: Options): Promise<Delivered> {
+  const { passing = () => false } = options;
   let sends = 0;
   let resends = 0;
   let waits = 0;
@@ -97,60 +110,95 @@ export async function deliver(way: Way, { expiration, passing = () => false }: O
       return { placed: false, sends, reason: "refused", code: sent.code, detail: sent.detail };
     }
 
-    let word: Confirmed | Landing;
-    let hash: string | null;
-    if (sent.kind === "unknown") {
-      hash = sent.hash ?? null;
-      word = "timeout";
-    } else {
-      hash = sent.hash;
-      word = await way.confirm(hash);
-    }
+    const hash = sent.kind === "taken" ? sent.hash : (sent.hash ?? null);
+    const word: Confirmed = sent.kind === "taken" ? await way.confirm(sent.hash) : "timeout";
     if (word === "success") return { placed: true, hash, sends };
     if (word === "timeout") {
-      const watched = await watch(way, hash, expiration);
-      if (watched.placed) return { ...watched, sends };
-      if (watched.state === "gone") {
-        return { placed: false, sends, reason: hash ? "failed" : "unknown", detail: "The entry expired unused" };
-      }
+      const watched = await watch(way, hash, options);
+      if (watched.kind !== "failed") return ended(watched, sends);
       // A failed transaction, seen late: the network's final word, as below.
     }
 
-    // The network's final word: the transaction failed. Its entry is unused unless another transaction used it.
+    // The network's final word: the transaction failed, and left its entry unused.
     failed = hash;
-    const check = await way.check();
+    if ((await way.spent()).spent) return { placed: true, hash: null, sends };
+    const check = await checkAgain(way);
     if (check.kind === "used") return { placed: true, hash: null, sends };
     if (check.kind === "refused") return { placed: false, sends, reason: "refused", code: check.code, detail: "Refused when checked again" };
-    if (check.kind === "other") return { placed: false, sends, reason: "failed", detail: check.detail };
+    if (check.kind === "other") {
+      // The chain could not tell whether it would go through now: not sent again, read until it is known.
+      const watched = await watch(way, null, options);
+      // Without a hash, the reading cannot end in "failed".
+      return ended(watched.kind === "failed" ? { kind: "unknown" } : watched, sends);
+    }
     if (resends === RESENDS) return { placed: false, sends, reason: "failed", detail: `Failed ${sends} times` };
     resends += 1;
   }
 }
 
+type Watched =
+  | { kind: "placed"; hash: string | null }
+  | { kind: "failed" }
+  | { kind: "lapsed" }
+  | { kind: "unknown" };
+
+function ended(watched: Exclude<Watched, { kind: "failed" }>, sends: number): Delivered {
+  if (watched.kind === "placed") return { placed: true, hash: watched.hash, sends };
+  if (watched.kind === "lapsed") return { placed: false, sends, reason: "lapsed", detail: "The entry expired unused" };
+  return { placed: false, sends, reason: "unknown", detail: "The entry's record was read too late to tell" };
+}
+
+/** A simulation, tried again a ledger later while the chain cannot be read. */
+async function checkAgain(way: Way): Promise<Check> {
+  for (let tries = 1; ; tries += 1) {
+    const check = await way.check();
+    if (check.kind !== "other" || tries === CHECKS) return check;
+    await way.pause();
+  }
+}
+
 /** Reads the chain until a call of unknown fate is known: through, failed, or unable to go through any more. */
-async function watch(
-  way: Way,
-  hash: string | null,
-  expiration: number,
-): Promise<{ placed: true; hash: string | null } | { placed: false; state: "failed" | "gone" }> {
+async function watch(way: Way, hash: string | null, { expiration, readableUntil }: Options): Promise<Watched> {
   for (;;) {
     if (hash) {
       const landing = await way.landing(hash);
-      if (landing === "success") return { placed: true, hash };
-      if (landing === "failed") return { placed: false, state: "failed" };
+      if (landing === "success") return { kind: "placed", hash };
+      if (landing === "failed") return { kind: "failed" };
     }
-    const check = await way.check();
-    if (check.kind === "used") {
-      // Used up: by this transaction if it landed meanwhile, otherwise by one we have no hash for.
+    const { spent, ledger } = await way.spent();
+    if (spent) {
+      // Used: by this transaction if it landed meanwhile, otherwise by one we have no hash for.
       const landed = hash ? await way.landing(hash) : "pending";
-      return { placed: true, hash: landed === "success" ? hash : null };
+      return { kind: "placed", hash: landed === "success" ? hash : null };
     }
-    // "runs" means not used yet; a refusal or another error tells nothing of the nonce: the contract may check them
-    // before the signature. Keep reading until the entry can no longer be used.
-    if ((await way.ledger()) > expiration) {
-      if (hash && (await way.landing(hash)) === "success") return { placed: true, hash };
-      return { placed: false, state: "gone" };
+    if (ledger > expiration) {
+      // No ledger after `expiration` takes the entry. Not on record at `ledger`: never used, if still within the
+      // time a used nonce is kept.
+      if (hash && (await way.landing(hash)) === "failed") return { kind: "failed" };
+      return ledger <= readableUntil ? { kind: "lapsed" } : { kind: "unknown" };
     }
     await way.pause();
   }
+}
+
+/**
+ * What our relay's answer says of one sending. Our server marks `nothingSent: true` only with a proof; every other
+ * failure, and any answer that is not our server's, leaves the call's fate unknown.
+ */
+export function readRelayAnswer(status: number, body: unknown): Sent | { kind: "plain"; detail: string } {
+  const answer = (body && typeof body === "object" ? body : null) as {
+    success?: boolean;
+    data?: { hash?: unknown };
+    error?: unknown;
+    nothingSent?: unknown;
+  } | null;
+  if (!answer) return { kind: "unknown", detail: `status ${status}` };
+  if (answer.success === true && typeof answer.data?.hash === "string") return { kind: "taken", hash: answer.data.hash };
+  const detail = typeof answer.error === "string" ? answer.error : `status ${status}`;
+  // The entry's nonce is already on record: the call went through, in some transaction.
+  if (ENTRY_USED.test(detail)) return { kind: "used" };
+  if (answer.nothingSent !== true) return { kind: "unknown", detail };
+  // A sentence of our server's for the player: its limit on calls, or what it does not pay for.
+  if (status === 403 || status === 429) return { kind: "plain", detail };
+  return { kind: "refused", code: chainError(detail).contractCode, detail };
 }

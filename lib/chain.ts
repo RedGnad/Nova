@@ -45,6 +45,18 @@ export class TransactionFailed extends ChainError {
   }
 }
 
+/**
+ * Proof that a call never reached the network: a simulation refused it, or the network turned the transaction away on
+ * arrival. Any other failure after a transaction was handed over leaves its fate unknown.
+ */
+export class NotSent extends ChainError {}
+
+function notSent(error: unknown): NotSent {
+  if (error instanceof NotSent) return error;
+  const message = (error as { message?: string } | null)?.message ?? String(error);
+  return new NotSent(message, error instanceof ChainError ? error.contractCode : undefined);
+}
+
 /** No final word in time: the transaction may still go through. */
 export class NotConfirmed extends ChainError {
   constructor(readonly hash: string, seconds: number) {
@@ -106,7 +118,10 @@ export async function read<T>(
   return scValToNative(result.result!.retval) as T;
 }
 
-/** Signs and sends one operation from an account we hold the key of. Returns the hash, not yet confirmed. */
+/**
+ * Signs and sends one operation from an account we hold the key of. Returns the hash, not yet confirmed. Throws
+ * `NotSent` when the network never took it; any other error means it may be on its way.
+ */
 export async function send(
   server: rpc.Server,
   passphrase: string,
@@ -116,24 +131,32 @@ export async function send(
   entries?: xdr.LedgerKey[],
 ): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
-    const source = await server.getAccount(payer.publicKey());
-    const builder = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
-      .addOperation(operation)
-      .setTimeout(60);
-    if (entries) builder.setSorobanData(new SorobanDataBuilder().setReadOnly(entries).build());
-    const raw = builder.build();
-    const simulation = await simulateRaw(server, raw);
-    if (rpc.Api.isSimulationError(simulation)) throw chainError(simulation.error);
-    const transaction = rpc.assembleTransaction(raw, simulation).build() as Transaction;
-    transaction.sign(payer);
+    // Until the transaction is handed over, nothing has left: every failure is a proof of that.
+    let transaction: Transaction;
+    try {
+      const source = await server.getAccount(payer.publicKey());
+      const builder = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: passphrase })
+        .addOperation(operation)
+        .setTimeout(60);
+      if (entries) builder.setSorobanData(new SorobanDataBuilder().setReadOnly(entries).build());
+      const raw = builder.build();
+      const simulation = await simulateRaw(server, raw);
+      if (rpc.Api.isSimulationError(simulation)) throw chainError(simulation.error);
+      transaction = rpc.assembleTransaction(raw, simulation).build() as Transaction;
+      transaction.sign(payer);
+    } catch (error) {
+      throw notSent(error);
+    }
+    // A throw here, a lost answer, leaves the transaction's fate unknown.
     const sent = await server.sendTransaction(transaction);
     if (sent.status === "PENDING" || sent.status === "DUPLICATE") return sent.hash;
 
-    // The account already has a transaction on its way: the next ledger frees it.
+    // ERROR and TRY_AGAIN_LATER: the network did not take it. The account may already have a transaction on its
+    // way: the next ledger frees it.
     const reason = sent.errorResult?.result.type ?? "";
     const busy = sent.status === "TRY_AGAIN_LATER" || reason === "txBadSeq";
     if (!busy || attempt === SEND_ATTEMPTS) {
-      throw new ChainError(`The network did not take the transaction: ${sent.status} ${reason}`);
+      throw new NotSent(`The network did not take the transaction: ${sent.status} ${reason}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
@@ -153,4 +176,48 @@ export async function confirm(
     if (Date.now() > deadline) throw new NotConfirmed(hash, timeoutMs / 1000);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
+}
+
+/**
+ * Whether a signed entry has been used, read from the network's record of its nonce, and the ledger of that reading.
+ *
+ * The network writes the nonce when the call goes through, and keeps it at least `nonceKept` ledgers. A simulation
+ * cannot tell once the entry's expiration has passed: the host refuses an expired signature before it looks at the
+ * nonce (soroban-env-host 30.0.1, auth.rs). This reading can.
+ */
+export async function entrySpent(
+  server: rpc.Server,
+  entry: xdr.SorobanAuthorizationEntry,
+): Promise<{ spent: boolean; ledger: number }> {
+  const credentials = entry.credentials;
+  const signer =
+    credentials.type === "sorobanCredentialsAddress"
+      ? credentials.address
+      : credentials.type === "sorobanCredentialsAddressV2"
+        ? credentials.addressV2
+        : null;
+  if (!signer) throw new Error("This entry is signed by the transaction's source and has no nonce");
+  const key = xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({
+      contract: signer.address,
+      key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce: signer.nonce })),
+      durability: xdr.ContractDataDurability.temporary,
+    }),
+  );
+  const { entries, latestLedger } = await server.getLedgerEntries(key);
+  return { spent: entries.length > 0, ledger: latestLedger };
+}
+
+/** The fewest ledgers the network keeps a temporary entry, such as a used nonce: 720 on testnet on 17 Dec 2026. */
+export async function nonceKept(server: rpc.Server): Promise<number> {
+  const { entries } = await server.getLedgerEntries(
+    xdr.LedgerKey.configSetting(
+      new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId.configSettingStateArchival }),
+    ),
+  );
+  const setting = entries[0]?.val;
+  if (setting?.type !== "configSetting" || setting.configSetting.type !== "configSettingStateArchival") {
+    throw new Error("The network's archival settings could not be read");
+  }
+  return setting.configSetting.stateArchivalSettings.minTemporaryTtl;
 }

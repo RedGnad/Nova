@@ -8,8 +8,9 @@ import {
   signAuthEntryWithSigners,
   SmartAccountKit,
 } from "smart-account-kit";
-import { ChainError, chainError, confirm, ENTRY_USED, NotConfirmed, simulate, TransactionFailed } from "../lib/chain.js";
-import { type Check, deliver, PASSING_LEDGERS, type Sent } from "../lib/deliver.js";
+import { ChainError, confirm, ENTRY_USED, entrySpent, NotConfirmed, nonceKept, simulate, TransactionFailed } from "../lib/chain.js";
+import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent } from "../lib/deliver.js";
+import { Held, type Store } from "../lib/held.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
@@ -40,7 +41,7 @@ export type Report = (step: string) => void;
 export class Plain extends Error {}
 /** The chain has not opened the round yet, after a few ledgers. Nothing was sent. */
 export class NotOpenYet extends Error {}
-/** Sent, and failed each time. Nothing was taken. */
+/** Not placed, and it can no longer be: it failed each time, or its signature expired unused. Nothing was taken. */
 export class NotTaken extends Error {}
 /** Sent, and its fate could not be read: it may have gone through or not. */
 export class Unconfirmed extends Error {}
@@ -57,8 +58,9 @@ export class PlayerAccount {
   private afterFingerprint: () => void = () => undefined;
   address: string | null = null;
   private secondKey: SecondKey | null = null;
-  /** The expiration of a signed call left of unknown fate: no new call is signed while it may still go through. */
-  private unknownUntil = 0;
+  /** Per account, the expiration of a signed call left of unknown fate: nothing new is signed while it may go through. */
+  private readonly held: Held;
+  private kept: Promise<number> | null = null;
 
   /** `contract` is the one contract the second key may call: Nova's. */
   constructor(
@@ -67,7 +69,9 @@ export class PlayerAccount {
     private readonly contract: string,
   ) {
     // A local network starts empty each time: its accounts must not be mistaken for those of the last one.
-    this.storage = new IndexedDBStorage(`nova-account-${network.name === "local" ? network.house : network.name}`);
+    const place = network.name === "local" ? network.house : network.name;
+    this.storage = new IndexedDBStorage(`nova-account-${place}`);
+    this.held = new Held(browserStore(), `nova-held-${place}-`);
     this.kit = new SmartAccountKit({
       rpcUrl: network.rpcUrl,
       networkPassphrase: network.passphrase,
@@ -207,7 +211,8 @@ export class PlayerAccount {
   async signed(func: xdr.HostFunction, { report, opening }: Signing = {}): Promise<string | null> {
     const key = this.secondKey;
     if (!key) throw new Error("One-tap bets are not allowed yet");
-    if (this.unknownUntil && (await this.latestLedger()) <= this.unknownUntil) {
+    const heldUntil = this.held.until(key.player);
+    if (heldUntil && (await this.latestLedger()) <= heldUntil) {
       throw new Plain("Your last call is not confirmed yet, and may still go through. Try again in two minutes.");
     }
     const passing = (code: number) => code === HouseError.RoundNotOpen && (opening?.() ?? false);
@@ -226,6 +231,7 @@ export class PlayerAccount {
       }
     }
     const expiration = simulation.latestLedger + SIGNATURE_LEDGERS;
+    const readableUntil = simulation.latestLedger + (await this.nonceKeptLedgers()) - 1;
     const signed = await signAuthEntryWithSigners(simulation.result!.auth[0]!, [signerOf(key, this.network.ed25519Verifier)], {
       networkPassphrase: this.network.passphrase,
       authDigestScheme: KNOWN_AUTH_DIGEST_SCHEMES[this.network.accountWasmHash]!,
@@ -234,8 +240,9 @@ export class PlayerAccount {
     });
 
     let sent = false;
+    let delivered: Delivered;
     try {
-      const delivered = await deliver(
+      delivered = await deliver(
         {
           check: () => this.check(func, signed),
           send: () => {
@@ -255,7 +262,7 @@ export class PlayerAccount {
             const found = await this.server.getTransaction(hash).catch(() => null);
             return found?.status === "SUCCESS" ? "success" : found?.status === "FAILED" ? "failed" : "pending";
           },
-          ledger: () => this.latestLedger(),
+          spent: () => entrySpent(this.server, signed),
           pause: () => this.nextLedger(),
           onResend: (failed) => {
             if (!failed) return report?.("Waiting for Stellar to open this round");
@@ -263,23 +270,33 @@ export class PlayerAccount {
             report?.("Another bet took that place first. Sending yours again");
           },
         },
-        { expiration, passing },
+        { expiration, readableUntil, passing },
       );
-      if (delivered.placed) return delivered.hash;
-      if (delivered.reason === "refused") {
-        if (delivered.code !== undefined && passing(delivered.code)) throw new NotOpenYet(delivered.detail);
-        throw new ChainError(delivered.detail, delivered.code);
-      }
-      if (delivered.reason === "failed") throw new NotTaken(delivered.detail);
-      throw new Unconfirmed(delivered.detail);
     } catch (error) {
-      // Once sent, a failure to read the chain leaves the call's fate unknown, never "nothing taken".
-      const known = error instanceof Plain || error instanceof NotOpenYet || error instanceof NotTaken || error instanceof ChainError;
-      if (sent && !known && !(error instanceof Unconfirmed)) {
-        this.unknownUntil = expiration;
-        throw new Unconfirmed((error as Error).message);
-      }
-      throw error;
+      // Our server's sentence: nothing was sent, and every earlier sending failed. Anything else once sent, such as a
+      // chain that cannot be read, leaves the call's fate unknown, never "nothing taken".
+      if (error instanceof Plain || !sent) throw error;
+      this.held.hold(key.player, expiration);
+      throw new Unconfirmed((error as Error).message);
+    }
+    if (delivered.placed) return delivered.hash;
+    if (delivered.reason === "refused") {
+      if (delivered.code !== undefined && passing(delivered.code)) throw new NotOpenYet(delivered.detail);
+      throw new ChainError(delivered.detail, delivered.code);
+    }
+    if (delivered.reason === "failed" || delivered.reason === "lapsed") throw new NotTaken(delivered.detail);
+    this.held.hold(key.player, expiration);
+    throw new Unconfirmed(delivered.detail);
+  }
+
+  /** The network's shortest life of a temporary entry, read once. 0 when it cannot be read: then nothing is proven. */
+  private async nonceKeptLedgers(): Promise<number> {
+    this.kept ??= nonceKept(this.server);
+    try {
+      return await this.kept;
+    } catch {
+      this.kept = null;
+      return 0;
     }
   }
 
@@ -308,18 +325,9 @@ export class PlayerAccount {
     } catch (error) {
       return { kind: "unknown", detail: (error as Error).message };
     }
-    const answer = (await response.json().catch(() => null)) as { success: boolean; data?: { hash: string }; error?: string } | null;
-    // Not our server's answer (a proxy's, or none): the call may have gone on.
-    if (!answer) return { kind: "unknown", detail: `status ${response.status}` };
-    if (answer.success && answer.data?.hash) return { kind: "taken", hash: answer.data.hash };
-    const detail = answer.error ?? `status ${response.status}`;
-    // Our server refused before sending anything, in a sentence written for the player.
-    if (response.status === 403 || response.status === 429) throw new Plain(detail);
-    if (ENTRY_USED.test(detail)) return { kind: "used" };
-    // The hosted relay took the call and never named its transaction (server/payer.ts): it may be on its way.
-    if (/took the call/.test(detail)) return { kind: "unknown", detail };
-    // Every other answer of the relay is a refusal before any transaction: by the contract when it names a code.
-    return { kind: "refused", code: chainError(detail).contractCode, detail };
+    const read = readRelayAnswer(response.status, await response.json().catch(() => null));
+    if (read.kind === "plain") throw new Plain(read.detail);
+    return read;
   }
 
   private async latestLedger(): Promise<number> {
@@ -351,5 +359,14 @@ export class PlayerAccount {
   private requireAddress(): string {
     if (!this.address) throw new Error("There is no account yet");
     return this.address;
+  }
+}
+
+/** The browser's storage, or null where it is refused. */
+function browserStore(): Store | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
   }
 }

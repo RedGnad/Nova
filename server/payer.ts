@@ -1,13 +1,16 @@
 /** Who pays the network's fees for the calls our relay accepts. Never the player. */
 import { type Keypair, Operation, rpc } from "@stellar/stellar-sdk";
-import { confirm, send } from "../lib/chain.js";
+import { confirm, NotSent, send } from "../lib/chain.js";
 import type { Network } from "../lib/network.js";
 import type { Call } from "./guard.js";
 
 export interface Payer {
   /** Shown at start-up. Never a secret. */
   readonly label: string;
-  /** Sends the call and returns its hash as soon as the network has it. */
+  /**
+   * Sends the call and returns its hash as soon as the network has it. Throws `NotSent` only with a proof that nothing
+   * left; any other error means the call may be on its way.
+   */
   submit(call: Call): Promise<string>;
 }
 
@@ -39,15 +42,51 @@ export class AccountPayer implements Payer {
 
 const HOSTED_RELAY = "https://channels.openzeppelin.com/testnet";
 const HASH_TIMEOUT_MS = 20_000;
+const ANSWER_TIMEOUT_MS = 20_000;
+
+/**
+ * The hosted relay's refusals that come before it sends anything: everything its plugin raises before handing the
+ * transaction over, in `@openzeppelin/relayer-plugin-channels` 0.21.1 (dist/plugin, read 17 Dec 2026). Left out:
+ * WAIT_TIMEOUT and ONCHAIN_FAILED, raised after sending, and any error without a code, which can come after sending
+ * (its fee tracking writes once the transaction is handed over).
+ */
+const REFUSED_BEFORE_SENDING = new Set([
+  "INVALID_PARAMS",
+  "INVALID_UNSIGNED_XDR",
+  "API_KEY_REQUIRED",
+  "CONFIG_MISSING",
+  "RELAYER_UNAVAILABLE",
+  "UNSUPPORTED_NETWORK",
+  "NO_CHANNELS_CONFIGURED",
+  "POOL_CAPACITY",
+  "FEE_LIMIT_EXCEEDED",
+  "INVALID_SIGNATURE",
+  "ASSEMBLY_FAILED",
+  "AUTH_EXPIRY_TOO_SHORT",
+  "SIMULATION_NETWORK_ERROR",
+  "SIMULATION_RPC_FAILURE",
+  "SIMULATION_INVALID_RESPONSE",
+  "SIMULATION_SIGNED_AUTH_VALIDATION_FAILED",
+  "SIMULATION_FAILED",
+]);
+
+/** Failures to reach a server at all: no byte of the call left. */
+const NEVER_CONNECTED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"]);
 
 /** The call may well be on its way: sending it again through somebody else would only fail or waste a fee. */
 class TakenWithoutHash extends Error {}
+
+type Fetch = typeof fetch;
 
 /** OpenZeppelin's hosted relay for testnet. It has many accounts, so calls go in parallel. */
 export class HostedPayer implements Payer {
   readonly label = "OpenZeppelin's hosted relay";
 
-  constructor(private readonly apiKey: string) {}
+  constructor(
+    private readonly apiKey: string,
+    private readonly fetcher: Fetch = fetch,
+    private readonly hashTimeoutMs = HASH_TIMEOUT_MS,
+  ) {}
 
   async submit({ func, auth }: Call): Promise<string> {
     const sent = await this.ask({
@@ -55,40 +94,57 @@ export class HostedPayer implements Payer {
       auth: auth.map((entry) => entry.toXdr("base64")),
       skipWait: true,
     });
-    // The relay has taken the call, but may not have given it a transaction yet.
-    const deadline = Date.now() + HASH_TIMEOUT_MS;
+    // The relay has taken the call, but may not have given it a transaction yet. From here on, nothing is a proof that
+    // nothing left.
+    const deadline = Date.now() + this.hashTimeoutMs;
     let hash = sent.hash;
     while (!hash) {
       if (!sent.transactionId || Date.now() > deadline) {
         throw new TakenWithoutHash(`The hosted relay took the call ${sent.transactionId ?? ""} and never named its transaction`);
       }
       await new Promise((resolve) => setTimeout(resolve, 300));
-      hash = (await this.ask({ getTransaction: { transactionId: sent.transactionId } })).hash;
+      try {
+        hash = (await this.ask({ getTransaction: { transactionId: sent.transactionId } })).hash;
+      } catch (error) {
+        throw new TakenWithoutHash(`The hosted relay took the call ${sent.transactionId}, then: ${(error as Error).message}`);
+      }
     }
     return hash;
   }
 
   private async ask(params: object): Promise<{ transactionId?: string; hash?: string | null }> {
-    const response = await fetch(HOSTED_RELAY, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({ params }),
-      signal: AbortSignal.timeout(20_000),
-    });
+    let response: Response;
+    try {
+      response = await this.fetcher(HOSTED_RELAY, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({ params }),
+        signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+      });
+    } catch (error) {
+      const cause = (error as { cause?: { code?: string } }).cause?.code;
+      const message = `The hosted relay did not answer: ${(error as Error).message} ${cause ?? ""}`;
+      // A timeout or a connection cut once the call was out: the relay may have taken it.
+      throw cause && NEVER_CONNECTED.has(cause) ? new NotSent(message) : new Error(message);
+    }
     const answer = (await response.json().catch(() => null)) as {
       success?: boolean;
       data?: { transactionId?: string; hash?: string | null; code?: string; details?: unknown };
       error?: string | null;
     } | null;
     if (!answer?.success || !answer.data) {
-      const reason = answer?.error ?? answer?.data?.code ?? `status ${response.status}`;
-      throw new Error(`The hosted relay refused: ${reason} ${JSON.stringify(answer?.data?.details ?? "")}`);
+      const code = answer?.data?.code;
+      const message = `The hosted relay refused: ${answer?.error ?? code ?? `status ${response.status}`} ${JSON.stringify(answer?.data?.details ?? "")}`;
+      throw code && REFUSED_BEFORE_SENDING.has(code) ? new NotSent(message) : new Error(message);
     }
     return answer.data;
   }
 }
 
-/** Uses the second payer when the first does not answer. */
+/**
+ * Uses the second payer only when the first proves it sent nothing. When the first may have sent the call, sending it
+ * through the second would put two copies on their way, and the player's page could only follow one.
+ */
 export class FallbackPayer implements Payer {
   readonly label: string;
 
@@ -103,8 +159,8 @@ export class FallbackPayer implements Payer {
     try {
       return await this.first.submit(call);
     } catch (error) {
-      if (error instanceof TakenWithoutHash) throw error;
-      console.error(`${this.first.label} failed, using ${this.second.label}:`, (error as Error).message);
+      if (!(error instanceof NotSent)) throw error;
+      console.error(`${this.first.label} sent nothing, using ${this.second.label}:`, error.message.slice(0, 300));
       return this.second.submit(call);
     }
   }
