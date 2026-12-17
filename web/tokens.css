@@ -1,0 +1,24 @@
+/* The whole skin: change these values, and only these, to re-skin the product. */
+:root {
+  /* Colour. Brand is money and the main action. Green and red are the two sides of a bet, nothing else. */
+  --brand: #2138ff; --brand-edge: #1524b4; --brand-soft: #c9d0ff; --on-brand: #fff;
+  --ground: #eef0f6; --surface: #fff; --well: #e3e6ef; --ink: #10132b; --soft: #565c74;
+  --higher: #0a8548; --higher-edge: #065a30; --lower: #d6203a; --lower-edge: #951226; --on-side: #fff;
+  --focus: #10132b;
+  /* Type */
+  --font: "Mona Sans", system-ui, sans-serif;
+  --wide: 116%; --heavy: 780;
+  --t-label: 13px; --t-body: 15px; --t-name: 18px; --t-figure: 24px; --t-button: 18px;
+  /* Shape */
+  --r-card: 20px; --r-control: 14px; --r-small: 10px; --r-pill: 99px;
+  --travel: 5px; /* how far a button goes down */
+  --lift: 0 1px 2px rgb(16 19 43 / .06), 0 6px 18px rgb(16 19 43 / .06);
+  /* Motion */
+  --spring: linear(0, 0.38 8%, 0.9 18%, 1.15 28%, 1.18 34%, 1.04 48%, 0.97 60%, 0.99 74%, 1);
+  --roll: .55s cubic-bezier(.2, .9, .25, 1);
+  /* Names the shared frame reads */
+  --tray: var(--surface); --tray-ink: var(--ink); --go: var(--brand); --go-ink: var(--on-brand); --go-edge: var(--brand-edge);
+}
+@media (min-width: 900px) {
+  :root { --t-label: 14px; --t-body: 16px; --t-name: 24px; --t-figure: 34px; --t-button: 22px; --r-card: 26px; --r-control: 18px; --travel: 7px; }
+}

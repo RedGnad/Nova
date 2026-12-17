@@ -1,0 +1,129 @@
+/**
+ * What our server tells pages about the latest events: each stake counted once, whatever the network answers.
+ * Display only, but a wrong sum hides the demo part or shows a wrong one. Read against a stand-in network.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Address, nativeToScVal, type rpc, StrKey, xdr } from "@stellar/stellar-sdk";
+import type { HouseConfig } from "../lib/house.js";
+import { EventFeed } from "./events.js";
+
+const STEP = 300;
+const HOUSE = StrKey.encodeContract(Buffer.alloc(32, 1));
+const PLAYER = StrKey.encodeContract(Buffer.alloc(32, 2));
+const DEMO = StrKey.encodeContract(Buffer.alloc(32, 3));
+const config = { terms: { step: BigInt(STEP) }, markets: ["BTC", "SOL", "XLM"] } as unknown as HouseConfig;
+/** The round open now. */
+const OPEN = Math.floor(Date.now() / 1000 / STEP) * STEP + STEP;
+
+const placed = (account: string, ledger: number, dollars: number, market = 0, side = 0) =>
+  ({
+    ledger,
+    topic: [xdr.ScVal.scvSymbol("placed"), Address.fromString(account).toScVal(), nativeToScVal(BigInt(OPEN), { type: "u64" })],
+    value: nativeToScVal(
+      { amount: BigInt(dollars) * 10_000_000n, market, side },
+      { type: { amount: ["symbol", "i128"], market: ["symbol", "u32"], side: ["symbol", "u32"] } },
+    ),
+  }) as unknown as rpc.Api.EventResponse;
+
+/** A network that keeps ledgers `oldest` to `latest`, and refuses to read outside them as testnet does. */
+class StandIn {
+  oldest = 500;
+  latest = 1_000;
+  events: rpc.Api.EventResponse[] = [];
+  readonly demo = new Map([
+    [PLAYER, false],
+    [DEMO, true],
+  ]);
+
+  async getLatestLedger() {
+    return { sequence: this.latest };
+  }
+  async getHealth() {
+    return { status: "healthy", latestLedger: this.latest, oldestLedger: this.oldest, ledgerRetentionWindow: 17_280 };
+  }
+  async getLedgers({ startLedger }: { startLedger: number }) {
+    // Ledger 960 closes as the open round opens, one ledger every 5 s.
+    const sequence = Math.max(startLedger, this.oldest);
+    return { ledgers: [{ sequence, ledgerCloseTime: String(OPEN - STEP + (sequence - 960) * 5) }] };
+  }
+  async getEvents({ startLedger }: { startLedger: number }) {
+    if (startLedger < this.oldest || startLedger > this.latest) {
+      throw new Error(`startLedger must be within the ledger range: ${this.oldest} - ${this.latest}`);
+    }
+    const events = this.events.filter((event) => event.ledger >= startLedger && event.ledger <= this.latest);
+    return { events, latestLedger: this.latest, cursor: "end" };
+  }
+  async getLedgerEntries() {
+    return {
+      entries: [...this.demo].map(([account, demo]) => ({
+        val: {
+          type: "contractData",
+          contractData: {
+            key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Account"), Address.fromString(account).toScVal()]),
+            val: nativeToScVal({ demo }),
+          },
+        },
+      })),
+    };
+  }
+}
+
+const feedOn = (network: StandIn) =>
+  new EventFeed(network as unknown as rpc.Server, { passphrase: "Test", house: HOUSE } as never, config);
+const roundOf = (feed: EventFeed) => feed.view().rounds.find((round) => round.time === OPEN)!;
+
+test("a read with no new ledger is an empty read: each stake is counted once", async () => {
+  const network = new StandIn();
+  network.events = [placed(PLAYER, 990, 10), placed(DEMO, 995, 5, 1, 1)];
+  const feed = feedOn(network);
+  await feed.read();
+  // No ledger closed since: the network refuses a start past its latest. Twice, then one empty ledger.
+  await feed.read();
+  await feed.read();
+  network.latest += 1;
+  await feed.read();
+  const round = roundOf(feed);
+  assert.deepEqual(round.all[0], [String(10 * 10_000_000), "0"]);
+  assert.deepEqual(round.all[1], ["0", String(5 * 10_000_000)]);
+  assert.deepEqual(round.demo[0], ["0", "0"]);
+  assert.deepEqual(round.demo[1], ["0", String(5 * 10_000_000)]);
+  assert.equal(round.complete, true);
+  assert.deepEqual(
+    feed.view().latest.map((event) => event.ledger),
+    [995, 990],
+  );
+});
+
+test("a real gap starts over: nothing read twice, and nothing said complete until caught up", async () => {
+  const network = new StandIn();
+  network.events = [placed(PLAYER, 990, 10)];
+  const feed = feedOn(network);
+  await feed.read();
+  // The network moved on past what it keeps since the last read.
+  network.oldest = 1_100;
+  network.latest = 1_200;
+  network.events.push(placed(DEMO, 1_150, 5));
+  await assert.rejects(feed.read());
+  assert.equal(roundOf(feed).complete, false);
+  await feed.read();
+  const round = roundOf(feed);
+  // Read again from after the round opened: its sums hold only what was read since, and say so.
+  assert.equal(round.complete, false);
+  assert.deepEqual(round.all[0], [String(5 * 10_000_000), "0"]);
+  assert.deepEqual(round.demo[0], [String(5 * 10_000_000), "0"]);
+  assert.deepEqual(
+    feed.view().latest.map((event) => event.ledger),
+    [1_150, 990],
+  );
+  // A read that fails for any other reason keeps what was read, and counts nothing twice when it works again.
+  network.latest += 1;
+  const getEvents = network.getEvents.bind(network);
+  network.getEvents = async () => {
+    throw new Error("socket hang up");
+  };
+  await assert.rejects(feed.read());
+  network.getEvents = getEvents;
+  await feed.read();
+  assert.deepEqual(roundOf(feed).all[0], [String(5 * 10_000_000), "0"]);
+});

@@ -1,18 +1,38 @@
-/** Nova's second page: the frame, the four tabs, and the sheets a bet opens. */
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { DOLLAR, type Side } from "../lib/house.js";
-import { openTime, useNow } from "./blocks.js";
+/**
+ * Nova's page: the shell of the notes (the blue band, the navigation, the footer), Play, and the present
+ * House, Leaderboard, You and market pages inside it until theirs are built.
+ */
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { openTime } from "./blocks.js";
 import { BoardScreen } from "./board.js";
-import { clock, countdown, dollars, shortAddress } from "./format.js";
+import { countdown, dollars, nameOf, price } from "./format.js";
 import { HouseScreen } from "./house-screen.js";
 import { MarketScreen } from "./market.js";
-import { PlayScreen, Welcome } from "./play.js";
-import { type Choice, FirstBetSheet, PlacedSheet, RunningSheet } from "./sheets.js";
+import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, Roll, useTick } from "./play.js";
+import { RunningSheet } from "./sheets.js";
+import { useBets } from "./use-bets.js";
+import { useFeed } from "./use-feed.js";
 import { type House, useHouse } from "./use-house.js";
 import { YouScreen } from "./you.js";
-import { duration } from "./words.js";
 
-type Tab = "play" | "house" | "leaderboard" | "you";
+type Tab = "Play" | "House" | "Leaderboard" | "You";
+const TABS: { name: Tab; path: string; icon: ReactNode }[] = [
+  { name: "Play", path: "#/", icon: <path d="M8 20V6M8 6 4 10M8 6l4 4M16 4v14M16 18l-4-4M16 18l4-4" /> },
+  { name: "House", path: "#/house", icon: <path d="M4 20V9l8-5 8 5v11zM10 20v-6h4v6" /> },
+  { name: "Leaderboard", path: "#/leaderboard", icon: <path d="M4 20v-7h5v7M9.5 20V5h5v15M15 20v-10h5v10" /> },
+  {
+    name: "You",
+    path: "#/you",
+    icon: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 20.5c1-4.5 4-6 8-6s7 1.5 8 6" />
+      </>
+    ),
+  },
+];
+/** Set once a bet of this browser went in: from the next visit, a phone leaves the opening sentence out. */
+const PLAYED = "nova-played";
 
 function useRoute(): string[] {
   const read = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -28,231 +48,181 @@ function useRoute(): string[] {
   return route;
 }
 
+const remembered = () => {
+  try {
+    return localStorage.getItem(PLAYED) === "1";
+  } catch {
+    return false;
+  }
+};
+
 export function App() {
   const { house, running, error } = useHouse();
   const route = useRoute();
   const [stake, setStake] = useState(10n);
-  const [asking, setAsking] = useState<Choice | null>(null);
-  const [placed, setPlaced] = useState<{ choice: Choice; hash: string | null; seconds: number } | null>(null);
+  const [help, setHelp] = useState(false);
+  // Decided when the page loads, never during a visit.
+  const [returning] = useState(remembered);
+  const bets = useBets(house);
+  const feed = useFeed(house?.visible ?? true);
 
-  const place = useCallback(
-    async (choice: Choice) => {
-      if (!house) return;
-      setAsking(null);
-      const done = await house.bet(choice.time, choice.market, choice.side, choice.amount);
-      if (done) setPlaced({ choice, ...done });
-    },
-    [house],
-  );
-
-  /** A bet button: a visitor first gets an account, a first bet asks for the second fingerprint, the others go. */
-  const choose = useCallback(
-    async (market: number, side: Side) => {
-      if (!house) return;
-      const amount = stake * DOLLAR;
-      if (!house.address && !(await house.create())) return;
-      const choice = { time: openTime(house.now(), house.step), market, side, amount };
-      if (house.needsFingerprint || !house.address) setAsking(choice);
-      else void place(choice);
-    },
-    [house, place, stake],
-  );
-
-  if (!house) {
-    return (
-      <Frame tab="play" house={null}>
-        <main className="page">
-          <p className="label">{error ? "Stellar could not be reached" : (running?.step ?? "Reaching Stellar")}</p>
-          {error ? <p className="muted" style={{ marginTop: 12 }}>{error}</p> : null}
-        </main>
-      </Frame>
-    );
-  }
+  const wentIn = bets.bets.some((bet) => bet.phase === "in");
+  useEffect(() => {
+    if (!wentIn) return;
+    try {
+      localStorage.setItem(PLAYED, "1");
+    } catch {
+      // Then the sentence stays.
+    }
+  }, [wentIn]);
 
   const [first, second] = route;
-  const tab: Tab = first === "house" ? "house" : first === "leaderboard" ? "leaderboard" : first === "you" ? "you" : "play";
-  let screen: ReactNode;
-  if (first === "market" && second && house.config.markets.includes(second)) {
-    screen = <MarketScreen house={house} market={second} stake={stake} setStake={setStake} choose={choose} />;
-  } else if (tab === "house") {
-    screen = <HouseScreen house={house} />;
-  } else if (tab === "leaderboard") {
-    screen = <BoardScreen house={house} />;
-  } else if (tab === "you") {
-    screen = house.address ? <YouScreen house={house} /> : <Welcome house={house} stake={stake} setStake={setStake} choose={choose} />;
-  } else {
-    screen = house.address ? (
-      <PlayScreen house={house} stake={stake} setStake={setStake} choose={choose} />
-    ) : (
-      <Welcome house={house} stake={stake} setStake={setStake} choose={choose} />
-    );
+  const tab: Tab = first === "house" ? "House" : first === "leaderboard" ? "Leaderboard" : first === "you" ? "You" : "Play";
+  const market = house && first === "market" && second ? house.config.markets.indexOf(second) : -1;
+
+  let screen: ReactNode = null;
+  if (house) {
+    if (market >= 0) {
+      screen = (
+        <>
+          <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} only={market} />
+          <div className="legacy">
+            <MarketScreen house={house} market={second!} />
+          </div>
+        </>
+      );
+    } else if (tab === "House") {
+      screen = (
+        <div className="legacy">
+          <HouseScreen house={house} />
+        </div>
+      );
+    } else if (tab === "Leaderboard") {
+      screen = (
+        <div className="legacy">
+          <BoardScreen house={house} />
+        </div>
+      );
+    } else if (tab === "You") {
+      screen = (
+        <div className="legacy">
+          {house.address ? (
+            <YouScreen house={house} />
+          ) : (
+            <main className="page">
+              <p className="muted">Your bets show here after your first one.</p>
+            </main>
+          )}
+        </div>
+      );
+    } else {
+      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} />;
+    }
   }
 
   return (
-    <Frame tab={tab} house={house}>
-      {screen}
-      {error ? (
-        <div className="toast" role="alert">
-          <p>{error}</p>
-          <button type="button" className="secondary" onClick={house.clearError}>
-            Close
-          </button>
+    <div className={`app${bets.blocked ? " checking" : ""}${returning ? " returning" : ""}`}>
+      <div className="band">
+        <header className="bar">
+          <a className="logo" href="#/" aria-label="Nova">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M4 36V13l9-9 14 16V4h9v23l-9 9-14-16v16z" />
+            </svg>
+            <span>nova</span>
+          </a>
+          <nav className="nav" aria-label="Screens">
+            {TABS.map(({ name, path, icon }) => (
+              <a key={name} href={path} className={tab === name ? "on" : undefined} aria-current={tab === name ? "page" : undefined}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {icon}
+                </svg>
+                {name}
+              </a>
+            ))}
+          </nav>
+          <p className="purse">
+            <Roll text={bets.balance === null ? "$…" : dollars(bets.balance)} />
+            <span>Test dollars</span>
+          </p>
+          {tab === "Play" && market < 0 ? (
+            <button type="button" className="help" aria-label="How a round works" onClick={() => setHelp(true)}>
+              ?
+            </button>
+          ) : null}
+        </header>
+        {house && tab === "Play" && market < 0 ? <PlayHero house={house} /> : null}
+        {house && market >= 0 ? <MarketHero house={house} market={market} /> : null}
+      </div>
+
+      {house ? (
+        screen
+      ) : (
+        <main className="play">
+          <p className="waiting" role="status">
+            {error ?? running?.step ?? "Reaching Stellar"}
+          </p>
+        </main>
+      )}
+
+      <footer>
+        This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Solana is
+        a mark of the Solana Foundation, which is not affiliated with Nova and does not endorse it.
+      </footer>
+
+      {house ? (
+        <>
+          <FirstBet house={house} bets={bets} />
+          <CheckingNote bets={bets} />
+          {bets.tell ? (
+            <p className="later" role="status">
+              {bets.tell.text}
+            </p>
+          ) : null}
+          {help ? <Help house={house} close={() => setHelp(false)} /> : null}
+        </>
+      ) : null}
+      {house && (running || error) ? (
+        <div className="legacy">
+          {error ? (
+            <div className="toast" role="alert">
+              <p>{error}</p>
+              <button type="button" className="secondary" onClick={house.clearError}>
+                Close
+              </button>
+            </div>
+          ) : null}
+          {running ? <RunningSheet running={running} /> : null}
         </div>
       ) : null}
-      {running ? <RunningSheet running={running} /> : null}
-      {!running && asking ? (
-        <FirstBetSheet house={house} choice={asking} confirm={() => void place(asking)} cancel={() => setAsking(null)} />
-      ) : null}
-      {!running && !asking && placed ? <PlacedSheet house={house} placed={placed} close={() => setPlaced(null)} /> : null}
-    </Frame>
+    </div>
   );
 }
 
-function Frame({ tab, house, children }: { tab: Tab; house: House | null; children: ReactNode }) {
-  const on = (name: Tab) => (tab === name ? "on" : undefined);
-  const balance = house?.me?.account.balance;
-  const purse = (phone: boolean) =>
-    house && !house.address ? (
-      <div className="purse">
-        <button type="button" className="primary slim" onClick={() => void house.create()}>
-          Create account
-        </button>
-      </div>
-    ) : (
-      <div className="purse">
-        <div className="balance">
-          <b>{balance === undefined ? "…" : dollars(balance)}</b>
-          <span>Test dollars</span>
-        </div>
-        {!phone && house?.address ? <span className="avatar">{shortAddress(house.address).slice(0, 4)}</span> : null}
-      </div>
-    );
+/** One market's band: back to the three, its last average, the clock. */
+function MarketHero({ house, market }: { house: House; market: number }) {
+  const now = useTick(house);
+  const name = house.config.markets[market]!;
+  const last = house.records.get(name)?.at(-1);
+  const open = openTime(now, house.step);
+  const closing = now >= open - 5;
+  const left = closing ? open - now : open - 5 - now;
   return (
-    <>
-      <div className="testnet">
-        <span>
-          <b>{house?.network.madeUpPrices ? "Local network" : "Stellar testnet"}</b>
-        </span>
-        <span>
-          Test dollars only<span className="long">. They are worth nothing</span>
-          {house?.network.madeUpPrices ? ". Made-up prices" : ""}.
-        </span>
-      </div>
-      <header className="topbar">
-        <Logo />
-        <nav className="nav">
-          <a className={on("play")} href="#/">
-            Play
-          </a>
-          <a className={on("house")} href="#/house">
-            House
-          </a>
-          <a className={on("leaderboard")} href="#/leaderboard">
-            Leaderboard
-          </a>
-          <a className={on("you")} href="#/you">
-            You
-          </a>
-        </nav>
-        {purse(false)}
-      </header>
-      <header className="phonebar">
-        <Logo />
-        {purse(true)}
-      </header>
-      {children}
-      <nav className="tabbar">
-        <a className={on("play")} href="#/">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <rect x="2.5" y="7" width="5" height="10" rx="1" />
-            <rect x="9.5" y="7" width="5" height="10" rx="1" />
-            <rect x="16.5" y="7" width="5" height="10" rx="1" fill="currentColor" />
-          </svg>
-          Play
-        </a>
-        <a className={on("house")} href="#/house">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <path d="M3 9.5 12 4l9 5.5" />
-            <path d="M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18" />
-          </svg>
-          House
-        </a>
-        <a className={on("leaderboard")} href="#/leaderboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <rect x="3" y="12" width="5" height="8" rx="1" />
-            <rect x="9.5" y="5" width="5" height="15" rx="1" />
-            <rect x="16" y="9" width="5" height="11" rx="1" />
-          </svg>
-          Ranks
-        </a>
-        <a className={on("you")} href="#/you">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <circle cx="12" cy="8.5" r="3.5" />
-            <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
-          </svg>
-          You
-        </a>
-      </nav>
-    </>
-  );
-}
-
-function Logo() {
-  return (
-    <a className="logo" href="#/">
-      <span className="mark">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="word">nova</span>
-    </a>
-  );
-}
-
-/** The one clock of the three markets. */
-export function Tick({ house }: { house: House }) {
-  const now = useNow(house.now);
-  const { step } = house;
-  const close = openTime(now, step);
-  const from = close - step;
-  const elapsed = now - from;
-  const minute = step / 5;
-  return (
-    <section className="tick">
-      <div>
-        <p className="label">Bets close in</p>
-        <p className="clock">{countdown(close - now)}</p>
-      </div>
-      <div className="when">
-        <p className="label">
-          Round of {clock(close)}
-          <span className="hide-phone"> · one clock for three markets</span>
-        </p>
-        <p className="lead">
-          <b>{clock(close)}</b> bets close · <b>{clock(close + step)}</b> start price · <b>{clock(close + 2 * step)}</b> result.
-          <span className="hide-phone"> Each price is the oracle's average of {duration(step)}.</span>
-        </p>
-      </div>
-      <div className="tickbar">
-        {Array.from({ length: 5 }, (_, index) => {
-          const fill = Math.max(0, Math.min(1, (elapsed - index * minute) / minute));
-          return (
-            <i
-              key={index}
-              className={fill >= 1 ? "full" : fill > 0 ? "part" : undefined}
-              style={{ "--p": `${(fill * 100).toFixed(1)}%` } as React.CSSProperties}
-            />
-          );
-        })}
-      </div>
-      <div className="tickfoot">
-        <span className="label">{clock(from)}</span>
-        <span className="label hide-phone">The oracle writes one average every {duration(step)}</span>
-        <span className="label">{clock(close)}</span>
-      </div>
+    <section className="hero one">
+      <a className="back" href="#/">
+        ← All markets
+      </a>
+      <p className="fact">
+        <span>{nameOf(name)}</span>
+        <b className="num">{last ? price(last.price, name) : "…"}</b>
+        <small>last average</small>
+      </p>
+      <p className="time">
+        <span>{closing ? "next round" : "left to bet"}</span>
+        <Roll text={countdown(left).replace(/^0(\d:)/, "$1")} />
+        <i className="left">
+          <i style={{ "--left": closing ? 0 : Math.max(0, left / house.step) } as CSSProperties} />
+        </i>
+      </p>
     </section>
   );
 }
-
-

@@ -11,6 +11,7 @@ import type { Network } from "../lib/network.js";
 import { readHouseConfig } from "../lib/house.js";
 import { readKey } from "../scripts/home.js";
 import { createApi } from "./api.js";
+import { EventFeed } from "./events.js";
 import { HouseKeeper } from "./house-keeper.js";
 import { AccountPayer, FallbackPayer, HostedPayer, type Payer } from "./payer.js";
 import { startFeed } from "./stand-in-feed.js";
@@ -39,7 +40,8 @@ const payerKey = NOVA_PAYER_SECRET ? Keypair.fromSecret(NOVA_PAYER_SECRET) : NOV
 /** The one queue of our own account's key: every call it sends waits for the one before, so none takes another's sequence. */
 const accountPayer = payerKey ? new AccountPayer(server, network, payerKey) : null;
 const payer = await choosePayer();
-const handle = createApi(server, network, payer);
+let feed: EventFeed | null = null;
+const handle = createApi(server, network, payer, () => feed?.view() ?? null);
 
 createServer(async (incoming, outgoing) => {
   try {
@@ -56,7 +58,10 @@ createServer(async (incoming, outgoing) => {
 });
 
 const target = { passphrase: network.passphrase, house: network.house };
-const step = Number((await untilAnswered(() => readHouseConfig(server, target))).terms.step);
+const config = await untilAnswered(() => readHouseConfig(server, target));
+const step = Number(config.terms.step);
+feed = new EventFeed(server, target, config);
+void feed.run();
 if (network.madeUpPrices) startFeed(network, payer, step);
 const keeper = houseKeeper(step);
 for (;;) {

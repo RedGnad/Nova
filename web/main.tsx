@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.js";
-import "./nova.css";
-import "./app.css";
+import "./tokens.css";
+import "./play.css";
+import "./legacy.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

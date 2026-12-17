@@ -3,7 +3,7 @@ import { Kind, valueOf, worth } from "../lib/house.js";
 import { endingOf, Ride, Sides, stakeOf, useNow } from "./blocks.js";
 import { openBets, paidBets } from "./derive.js";
 import { clock, day, dollars, nameOf, net, shortAddress, shortPrice } from "./format.js";
-import { rideContext } from "./play.js";
+import { rideContext } from "./ride-context.js";
 import type { House } from "./use-house.js";
 import { refundReason } from "./words.js";
 

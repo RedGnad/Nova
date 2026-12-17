@@ -3,13 +3,15 @@ import { Outcome, Side } from "../lib/house.js";
 import { openTime, Past, Ride, SideTag, Steps, useArrived, useNow } from "./blocks.js";
 import { openBets, outcomeOf } from "./derive.js";
 import { clock, clockSeconds, countdown, nameOf, price } from "./format.js";
-import { BetButtons, type BetProps, rideContext, Stake } from "./play.js";
+import { rideContext } from "./ride-context.js";
+import type { House } from "./use-house.js";
 import { duration, durationAdjective, oracleWords, refundCases, theLast } from "./words.js";
 
 const RECENT = 12;
 const TABLE = 6;
 
-export function MarketScreen({ house, market: name, stake, setStake, choose }: BetProps & { market: string }) {
+/** The present page of one market, under its card: the bet itself is on the card (play.tsx). */
+export function MarketScreen({ house, market: name }: { house: House; market: string }) {
   const now = useNow(house.now);
   const { step } = house;
   const blocks = window.innerWidth < 701 ? 6 : 12;
@@ -27,7 +29,7 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
     .filter((row) => row.found !== null);
 
   return (
-    <main className="page with-sticky">
+    <main className="page">
       <p className="small faint" style={{ marginBottom: 18 }}>
         <a href="#/" style={{ textDecoration: "none" }}>
           ← Play
@@ -152,23 +154,6 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
         </div>
 
         <aside className="stack">
-          <section className="panel hide-phone">
-            <div className="panel-head">
-              <h2 className="title">Bet on the {clock(close)} round</h2>
-              <span className="label">{countdown(close - now)} left</span>
-            </div>
-            <Stake house={house} stake={stake} setStake={setStake} bare />
-            <div style={{ marginTop: 14 }}>
-              <BetButtons house={house} market={market} stake={stake} choose={choose} tall />
-            </div>
-            <dl className="kv" style={{ marginTop: 18 }}>
-              <dt>{refundCases(house.config)}</dt>
-              <dd>stake back</dd>
-              <dt>Your fee</dt>
-              <dd>none</dd>
-            </dl>
-          </section>
-
           {mine.length > 0 ? (
             <section className="panel">
               <div className="panel-head">
@@ -209,9 +194,6 @@ export function MarketScreen({ house, market: name, stake, setStake, choose }: B
             </ol>
           </section>
         </aside>
-      </div>
-      <div className="stickybet">
-        <BetButtons house={house} market={market} stake={stake} choose={choose} tall />
       </div>
     </main>
   );

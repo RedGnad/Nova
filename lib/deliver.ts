@@ -57,6 +57,8 @@ export interface Way {
   pause(): Promise<void>;
   /** Told before each sending after the first, with the failed transaction when there is one. */
   onResend?(failed: string | null): void;
+  /** Told when the call's fate becomes unknown, before the chain is read until it is known. */
+  onWatch?(): void;
 }
 
 export type Delivered =
@@ -159,6 +161,7 @@ async function checkAgain(way: Way): Promise<Check> {
 
 /** Reads the chain until a call of unknown fate is known: through, failed, or unable to go through any more. */
 async function watch(way: Way, hash: string | null, { expiration, readableUntil }: Options): Promise<Watched> {
+  way.onWatch?.();
   for (;;) {
     if (hash) {
       const landing = await way.landing(hash);

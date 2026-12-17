@@ -4,7 +4,7 @@ import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../lib/house.js";
 import { Bars, Cell, scrollToId, useNow } from "./blocks.js";
 import { changeSince, houseOver, pricedAt, resultParts, resultsPerRound, sinceStart } from "./derive.js";
 import { clock, countdown, day, dollars, minutes, net, percent, shareValue, shares as shareText } from "./format.js";
-import { latestSettled } from "./play.js";
+import { latestSettled } from "./ride-context.js";
 import type { House } from "./use-house.js";
 import { between, duration, PATIENCE_STEPS } from "./words.js";
 

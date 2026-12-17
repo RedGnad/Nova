@@ -114,8 +114,19 @@ export async function read<T>(
   name: string,
   args: xdr.ScVal[] = [],
 ): Promise<T> {
+  return (await readAt<T>(server, passphrase, contract, name, args)).value;
+}
+
+/** A read, with the ledger whose state it gives. */
+export async function readAt<T>(
+  server: rpc.Server,
+  passphrase: string,
+  contract: string,
+  name: string,
+  args: xdr.ScVal[] = [],
+): Promise<{ value: T; ledger: number }> {
   const result = await simulate(server, passphrase, invocation(contract, name, args));
-  return scValToNative(result.result!.retval) as T;
+  return { value: scValToNative(result.result!.retval) as T, ledger: result.latestLedger };
 }
 
 /**
@@ -178,17 +189,8 @@ export async function confirm(
   }
 }
 
-/**
- * Whether a signed entry has been used, read from the network's record of its nonce, and the ledger of that reading.
- *
- * The network writes the nonce when the call goes through, and keeps it at least `nonceKept` ledgers. A simulation
- * cannot tell once the entry's expiration has passed: the host refuses an expired signature before it looks at the
- * nonce (soroban-env-host 30.0.1, auth.rs). This reading can.
- */
-export async function entrySpent(
-  server: rpc.Server,
-  entry: xdr.SorobanAuthorizationEntry,
-): Promise<{ spent: boolean; ledger: number }> {
+/** The account and nonce of an entry signed by an address, the network's key to whether it was used. */
+export function nonceOf(entry: xdr.SorobanAuthorizationEntry): { account: string; nonce: string } {
   const credentials = entry.credentials;
   const signer =
     credentials.type === "sorobanCredentialsAddress"
@@ -197,15 +199,37 @@ export async function entrySpent(
         ? credentials.addressV2
         : null;
   if (!signer) throw new Error("This entry is signed by the transaction's source and has no nonce");
+  return { account: Address.fromScAddress(signer.address).toString(), nonce: signer.nonce.toString() };
+}
+
+/**
+ * Whether a signed entry has been used, read from the network's record of its nonce, the ledger of that reading, and
+ * the ledger the call went through at.
+ *
+ * The network writes the nonce when the call goes through, and keeps it at least `nonceKept` ledgers. A simulation
+ * cannot tell once the entry's expiration has passed: the host refuses an expired signature before it looks at the
+ * nonce (soroban-env-host 30.0.1, auth.rs). This reading can.
+ */
+export async function nonceSpent(
+  server: rpc.Server,
+  account: string,
+  nonce: string,
+): Promise<{ spent: boolean; ledger: number; usedAt?: number }> {
   const key = xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
-      contract: signer.address,
-      key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce: signer.nonce })),
+      contract: Address.fromString(account).toScAddress(),
+      key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce: xdr.Int64.fromString(nonce) })),
       durability: xdr.ContractDataDurability.temporary,
     }),
   );
   const { entries, latestLedger } = await server.getLedgerEntries(key);
-  return { spent: entries.length > 0, ledger: latestLedger };
+  // Written once, when the call went through: its ledger is the call's.
+  return { spent: entries.length > 0, ledger: latestLedger, usedAt: entries[0]?.lastModifiedLedgerSeq };
+}
+
+export function entrySpent(server: rpc.Server, entry: xdr.SorobanAuthorizationEntry) {
+  const { account, nonce } = nonceOf(entry);
+  return nonceSpent(server, account, nonce);
 }
 
 /** The fewest ledgers the network keeps a temporary entry, such as a used nonce: 720 on testnet on 17 Dec 2026. */

@@ -61,6 +61,9 @@ class FakeChain implements Way {
   sendings = 0;
   closed = false;
   resends: (string | null)[] = [];
+  /** Sendings made after the call's fate was said unknown. */
+  sentWhileWatched = 0;
+  watched = false;
   readonly txs: Tx[] = [];
 
   constructor(
@@ -94,6 +97,7 @@ class FakeChain implements Way {
     // The rule's core: nothing is sent while an earlier transaction can still go through.
     const live = this.txs.filter((tx) => tx.state === "pending" && this.now <= this.expiration);
     assert.equal(live.length, 0, "sent while an earlier transaction could still go through");
+    if (this.watched) this.sentWhileWatched += 1;
     this.sendings += 1;
     const step = this.steps.shift() ?? "ok";
     switch (step) {
@@ -179,6 +183,10 @@ class FakeChain implements Way {
 
   onResend(failed: string | null) {
     this.resends.push(failed);
+  }
+
+  onWatch() {
+    this.watched = true;
   }
 }
 
@@ -293,6 +301,16 @@ test("the same, while a twin of it lands later: placed, never said not taken", a
   const { result, chain } = await run(["trapBlindTwin", "ok"]);
   assert.deepEqual(result, { placed: true, hash: null, sends: 1 });
   assert.equal(chain.successes, 1);
+});
+
+test("the page is told when a fate becomes unknown, and nothing is sent after that", async () => {
+  for (const step of ["late", "never", "lostLands", "lostNever", "trapBlind", "lostLast"] as Step[]) {
+    const { chain } = await run([step, "ok", "ok"]);
+    assert.equal(chain.watched, true, step);
+    assert.equal(chain.sentWhileWatched, 0, step);
+  }
+  const { chain } = await run(["trap", "ok"]);
+  assert.equal(chain.watched, false);
 });
 
 test("a failure followed by one unreadable simulation is checked again, then sent again", async () => {

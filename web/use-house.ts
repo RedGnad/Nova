@@ -1,7 +1,8 @@
 /** Everything the page knows about the second contract, kept up to date from the chain. */
 import { Config as SdkConfig, rpc } from "@stellar/stellar-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChainError } from "../lib/chain.js";
+import { type Bet, fresh, type Kept, type Reading, type Stamp } from "../lib/bets.js";
+import { ChainError, nonceSpent } from "../lib/chain.js";
 import {
   type Account,
   type AccountView,
@@ -12,30 +13,36 @@ import {
   type HouseNetwork,
   type HouseState,
   type PaidEvent,
-  readAccount,
+  readAccountLedger,
   readAccounts,
   readEvents,
+  readOracleLast,
   readRecords,
   readState,
+  readStateAndTimes,
   readTimes,
   type OracleRecord,
   type SettledEvent,
-  type Side,
   type Time,
   toPaid,
   toSettled,
   withdrawCall,
 } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
-import { NotOpenYet, NotTaken, Plain, PlayerAccount, Unconfirmed } from "./player.js";
+import { NotOpenYet, NotTaken, type Placed, Plain, PlayerAccount, type Signed, type Step, Unconfirmed } from "./player.js";
+import { keptCalls, settleKept } from "./kept.js";
 
-const REFRESH_MS = 3_000;
+/** Once per ledger. */
+const REFRESH_MS = 5_000;
 /** Records read per market: the oracle answers nothing above 20 (testnet, 16 Dec 2026), and gives one more. */
 const RECORDS_READ = 20;
 /** Times read once at the start: two days, for the house's figures over 24 hours. */
 const TIMES_AT_START = 2 * 288;
-/** How often the page looks for new settlements and new payments of its player, unless a settlement is seen first. */
-const EVENTS_MS = 20_000;
+/**
+ * How often the page looks for new settlements and new payments of its player, besides the moment a settlement or a
+ * payment shows in the contract's entries, which asks at once.
+ */
+const EVENTS_MS = 60_000;
 /** How often the page looks for a record due and not read yet. */
 const RECORDS_MS = 5_000;
 const LEDGER_SECONDS = 5;
@@ -71,6 +78,10 @@ export interface House {
   /** When the second key stops signing, in seconds, or null when there is none. */
   secondKeyUntil: number | null;
   me: AccountView | null;
+  /** The account as the chain gave it, with the ledger it was read at; null for a visitor or until read. */
+  reading: Reading | null;
+  /** False while the tab is hidden: nothing is read then, except bets on their way. */
+  visible: boolean;
   times: Map<number, Time>;
   records: Map<string, OracleRecord[]>;
   settlements: Map<number, SettledEvent>;
@@ -84,7 +95,15 @@ export interface House {
   loadBoard: () => void;
   create: () => Promise<boolean>;
   recover: () => Promise<boolean>;
-  bet: (time: number, market: number, side: Side, amount: bigint) => Promise<Done | null>;
+  /** The first bet's steps, without the sheet: they throw, and the tray says what happened. */
+  open: (found: boolean, report: (step: string) => void) => Promise<void>;
+  allow: (report: (step: string) => void) => Promise<void>;
+  /** Signs and sends one bet; see PlayerAccount.signed for what each answer means. */
+  signBet: (bet: Bet, hooks: { keep: (signed: Signed) => void; onHash: (hash: string) => void; onStep: (step: Step) => void }) => Promise<Placed>;
+  /** Reads the chain now, as after a bet went in. */
+  readNow: () => void;
+  /** Whether a signed call's nonce is used, read on the chain: see lib/bets.ts `judge`. */
+  readNonce: (account: string, nonce: string) => ReturnType<typeof nonceSpent>;
   deposit: (amount: bigint) => Promise<Done | null>;
   withdraw: (shares: bigint) => Promise<Done | null>;
   clearError: () => void;
@@ -121,6 +140,10 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const [needsFingerprint, setNeedsFingerprint] = useState(true);
   const [secondKeyUntil, setSecondKeyUntil] = useState<number | null>(null);
   const [me, setMe] = useState<AccountView | null>(null);
+  const [reading, setReading] = useState<Reading | null>(null);
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
+  const stateRef = useRef<HouseState | null>(null);
+  const meRef = useRef<AccountView | null>(null);
   const [times, setTimes] = useState<Map<number, Time>>(new Map());
   const [records, setRecords] = useState<Map<string, OracleRecord[]>>(new Map());
   const [settlements, setSettlements] = useState<Map<number, SettledEvent>>(new Map());
@@ -136,8 +159,17 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   /** Look for events now, instead of waiting for the next round of looks. */
   const lookNow = useRef<{ settled?: () => void; paid?: () => void; records?: () => void }>({});
   const ledgerRef = useRef<{ sequence: number; at: number }>({ sequence: 0, at: 0 });
+  /** The ledgers of the last read applied: an older answer never replaces it. */
+  const appliedRef = useRef<Stamp | null>(null);
 
   const report = useCallback((step: string) => setRunning({ step, since: Date.now() }), []);
+
+  // A hidden tab reads nothing, except for bets on their way; it reads once on its return.
+  useEffect(() => {
+    const changed = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
 
   // ---- Start: the network, the contract, the account this browser already has ----
   useEffect(() => {
@@ -203,18 +235,22 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     const open = (Math.floor(current / step) + 1) * step;
     const player = account.address;
 
-    const [nextState, view] = await Promise.all([
-      readState(server, target),
-      player ? readAccount(server, target, player) : Promise.resolve(null),
-    ]);
-    ledgerRef.current = { sequence: nextState.ledger, at: current };
-
+    // The times wanted are known from the last read: the contract's entry and them come in one request.
     const known = timesRef.current;
     const wanted = new Set<number>(Array.from({ length: 4 }, (_, back) => open - back * step));
     for (const [time, entry] of known) if (entry.settled_at === 0n || entry.paid < entry.seats) wanted.add(time);
-    for (const bet of view?.bets_open ?? []) wanted.add(Number(bet.time));
-    for (const time of nextState.openTimes) wanted.add(time);
-    const read = await readTimes(server, target, [...wanted]);
+    if (meRef.current?.address === player) for (const bet of meRef.current?.bets_open ?? []) wanted.add(Number(bet.time));
+    for (const time of stateRef.current?.openTimes ?? []) wanted.add(time);
+    const [{ state: nextState, times: read }, mine] = await Promise.all([
+      readStateAndTimes(server, target, [...wanted].sort((left, right) => right - left)),
+      player ? readAccountLedger(server, target, player) : Promise.resolve(null),
+    ]);
+    const view = mine?.value ?? null;
+    // Reads overlap (the loop, readNow) and nodes lag: an answer older than the one applied is dropped whole.
+    const stamp = { account: player, state: nextState.ledger, reading: mine?.ledger ?? 0 };
+    if (!fresh(appliedRef.current, stamp, account.address)) return;
+    appliedRef.current = stamp;
+    ledgerRef.current = { sequence: nextState.ledger, at: current };
     const newlySettled = [...read].some(([time, entry]) => entry.settled_at !== 0n && known.get(time)?.settled_at === 0n);
     if (read.size > 0) {
       const grown = new Map(known);
@@ -243,8 +279,19 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       lookNow.current.settled?.();
       lookNow.current.records?.();
     }
+    stateRef.current = nextState;
+    meRef.current = view;
     setState(nextState);
     setMe(view);
+    setReading(
+      mine && view
+        ? {
+            ledger: mine.ledger,
+            balance: view.account.balance,
+            seats: view.bets_open.map((seat) => ({ time: Number(seat.time), higher: seat.higher, lower: seat.lower })),
+          }
+        : null,
+    );
   }, [base, now, step]);
 
   // Two days of times, once.
@@ -262,7 +309,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       .catch((reason: Error) => console.warn("Times:", reason.message));
   }, [base, now, step]);
 
-  useEffect(() => repeat(base !== null, refresh, REFRESH_MS), [base, refresh, address]);
+  useEffect(() => repeat(base !== null && visible, refresh, REFRESH_MS), [base, refresh, address, visible]);
 
   // ---- The oracle: read again only when a newer record is due ----
   const refreshRecords = useCallback(async () => {
@@ -270,6 +317,11 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     const due = Math.floor(now() / step) * step;
     const markets = base.config.markets.filter((market) => (recordsRef.current.get(market)?.at(-1)?.timestamp ?? 0) < due);
     if (markets.length === 0) return;
+    // While a record is due and not written, one call asks for the newest one's time; the markets are read once it moved.
+    // The local network's stand-in oracle has no such call: there the markets are read each time.
+    const newest = Math.min(...markets.map((market) => recordsRef.current.get(market)?.at(-1)?.timestamp ?? 0));
+    const last = newest > 0 ? await readOracleLast(base.server, base.target).catch(() => null) : null;
+    if (last !== null && last <= newest) return;
     const read = await Promise.all(markets.map((market) => readRecords(base.server, base.target, market, RECORDS_READ)));
     const grown = new Map(recordsRef.current);
     markets.forEach((market, index) => grown.set(market, read[index]!));
@@ -279,8 +331,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
 
   useEffect(() => {
     lookNow.current.records = () => void refreshRecords().catch((reason: Error) => console.warn(reason.message));
-    return repeat(base !== null, refreshRecords, RECORDS_MS);
-  }, [base, refreshRecords]);
+    return repeat(base !== null && visible, refreshRecords, RECORDS_MS);
+  }, [base, refreshRecords, visible]);
 
   // ---- Events: settlements for everyone, payments for the player ----
   useEffect(() => {
@@ -300,8 +352,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       });
     });
     lookNow.current.settled = () => void look().catch((reason: Error) => console.warn(reason.message));
-    return repeat(true, look, EVENTS_MS);
-  }, [base]);
+    return repeat(visible, look, EVENTS_MS);
+  }, [base, visible]);
 
   // ---- Who staked the last settled time: its payments name each account ----
   const [lastStakes, setLastStakes] = useState<LastStakes | null>(null);
@@ -346,8 +398,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       }
     });
     lookNow.current.paid = () => void look().catch((reason: Error) => console.warn(reason.message));
-    return repeat(true, look, EVENTS_MS);
-  }, [base, address]);
+    return repeat(visible, look, EVENTS_MS);
+  }, [base, address, visible]);
 
   // ---- The leaderboard, only while someone looks at it ----
   const boardFrom = useRef<{ through: number; events: PaidEvent[] }>({ through: 0, events: [] });
@@ -400,15 +452,55 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   );
 
   const signed = useCallback(
-    (what: string, build: (player: string) => ReturnType<typeof betCall>, opening?: () => boolean) =>
+    (
+      what: string,
+      build: (player: string) => ReturnType<typeof betCall>,
+      call: Pick<Kept, "kind" | "time" | "market" | "side"> & { amount: bigint },
+      opening?: () => boolean,
+    ) =>
       act(async (account) => {
+        if (!base) return null;
         if (await account.needsFingerprint()) await account.allowSecondKey(report);
+        const player = account.address!;
+        const calls = keptCalls(base.network, player);
+        // A call kept by this page or one closed before it, of unknown fate: nothing new is signed until it is known.
+        if ((await settleKept(base.server, calls)) > 0) {
+          throw new Plain("Your last call is not confirmed yet, and may still go through. Try again in two minutes.");
+        }
         report(what);
         const started = Date.now();
-        const hash = await account.signed(build(account.address!), { report, opening });
-        return { hash, seconds: (Date.now() - started) / 1000 };
+        const held = { kept: null as Kept | null };
+        let nonce: string | null = null;
+        try {
+          const placed = await account.signed(build(player), {
+            report,
+            opening,
+            keep: (signed) => {
+              nonce = signed.nonce;
+              calls.send(nonce);
+              held.kept = { ...call, amount: String(call.amount), ...signed, hash: null };
+              calls.keep(held.kept);
+            },
+            onHash: (hash) => {
+              if (held.kept) calls.keep({ ...held.kept, hash });
+            },
+            // Its fate unknown, its sender only reads it now: the page's bets hold it back and wait, as for a bet.
+            onStep: (step) => {
+              if (step === "checking" && nonce) calls.sent(nonce);
+            },
+          });
+          if (held.kept) calls.drop(held.kept.nonce);
+          return { hash: placed.hash, seconds: (Date.now() - started) / 1000 };
+        } catch (reason) {
+          // Known not taken: forgotten. Of unknown fate: kept, and read again before anything new is signed.
+          if (held.kept && !(reason instanceof Unconfirmed)) calls.drop(held.kept.nonce);
+          throw reason;
+        } finally {
+          // Still kept, its fate is unknown: the page's bets hear it at once, hold its dollars back and wait.
+          if (nonce) calls.sent(nonce);
+        }
       }),
-    [act, report],
+    [act, base, report],
   );
 
   if (!base || !state) return { house: null, running, error };
@@ -427,6 +519,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       needsFingerprint,
       secondKeyUntil,
       me,
+      reading,
+      visible,
       times,
       records,
       settlements,
@@ -439,15 +533,42 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       loadBoard,
       create: async () => (await act((account) => account.create(report).then(() => true))) ?? false,
       recover: async () => (await act((account) => account.recover(report).then(() => true))) ?? false,
-      bet: (time, market, side, amount) =>
-        signed(
-          "Placing your bet on Stellar",
-          (player) => betCall(target, player, time, market, side, amount),
+      open: async (found, tell) => {
+        const { account } = base;
+        await (found ? account.recover(tell) : account.create(tell));
+        await syncAccount();
+        await refresh().catch(() => undefined);
+      },
+      allow: async (tell) => {
+        await base.account.allowSecondKey(tell);
+        await syncAccount();
+      },
+      signBet: (bet, { keep, onHash, onStep }) =>
+        base.account.signed(betCall(target, base.account.address!, bet.time, bet.market, bet.side, bet.amount), {
           // In the first half of a round, "not open" can only mean the chain has not reached it yet.
-          () => now() < time - step / 2,
-        ),
-      deposit: (amount) => signed("Sending your deposit on Stellar", (player) => depositCall(target, player, amount)),
-      withdraw: (shares) => signed("Sending your withdrawal on Stellar", (player) => withdrawCall(target, player, shares)),
+          opening: () => now() < bet.time - step / 2,
+          keep,
+          onHash,
+          onStep,
+        }),
+      readNow: () => void refresh().catch((reason: Error) => console.warn(reason.message)),
+      readNonce: (account, nonce) => nonceSpent(base.server, account, nonce),
+      deposit: (amount) =>
+        signed("Sending your deposit on Stellar", (player) => depositCall(target, player, amount), {
+          kind: "deposit",
+          time: 0,
+          market: 0,
+          side: 0,
+          amount,
+        }),
+      withdraw: (shares) =>
+        signed("Sending your withdrawal on Stellar", (player) => withdrawCall(target, player, shares), {
+          kind: "withdraw",
+          time: 0,
+          market: 0,
+          side: 0,
+          amount: shares,
+        }),
       clearError: () => setError(null),
     },
   };
@@ -505,7 +626,10 @@ const REFUSALS: Record<number, string> = {
   [HouseError.NotEnoughShares]: "You hold fewer shares than that. Nothing was taken.",
 };
 
-function explain(reason: unknown): string {
+/** True when the contract refused a bet because its side is full. */
+export const sideFull = (reason: unknown) => reason instanceof ChainError && reason.contractCode === HouseError.SideFull;
+
+export function explain(reason: unknown): string {
   if (reason instanceof ChainError && reason.contractCode && REFUSALS[reason.contractCode]) {
     return REFUSALS[reason.contractCode]!;
   }

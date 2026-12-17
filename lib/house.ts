@@ -1,6 +1,6 @@
 /** Nova's second contract, seen from TypeScript: three markets against one house open to depositors. */
 import { Address, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { invocation, read } from "./chain.js";
+import { invocation, read, readAt } from "./chain.js";
 
 /** What this file needs of a network: the second contract's address. */
 export interface HouseNetwork {
@@ -193,6 +193,9 @@ export const readRequests = (server: rpc.Server, network: HouseNetwork, time: nu
   call<Requests | undefined>(server, network, "requests", [u64(time)]);
 export const readAccount = (server: rpc.Server, network: HouseNetwork, account: string) =>
   call<AccountView>(server, network, "account", [address(account)]);
+/** An account with the ledger it was read at: the balance at that ledger, against which bets on their way count. */
+export const readAccountLedger = (server: rpc.Server, network: HouseNetwork, account: string) =>
+  readAt<AccountView>(server, network.passphrase, network.house, "account", [address(account)]);
 export const readAccountAt = (server: rpc.Server, network: HouseNetwork, number: number) =>
   call<string | undefined>(server, network, "account_at", [u32(number)]);
 
@@ -202,15 +205,7 @@ const KEYS_PER_REQUEST = 200;
 export async function readTimes(server: rpc.Server, network: HouseNetwork, times: number[]): Promise<Map<number, Time>> {
   const found = new Map<number, Time>();
   for (let from = 0; from < times.length; from += KEYS_PER_REQUEST) {
-    const keys = times.slice(from, from + KEYS_PER_REQUEST).map((time) =>
-      xdr.LedgerKey.contractData(
-        new xdr.LedgerKeyContractData({
-          contract: Address.fromString(network.house).toScAddress(),
-          key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Time"), u64(time)]),
-          durability: xdr.ContractDataDurability.persistent,
-        }),
-      ),
-    );
+    const keys = times.slice(from, from + KEYS_PER_REQUEST).map((time) => timeKey(network, time));
     const { entries } = await server.getLedgerEntries(...keys);
     for (const entry of entries) {
       if (entry.val.type !== "contractData") continue;
@@ -241,15 +236,32 @@ export interface HouseState {
 
 /** Reads the contract's own entry, where the config, the house, the totals and the queues live. */
 export async function readState(server: rpc.Server, network: HouseNetwork): Promise<HouseState> {
-  const key = xdr.LedgerKey.contractData(
+  return (await readStateAndTimes(server, network, [])).state;
+}
+
+/** The contract's own entry and up to 199 times, in one request and so at one ledger. */
+export async function readStateAndTimes(
+  server: rpc.Server,
+  network: HouseNetwork,
+  times: number[],
+): Promise<{ state: HouseState; times: Map<number, Time> }> {
+  const contract = Address.fromString(network.house).toScAddress();
+  const instance = xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
-      contract: Address.fromString(network.house).toScAddress(),
+      contract,
       key: xdr.ScVal.scvLedgerKeyContractInstance(),
       durability: xdr.ContractDataDurability.persistent,
     }),
   );
-  const { entries, latestLedger } = await server.getLedgerEntries(key);
-  const entry = entries[0]?.val;
+  const asked = times.slice(0, KEYS_PER_REQUEST - 1);
+  const { entries, latestLedger } = await server.getLedgerEntries(instance, ...asked.map((time) => timeKey(network, time)));
+  const found = new Map<number, Time>();
+  for (const one of entries) {
+    if (one.val.type !== "contractData" || one.val.contractData.key.type !== "scvVec") continue;
+    const [, time] = scValToNative(one.val.contractData.key) as [string, bigint];
+    found.set(Number(time), scValToNative(one.val.contractData.val) as Time);
+  }
+  const entry = entries.find((one) => one.val.type === "contractData" && one.val.contractData.val.type === "scvContractInstance")?.val;
   if (entry?.type !== "contractData" || entry.contractData.val.type !== "scvContractInstance") {
     throw new Error("The second contract is not on this network");
   }
@@ -258,7 +270,7 @@ export async function readState(server: rpc.Server, network: HouseNetwork): Prom
     const [name] = scValToNative(item.key) as [string];
     stored.set(name, scValToNative(item.val));
   }
-  return {
+  const state = {
     config: stored.get("Config") as HouseConfig,
     house: stored.get("House") as HouseBook,
     totals: stored.get("Totals") as Totals,
@@ -266,7 +278,17 @@ export async function readState(server: rpc.Server, network: HouseNetwork): Prom
     waitingRequests: (stored.get("WaitingRequests") as bigint[]).map(Number),
     ledger: latestLedger,
   };
+  return { state, times: found };
 }
+
+const timeKey = (network: HouseNetwork, time: number) =>
+  xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({
+      contract: Address.fromString(network.house).toScAddress(),
+      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Time"), u64(time)]),
+      durability: xdr.ContractDataDurability.persistent,
+    }),
+  );
 
 /** The share value, as the contract computes it. */
 export const valueOf = (house: HouseBook) => (house.shares === 0n ? VALUE_ONE : (house.money * VALUE_ONE) / house.shares);
@@ -341,6 +363,10 @@ export interface OracleRecord {
 const assetOf = (market: string) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Other"), xdr.ScVal.scvSymbol(market)]);
 
 /** The oracle's last `count` records of a market, oldest first: at most 20 asked, one more given (docs/facts.md). */
+/** The time of the oracle's newest record, the same for every market it writes in one go (docs/facts.md). */
+export const readOracleLast = async (server: rpc.Server, network: HouseNetwork & { oracle: string }) =>
+  Number(await read<bigint>(server, network.passphrase, network.oracle, "last_timestamp", []));
+
 export async function readRecords(
   server: rpc.Server,
   network: HouseNetwork & { oracle: string },

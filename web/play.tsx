@@ -1,516 +1,834 @@
-/** Play: the clock, the stake, the three markets, the bets in play; and the welcome a visitor sees instead. */
-import { DOLLAR, Outcome, payoutOf, Side, VALUE_ONE } from "../lib/house.js";
-import { Tick } from "./app.js";
-import { openTime, Ride, type RideBet, type RideContext, scrollToId, Sides, SideTag, Steps, useArrived, useNow } from "./blocks.js";
-import { capOf, changeSince, houseOver, openBets, paidBets, resultParts, roomFor } from "./derive.js";
-import { clock, countdown, dollars, nameOf, net, percent, price, shortDollars } from "./format.js";
+/**
+ * Play, as validated by the operator on 17 Dec 2026 (the notes): three markets, one tap, the bar that answers,
+ * the wait and the result on the card. Every figure comes from the chain, or from our server's reading of its events
+ * for the latest line and the demo part of the bars.
+ */
+import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
+import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
+import { backOf, openTime } from "./blocks.js";
+import { capOf, paidBets, roomFor } from "./derive.js";
+import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
+import { type Bets, coming, refusalWord } from "./use-bets.js";
+import type { Feed, FeedEvent } from "./use-feed.js";
 import type { House } from "./use-house.js";
-import { betweenShort, duration, moveLimit, oracleWords, refundReason } from "./words.js";
+import { duration } from "./words.js";
 
-export const STAKES = [1n, 5n, 10n, 25n, 50n];
-/** A paid bet stays on Play this long after its result, so that it can resolve in place. */
-const LANDED_SECONDS = 10 * 60;
-const DAY = 24 * 3600;
+export const STAKES = [5n, 10n, 25n];
+const SIDES: Side[] = [0, 1];
+const LOGOS: Record<string, string> = { BTC: "bitcoin", SOL: "solana", XLM: "stellar" };
+/** The bar holds at least this much, so that one small stake never looks like the whole market. */
+const BAR_FLOOR = 40n * DOLLAR;
+const CLOSING = 5;
+/** Measured on the live page: 34 to 39 s from the final price's time to the payment. */
+const PAYING = 40;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
+const sideName = (side: Side) => (side === 0 ? "Higher" : "Lower");
+const buzz = (ms: number) => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // Not offered here.
+  }
+};
 
-export interface BetProps {
-  house: House;
-  stake: bigint;
-  setStake: (stake: bigint) => void;
-  choose: (market: number, side: Side) => void;
+/** Plays a class's animation again from its start. */
+export function bump(node: Element | null | undefined, name = "bump"): void {
+  if (!node) return;
+  node.classList.remove(name);
+  void (node as HTMLElement).offsetWidth;
+  node.classList.add(name);
+  node.addEventListener("animationend", () => node.classList.remove(name), { once: true });
 }
 
-export function rideContext(house: House, now: number, time: number): RideContext {
-  return {
-    now,
-    step: house.step,
-    config: house.config,
-    markets: house.config.markets,
-    entry: house.times.get(time),
-    records: house.records,
-    explorer: house.network.explorerUrl,
-  };
+/** Moves a copy of a token from one place to another, then removes it. */
+export function fly(text: string, from: Element | null, to: Element | null, { ms = 420, lift = 40, end = 0.9, win = false } = {}) {
+  if (calm() || !from || !to) return Promise.resolve();
+  const node = document.createElement("span");
+  node.className = `token num flying${win ? " win" : ""}`;
+  node.textContent = text;
+  const [a, b] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
+  Object.assign(node.style, { left: `${a.left}px`, top: `${a.top}px` });
+  document.body.append(node);
+  const box = node.getBoundingClientRect();
+  const start = [a.left + a.width / 2 - box.left - box.width / 2, a.top + a.height / 2 - box.top - box.height / 2];
+  const stop = [b.left + b.width / 2 - box.left - box.width / 2, b.top + b.height / 2 - box.top - box.height / 2];
+  const middle = [(start[0]! + stop[0]!) / 2, Math.min(start[1]!, stop[1]!) + Math.abs(start[1]! - stop[1]!) * 0.35 - lift];
+  const at = (point: number[], scale: number) => `translate(${point[0]}px, ${point[1]}px) scale(${scale})`;
+  return node
+    .animate([{ transform: at(start, 1) }, { transform: at(middle, 1.04), offset: 0.5 }, { transform: at(stop, end) }], {
+      duration: ms,
+      easing: "cubic-bezier(.45,.05,.4,1)",
+      fill: "forwards",
+    })
+    .finished.then(
+      () => node.remove(),
+      () => node.remove(),
+    );
 }
 
-export function PlayScreen({ house, stake, setStake, choose }: BetProps) {
-  const now = useNow(house.now, 1000);
-  const open = openBets(house.me);
-  const landed = paidBets(house.paid, house.times, house.config, house.landing).filter(
-    (bet) => bet.time + 2 * house.step + LANDED_SECONDS > now,
-  );
-  // Oldest result first, then the bets in play; `landed` itself stays newest first for the phone's strip.
-  const rides = [...[...landed].sort((left, right) => left.time - right.time || left.market - right.market), ...open];
-  const staked = open.reduce((sum, bet) => sum + bet.higher + bet.lower, 0n);
-  const next = open[0];
+// ---- Figures whose digits roll ----
 
+const DIGITS = "0123456789".split("");
+
+/** A figure whose digits roll to their new value; read by screen readers as plain text. */
+export function Roll({ text, className }: { text: string; className?: string }) {
+  const shape = text.replace(/\d/g, "0");
   return (
-    <main className="page">
-      <div className="cols">
-        <div className="stack">
-          <Tick house={house} />
-          {next ? null : landed.length > 0 ? <LastLanded house={house} bet={landed[0]!} /> : null}
-          {next ? (
-            <a className="next" href="#/you">
-              <Sides bet={next} short />
-              <span>
-                Next result: {nameOf(house.config.markets[next.market]!)}
-                {next.higher > 0n && next.lower > 0n ? "" : ` ${shortDollars(next.higher + next.lower)}`}
-              </span>
-              <span className="eta">{countdown(next.time + 2 * house.step - now)}</span>
-              <span className="more">{open.length} in play →</span>
-            </a>
-          ) : null}
-          <Stake house={house} stake={stake} setStake={setStake} />
-          <section className="markets">
-            {house.config.markets.map((market, index) => (
-              <MarketCard key={market} house={house} market={index} stake={stake} choose={choose} />
-            ))}
-          </section>
-          <LastResult house={house} />
-        </div>
-
-        <aside className="stack">
-          <section className="panel" id="in-play">
-            <div className="panel-head">
-              <h2 className="title">{open.length === 0 && rides.length > 0 ? "Your last results" : "In play"}</h2>
-              <span className="label">
-                {rides.length === 0
-                  ? "No bets yet"
-                  : [open.length > 0 ? `${open.length} in play · ${dollars(staked)}` : "", landed.length > 0 ? `${landed.length} settled` : ""].filter(Boolean).join(" · ")}
-              </span>
-            </div>
-            {rides.length === 0 ? (
-              <EmptyRides house={house} now={now} />
-            ) : (
-              <ol className="track">
-                {rides.map((bet) => (
-                  <Ride key={`${bet.time}-${bet.market}`} bet={bet} context={rideContext(house, now, bet.time)} />
+    <b className={`num${className ? ` ${className}` : ""}`}>
+      <span className="unseen">{text}</span>
+      <span key={shape} className="roll" aria-hidden="true">
+        {text.split("").map((char, index) =>
+          /\d/.test(char) ? (
+            <span key={index} className="digit">
+              <span style={{ transform: `translateY(${-10 * Number(char)}%)` }}>
+                {DIGITS.map((digit) => (
+                  <i key={digit}>{digit}</i>
                 ))}
-              </ol>
-            )}
-          </section>
-          <HouseCard house={house} />
-        </aside>
-      </div>
-    </main>
+              </span>
+            </span>
+          ) : (
+            <span key={index}>{char}</span>
+          ),
+        )}
+      </span>
+    </b>
   );
 }
 
-/** On a phone, the strip at the top once the next result is in: the newest settled bet, net, leading to its ride. */
-function LastLanded({ house, bet }: { house: House; bet: RideBet }) {
-  const back = bet.paid?.back ?? 0n;
-  const stake = bet.higher + bet.lower;
+/** A market's logo, or its initial in the same place. */
+export function Mark({ market }: { market: string }) {
+  const logo = LOGOS[market];
   return (
-    <a
-      className="next"
-      href="#/"
-      onClick={(event) => {
-        event.preventDefault();
-        scrollToId("in-play");
-      }}
-    >
-      <Sides bet={bet} short />
-      <span>Result: {nameOf(house.config.markets[bet.market]!)}</span>
-      <span className={`eta${back > stake ? " money" : ""}`}>{net(back - stake)}</span>
-    </a>
+    <span className={`mark ${logo ?? ""}`}>
+      {logo ? <img src={`/logos/${logo}.svg`} alt="" /> : null}
+      <i aria-hidden="true" style={logo ? undefined : { display: "grid" }}>
+        {nameOf(market)[0]}
+      </i>
+    </span>
   );
 }
 
-function EmptyRides({ house, now }: { house: House; now: number }) {
-  const close = openTime(now, house.step);
+// ---- The band ----
+
+export function PlayHero({ house }: { house: House }) {
+  const now = useTick(house);
+  const open = openTime(now, house.step);
+  const closing = now >= open - CLOSING;
+  const left = closing ? open - now : open - CLOSING - now;
   return (
-    <div className="empty">
-      <div className="cells ghost">
-        <span className="cell">
-          <span className="k">Bets</span>
-          <span className="v faint">{clock(close)}</span>
-        </span>
-        <span className="cell">
-          <span className="k">Start</span>
-          <span className="v faint">{clock(close + house.step)}</span>
-        </span>
-        <span className="cell">
-          <span className="k">Final</span>
-          <span className="v faint">{clock(close + 2 * house.step)}</span>
-        </span>
-      </div>
-      <p className="small muted">
-        Your bets show here, each with its three blocks: bets close, start price, final price.
-        {house.needsFingerprint ? " The first one asks for a second fingerprint, once." : ""}
+    <section className="hero play">
+      <h1>
+        Everyone bets against the house. <b>Here, you can be the house.</b>
+      </h1>
+      <a className="them" href="#/house">
+        <span>The house</span>
+        <Roll text={dollars(house.state.house.money)} />
+        <i>Be the house</i>
+      </a>
+      <p className="time">
+        <span>{closing ? "next round" : "left to bet"}</span>
+        <Roll text={countdown(left).replace(/^0(\d:)/, "$1")} />
+        <i className="left">
+          <i style={{ "--left": closing ? 0 : Math.max(0, left / house.step) } as CSSProperties} />
+        </i>
       </p>
-    </div>
-  );
-}
-
-export function Stake({ house, stake, setStake, bare }: { house: House; stake: bigint; setStake: (stake: bigint) => void; bare?: boolean }) {
-  const balance = house.me?.account.balance;
-  const max = house.config.max_bet / DOLLAR;
-  const win = payoutOf(stake * DOLLAR, house.config);
-  return (
-    <section className="stake">
-      {bare ? null : <span className="label">Stake</span>}
-      {STAKES.filter((one) => one <= max).map((one) => {
-        const off = balance !== undefined && one * DOLLAR > balance;
-        return (
-          <button key={String(one)} type="button" className={`chip${one === stake ? " on" : ""}${off ? " off" : ""}`} onClick={() => setStake(one)}>
-            ${String(one)}
-          </button>
-        );
-      })}
-      {bare ? null : (
-        <p className="wins">
-          A win on ${String(stake)} pays <b>{dollars(win)}</b>: {(Number(house.config.terms.payout_bps) / 10_000).toFixed(2)} times the stake.
-        </p>
-      )}
     </section>
   );
 }
 
-/** The two bet buttons of a market, or a side closed at its part of the cap. */
-export function BetButtons({ house, market, stake, choose, tall }: { house: House; market: number; stake: bigint; choose: (market: number, side: Side) => void; tall?: boolean }) {
-  const now = useNow(house.now, 1000);
-  const time = openTime(now, house.step);
-  const entry = house.times.get(time);
-  const cap = capOf(entry, house.state);
-  const round = entry?.rounds[market];
-  const amount = stake * DOLLAR;
-  const times = (Number(house.config.terms.payout_bps) / 10_000).toFixed(2);
-  const under = tall ? `$${String(stake)} pays ${dollars(payoutOf(amount, house.config))} on a win` : `×${times}`;
-  const paused = house.config.paused;
-  const button = (side: Side) => {
-    const name = side === Side.Higher ? "Higher" : "Lower";
-    const other = side === Side.Higher ? "Lower" : "Higher";
-    const room = roomFor(side, round, cap, house.config);
-    if (paused) {
-      return (
-        <span className={`bet full${tall ? " tall" : ""}`}>
-          <b>New bets are paused</b>
-          <span>Bets in play still settle</span>
-        </span>
-      );
+// ---- Latest events ----
+
+export function Latest({ house, feed }: { house: House; feed: Feed | null }) {
+  const list = useRef<HTMLOListElement>(null);
+  const items = feed?.latest ?? [];
+  const first = items[0] ? keyOf(items[0]) : null;
+  const before = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const node = list.current;
+    const was = before.current;
+    before.current = first;
+    if (!node || !first || was === null || was === first || calm()) return;
+    const width = (node.firstElementChild?.getBoundingClientRect().width ?? 0) + 8;
+    for (const item of node.children) {
+      item.animate([{ transform: `translateX(${-width}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" });
     }
-    if (room < amount) {
-      return (
-        <span className={`bet full${tall ? " tall" : ""}`}>
-          <b>{room < house.config.terms.min_bet ? `${name} is full` : `${name} takes ${shortDollars(room - (room % 1_000_000n))} more`}</b>
-          <span>Reopens as {other} fills</span>
-        </span>
-      );
-    }
-    return (
-      <button type="button" className={`bet ${side === Side.Higher ? "higher" : "lower"}${tall ? " tall" : ""}`} onClick={() => choose(market, side)}>
-        <span>{side === Side.Higher ? "↑ Higher" : "↓ Lower"}</span>
-        <small>{under}</small>
-      </button>
-    );
-  };
+  }, [first]);
+  if (items.length === 0) return null;
   return (
-    <div className="bets">
-      {button(Side.Higher)}
-      {button(Side.Lower)}
-    </div>
+    <ol className="feed" ref={list} aria-label="Latest on the contract">
+      {items.map((event) => (
+        <li key={keyOf(event)} className="num">
+          <FeedLine house={house} event={event} />
+        </li>
+      ))}
+    </ol>
   );
 }
 
-function MarketCard({ house, market, stake, choose }: { house: House; market: number; stake: bigint; choose: (market: number, side: Side) => void }) {
-  const now = useNow(house.now, 1000);
-  const name = house.config.markets[market]!;
-  const records = house.records.get(name);
-  const last = records?.at(-1);
-  const arrived = useArrived(last?.timestamp);
-  return (
-    <article className="market">
-      <a className="market-head" href={`#/market/${name}`}>
-        <span className="ticker">{name}</span>
-        <div>
-          <p className="name">{nameOf(name)}</p>
-          <p className="label">Last average</p>
-        </div>
-        <span className="go">→</span>
-      </a>
-      <div className="price">
-        <p key={last?.timestamp} className={`figure${arrived ? " arrive" : ""}`}>
-          {last ? price(last.price, name) : "…"}
-        </p>
-        <p className="small faint">{last ? `${clock(last.timestamp - house.step)} to ${clock(last.timestamp)}` : "Reading the oracle"}</p>
-      </div>
-      <Steps records={records} now={now} step={house.step} blocks={12} future={1} />
-      <BetButtons house={house} market={market} stake={stake} choose={choose} />
-    </article>
-  );
-}
+const keyOf = (event: FeedEvent) =>
+  event.kind === "settled"
+    ? `s-${event.time}`
+    : event.kind === "paid"
+      ? `p-${event.account}-${event.time}-${event.market}`
+      : `b-${event.account}-${event.time}-${event.market}-${event.side}-${event.amount}-${event.ledger}`;
 
-/**
- * Who staked a settled time and what the house won or lost on it. Stakes of the demo accounts run by Nova are named,
- * read from the time's payments: until then nothing is said of the stakes nor of the house, and `named` is false.
- */
-function stakeWords(house: House, time: number, staked: bigint, result: bigint): { text: string; named: boolean } {
-  if (staked === 0n) return { text: "Nobody bet on it.", named: true };
-  const split = house.lastStakes?.time === time ? house.lastStakes : null;
-  if (!split) return { text: "Reading who staked this round.", named: false };
-  return { text: splitWords(staked, split, result), named: true };
-}
-
-function splitWords(staked: bigint, split: NonNullable<House["lastStakes"]>, result: bigint): string {
-  const outcome = result > 0n ? `The house won ${dollars(result)}.` : result < 0n ? `The house lost ${dollars(-result)}.` : "The house neither won nor lost.";
-  if (!split.complete) return `${dollars(staked)} staked, demo accounts included. ${outcome}`;
-  if (split.demo === 0n) return `${dollars(staked)} staked. ${outcome}`;
-  if (split.demo === staked) return `Demo accounts run by Nova staked ${dollars(staked)}. ${outcome}`;
-  return `${dollars(staked)} staked, ${dollars(split.demo)} of it by demo accounts. ${outcome}`;
-}
-
-/** A settled market's outcome as a tag; the arrow alone on a phone. */
-function OutcomeTag({ outcome, why }: { outcome: Outcome; why: string }) {
-  if (outcome === Outcome.Higher || outcome === Outcome.Lower) {
-    const side = outcome === Outcome.Higher ? Side.Higher : Side.Lower;
+function FeedLine({ house, event }: { house: House; event: FeedEvent }) {
+  if (event.kind === "settled") {
     return (
       <>
-        <span className="hide-phone">
-          <SideTag side={side} />
-        </span>
-        <span className="hide-desk">
-          <SideTag side={side} short />
-        </span>
+        <b>The house</b> {net(event.house)} <span>{clock(event.time)}</span>
       </>
     );
   }
-  return <span className="tag plain">Stakes back · {why}</span>;
-}
-
-/** The last time settled, all three markets, who staked it and what the house won or lost, with its transaction. */
-export function LastResult({ house, panel }: { house: House; panel?: boolean }) {
-  const latest = latestSettled(house);
-  const arrived = useArrived(latest ?? undefined);
-  if (latest === null) return null;
-  return <LastRound key={latest} house={house} latest={latest} panel={panel} arrived={arrived} />;
-}
-
-/** One settled time, keyed by it: a newer one settled while the page is open fades in once. */
-function LastRound({ house, latest, panel, arrived }: { house: House; latest: number; panel?: boolean; arrived: boolean }) {
-  const fade = arrived ? "arrive" : undefined;
-  const entry = house.times.get(latest)!;
-  const settlement = house.settlements.get(latest);
-  const staked = entry.rounds.reduce((sum, round) => sum + round.higher + round.lower, 0n);
-  const words = stakeWords(house, latest, staked, entry.house_result);
-  const why = (index: number) => refundReason(entry.rounds[index]!.start_price, entry.rounds[index]!.final_price, house.config);
-  const outcomeOf = (index: number) => {
-    const round = entry.rounds[index]!;
-    if (round.outcome === Outcome.Higher) return <span className="up">Higher</span>;
-    if (round.outcome === Outcome.Lower) return <span className="down">Lower</span>;
-    return <span>{why(index)}, stakes returned</span>;
-  };
-  // The link comes with the words that name who staked, never before them.
-  const link =
-    words.named && settlement && house.network.explorerUrl ? (
-      <a href={`${house.network.explorerUrl}/tx/${settlement.hash}`} target="_blank" rel="noreferrer">
-        See the settlement ↗
-      </a>
-    ) : null;
-  if (panel) {
+  const market = house.config.markets[event.market] ?? "";
+  const who = event.demo ? <em>demo</em> : event.account === house.address ? <b>You</b> : <b>{shortAddress(event.account)}</b>;
+  if (event.kind === "placed") {
+    const side = event.side as Side;
     return (
-      <section className="panel last-round">
-        <div className="panel-head">
-          <h2 className="title">The last round settled</h2>
-          <span className="label">
-            Round of {clock(latest)} · result {clock(latest + 2 * house.step)}
-          </span>
-        </div>
-        <ul className="last-markets">
-          {entry.rounds.map((round, index) => {
-            const market = house.config.markets[index]!;
-            return (
-              <li key={market} className={fade}>
-                <span className="what">{nameOf(market)}</span>
-                <OutcomeTag outcome={round.outcome} why={why(index)} />
-                <span className="prices mono">
-                  {round.start_price > 0n && round.final_price > 0n ? `${price(round.start_price, market)} → ${price(round.final_price, market)}` : "no price"}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="small rule-top" style={{ marginTop: 16 }}>
-          {words.text} {link}
-        </p>
-      </section>
+      <>
+        {who} {shortDollars(event.amount)}{" "}
+        <b className={side === 0 ? "higher" : "lower"}>
+          {arrow(side)} {sideName(side)}
+        </b>{" "}
+        <Mark market={market} />
+        <span>{nameOf(market)}</span>
+      </>
     );
   }
   return (
-    <p className={`small muted rule-top${arrived ? " arrive" : ""}`}>
-      Last result at {clock(latest + 2 * house.step)}, round of {clock(latest)}:{" "}
-      {entry.rounds.map((_, index) => (
-        <span key={index}>
-          {index > 0 ? ", " : ""}
-          {nameOf(house.config.markets[index]!)} {outcomeOf(index)}
-        </span>
-      ))}
-      . {words.text} {link}
-    </p>
-  );
-}
-
-export function HouseCard({ house }: { house: House }) {
-  const { state } = house;
-  const latest = latestSettled(house);
-  const day = latest === null ? null : houseOver(house.times, latest + house.step - 24 * 3600, latest + house.step, house.step);
-  const before = day ? (day.valueBefore ?? (Number(state.totals.started) >= (latest ?? 0) - 24 * 3600 ? VALUE_ONE : undefined)) : undefined;
-  return (
-    <section className="panel house-card">
-      <div className="panel-head">
-        <h2 className="title">The house</h2>
-        <span className="label">Open to everyone</span>
-      </div>
-      <p className="figure">{dollars(state.house.money)}</p>
-      <p className="small faint" style={{ marginTop: 6 }}>
-        Test dollars. Seeded by Nova with {shortDollars(state.totals.seeded)}.
-      </p>
-      <dl className="kv" style={{ margin: "18px 0" }}>
-        {house.now() - Number(state.totals.started) >= DAY ? (
-          <>
-            <dt>Last 24 hours</dt>
-            <dd className={day && day.result > 0n ? "money" : undefined}>
-              {day ? net(day.result) : "$0.00"}
-              {before !== undefined ? ` · ${percent(changeSince(state, before))}` : ""}
-            </dd>
-          </>
-        ) : null}
-        <dt>Worst drop since start</dt>
-        <dd>{percent(-Number(state.totals.worst_drop_ppm) / 1e6)}</dd>
-        <ResultRows house={house} />
-      </dl>
-      <div className="notice">
-        <div>
-          <b>The house can lose.</b>
-          <p>Every bet is against it. It pays winners from its own balance.</p>
-        </div>
-      </div>
-      <p style={{ marginTop: 16 }}>
-        <a className="secondary" href="#/house">
-          Be the house →
-        </a>
-      </p>
-    </section>
-  );
-}
-
-/** The house's result since the start and its two parts, each named by what the house did: won from, or paid to. */
-export function ResultRows({ house }: { house: House }) {
-  const parts = resultParts(house.state.totals);
-  return (
     <>
-      <dt>Result since start</dt>
-      <dd>{net(parts.total)}</dd>
-      <dt className="sub">{parts.demo < 0n ? "Paid to demo accounts run by Nova" : "Won from demo accounts run by Nova"}</dt>
-      <dd className="sub">{net(parts.demo)}</dd>
-      <dt className="sub">{parts.others < 0n ? "Paid to everyone else" : "Won from everyone else"}</dt>
-      <dd className="sub">{net(parts.others)}</dd>
+      {who} {event.back ? `${shortDollars(-event.net === 0n ? 0n : event.net)} back` : net(event.net)} <Mark market={market} />
+      <span>{nameOf(market)}</span>
     </>
   );
 }
 
-export function latestSettled(house: House): number | null {
-  let latest: number | null = null;
-  for (const [time, entry] of house.times) if (entry.settled_at !== 0n && (latest === null || time > latest)) latest = time;
-  return latest;
+// ---- A card ----
+
+const STATE_WORDS: Partial<Record<Phase, string>> = {
+  held: "",
+  waiting: " waiting",
+  opening: ", round opening",
+  sending: " sending",
+  again: " sending again",
+  checking: ", checking",
+  in: " in",
+  unread: ", checking",
+};
+const GOING: Phase[] = ["waiting", "opening", "sending", "again", "checking"];
+
+interface CardProps {
+  house: House;
+  bets: Bets;
+  market: number;
+  now: number;
+  feed: Feed | null;
+  onTap: (market: number, side: Side, button: HTMLElement) => void;
+  /** Per time and market, the demo stakes last seen to agree with the chain's totals. */
+  agreed: Map<string, [bigint, bigint]>;
+  fresh: (key: string) => boolean;
 }
 
-/** What a visitor sees: the sentence, the account in one fingerprint, and the three markets already live. */
-export function Welcome({ house, stake, choose }: BetProps) {
-  const now = useNow(house.now);
-  const close = openTime(now, house.step);
-  const times = (Number(house.config.terms.payout_bps) / 10_000).toFixed(2);
+export function Card({ house, bets, market, now, feed, onTap, agreed, fresh }: CardProps) {
+  const name = house.config.markets[market]!;
+  const { step } = house;
+  const open = openTime(now, step);
+  const closing = now >= open - CLOSING;
+  const entry = house.times.get(open);
+  const round = entry?.rounds[market];
+  // Until the account is read (as when it was just made), the bets on their way still show, on a balance of nothing.
+  const reading = bets.reading ?? { ledger: 0, balance: 0n, seats: [] };
+  const records = house.records.get(name);
+  const last = records?.at(-1);
+
+  // Stakes: the chain's, with the player's own on their way; the demo part from our server, when it agrees.
+  const comingOn = (side: Side) => coming(bets.bets, reading, open, market, side);
+  const chain: [bigint, bigint] = [round?.higher ?? 0n, round?.lower ?? 0n];
+  const extra = SIDES.map((side) => comingOn(side).reduce((sum, bet) => sum + bet.amount, 0n)) as [bigint, bigint];
+  const totals: [bigint, bigint] = [chain[0] + extra[0], chain[1] + extra[1]];
+  const read = feed?.rounds.find((one) => one.time === open);
+  const key = `${open}-${market}`;
+  if (read?.complete && read.all[market]?.[0] === chain[0] && read.all[market]?.[1] === chain[1]) agreed.set(key, read.demo[market]!);
+  const demo: [bigint, bigint] = read?.complete ? (agreed.get(key) ?? [0n, 0n]) : [0n, 0n];
+  const whole = totals[0] + totals[1] > BAR_FLOOR ? totals[0] + totals[1] : BAR_FLOOR;
+  const width = (value: bigint) => `${(Number((value * 10_000n) / whole) / 100).toFixed(2)}%`;
+
   return (
-    <main className="page">
-      <section className="welcome">
-        <div className="welcome-text">
-          <p className="label">Bitcoin · Solana · Stellar</p>
-          <h1 className="display welcome-h1">
-            Everyone bets against the house.
-            <br />
-            <span className="faint">Here, you can be the house.</span>
-          </h1>
-          <p className="muted lead-house">
-            Bet in one tap that a price ends higher or lower {duration(2 * house.step)} later. Or put test dollars in the house, and take the other side of every bet.
-          </p>
-          <div className="welcome-cta">
-            <button type="button" className="primary" onClick={() => void house.create()}>
-              Create an account with your fingerprint
-            </button>
-            <p className="small faint">
-              {String(house.config.terms.welcome / DOLLAR)} test dollars to start. No wallet, no seed phrase, no fee. Test dollars are worth nothing.
-            </p>
-            <button type="button" className="link small" onClick={() => void house.recover()}>
-              I already have an account
-            </button>
-          </div>
-        </div>
-        <div className="panel welcome-how">
-          <div className="panel-head">
-            <h2 className="title">How one bet runs</h2>
-            <span className="label">{betweenShort(2 * house.step, 3 * house.step)}</span>
-          </div>
-          <ol className="how">
-            <li>
-              <span className="block lit" />
-              <div>
-                <b>You bet before the round closes</b>
-                <p>
-                  Higher or Lower, from {shortDollars(house.config.terms.min_bet)} to {shortDollars(house.config.max_bet)}. A win pays {times} times the stake.
-                </p>
-              </div>
-              <span className="mono t">{clock(close)}</span>
-            </li>
-            <li>
-              <span className="block" />
-              <div>
-                <b>The start price forms</b>
-                <p>
-                  The oracle's average of the next {duration(house.step)}, {oracleWords(house.network).across}.
-                </p>
-              </div>
-              <span className="mono t">{clock(close + house.step)}</span>
-            </li>
-            <li>
-              <span className="block" />
-              <div>
-                <b>The final price forms, and the round settles</b>
-                <p>
-                  Above the start, Higher wins. Equal{moveLimit(house.config) ? `, or a move past ${moveLimit(house.config)}` : ""}, every stake comes back.
-                </p>
-              </div>
-              <span className="mono t">{clock(close + 2 * house.step)}</span>
-            </li>
-          </ol>
-          <p className="small faint rule-top" style={{ marginTop: 14 }}>
-            Both prices are written on Stellar by {oracleWords(house.network).name}. Nobody, not even us, picks the moment.
-          </p>
-        </div>
-      </section>
-
-      <LastResult house={house} panel />
-
-      <section className="welcome-markets">
-        <div className="panel-head">
-          <h2 className="title">
-            The round of {clock(close)} closes in <span className="mono">{countdown(close - now)}</span>
-          </h2>
-          <span className="label hide-phone">One clock for three markets</span>
-        </div>
-        <section className="markets">
-          {house.config.markets.map((market, index) => (
-            <MarketCard key={market} house={house} market={index} stake={stake} choose={choose} />
-          ))}
-        </section>
-      </section>
-
-      <div className="notice strong" style={{ marginTop: 28 }}>
-        <div>
-          <b>The house can lose.</b>
-          <p>
-            The house is open to everyone. It pays winners from its own balance, so a depositor can end with less than they put in.{" "}
-            <a href="#/house">See the house →</a>
-          </p>
-        </div>
+    <article className={`card${closing ? " locked" : ""}`} data-market={market} aria-label={nameOf(name)}>
+      <div className="top">
+        <Mark market={name} />
+        <h2>
+          <a className="name" href={`#/market/${name}`}>
+            {nameOf(name)}
+            <i aria-hidden="true">›</i>
+          </a>
+        </h2>
+        <span className="price num">{last ? price(last.price, name) : ""}</span>
       </div>
+      <Chart house={house} market={name} />
+      <div className="stakes num">
+        <span className="h">{shortDollars(totals[0])}</span>
+        <div className="meter">
+          <i className={`mh${comingOn(0).length ? " sending" : ""}`} style={{ width: width(totals[0] - demo[0]) }} />
+          <i className="dh" style={{ width: width(demo[0]) }} />
+          <i className="gap" />
+          <i className="dl" style={{ width: width(demo[1]) }} />
+          <i className={`ml${comingOn(1).length ? " sending" : ""}`} style={{ width: width(totals[1] - demo[1]) }} />
+        </div>
+        <span className="r">{shortDollars(totals[1])}</span>
+      </div>
+      <div className="pair">
+        {SIDES.map((side) => {
+          const mine = stakeOn(reading, bets.bets, open, market, side);
+          const going = comingOn(side).filter((bet) => bet.phase !== "back");
+          const latest = going.at(-1);
+          const held = going.find((bet) => bet.phase === "held");
+          const full = roomFor(side, round, capOf(entry, house.state), house.config) === 0n;
+          const note = bets.notes.find((one) => one.market === market && one.side === side);
+          const word = latest ? (STATE_WORDS[latest.phase] ?? "") : mine > 0n ? " in" : "";
+          const label = note?.text ?? (mine > 0n ? `${shortDollars(mine)}${word}` : full ? "Full" : "");
+          const classes = ["btn", mine > 0n || latest ? "mine" : "", latest && GOING.includes(latest.phase) ? "going" : "", full && !latest ? "full" : ""];
+          return (
+            <div key={side} className={`side ${side === 0 ? "higher" : "lower"}`}>
+              <button
+                type="button"
+                className={classes.filter(Boolean).join(" ")}
+                data-side={side}
+                onClick={(event) => onTap(market, side, event.currentTarget)}
+              >
+                <b>
+                  {arrow(side)} {sideName(side)}
+                </b>
+                <span hidden={!label}>{label}</span>
+              </button>
+              {held ? (
+                <button key={held.tappedAt} type="button" className="undo" onClick={() => bets.undo(held.id)}>
+                  Undo
+                  <i />
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <Way house={house} bets={bets} market={market} now={now} fresh={fresh} />
+    </article>
+  );
+}
+
+/** A step per record: the oracle gives one average per round, nothing in between. A missing one is a gap. */
+function Chart({ house, market }: { house: House; market: string }) {
+  const records = house.records.get(market) ?? [];
+  const last = records.at(-1);
+  if (!last) return <svg className="chart" viewBox="0 0 120 40" aria-hidden="true" />;
+  const series = Array.from({ length: 13 }, (_, index) => {
+    const at = last.timestamp - (12 - index) * house.step;
+    const found = records.find((record) => record.timestamp === at);
+    return found ? Number(found.price) : null;
+  });
+  const known = series.filter((value): value is number => value !== null);
+  const [low, high] = [Math.min(...known), Math.max(...known)];
+  const [width, height, margin] = [120, 40, 4];
+  const y = (value: number) => (height - margin - ((value - low) / (high - low || 1)) * (height - 2 * margin)).toFixed(1);
+  const x = (index: number) => ((index * width) / series.length).toFixed(1);
+  const line = series
+    .map((value, index) => (value === null ? "" : `${index && series[index - 1] !== null ? "V" : `M${x(index)} `}${y(value)}H${x(index + 1)}`))
+    .join("");
+  const area = series.map((value, index) => (value === null ? "" : `M${x(index)} ${height}V${y(value)}H${x(index + 1)}V${height}Z`)).join("");
+  return (
+    <svg className="chart" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+      <path className="area" d={area} />
+      <path className="line" d={line} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+// ---- Bets on their way: one strip per round still to be paid, oldest first ----
+
+interface Strip {
+  time: number;
+  stakes: [bigint, bigint];
+  unsure: "Sending" | "Checking" | null;
+  paid: { back: bigint } | null;
+}
+
+function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[] {
+  const { step } = house;
+  const open = openTime(now, step);
+  const reading = bets.reading;
+  const results = paidBets(house.paid, house.times, house.config, house.landing).filter((bet) => bet.market === market);
+  return [3, 2, 1].map((back) => {
+    const time = open - back * step;
+    const seat = reading?.seats.find((one) => one.time === time);
+    const own = bets.bets.filter((bet) => bet.time === time && bet.market === market && reading && bet.phase !== "back");
+    const onWay = own.filter((bet) => reading && (bet.phase === "sending" || bet.phase === "again" || bet.phase === "opening" || bet.phase === "checking"));
+    const result = results.find((bet) => bet.time === time);
+    const seen = (side: Side) =>
+      reading ? stakeOn(reading, bets.bets, time, market, side) : ((side === 0 ? seat?.higher : seat?.lower)?.[market] ?? 0n);
+    const stakes: [bigint, bigint] = result ? [result.higher, result.lower] : [seen(0), seen(1)];
+    const unsure = onWay.some((bet) => bet.phase === "checking") ? "Checking" : onWay.length ? "Sending" : null;
+    return { time, stakes, unsure, paid: result?.paid ? { back: result.paid.back } : null };
+  });
+}
+
+function Way({ house, bets, market, now, fresh }: { house: House; bets: Bets; market: number; now: number; fresh: (key: string) => boolean }) {
+  const strips = stripsOf(house, bets, market, now);
+  const name = house.config.markets[market]!;
+  return (
+    <div className="way num">
+      <div>
+        {strips.map((strip) => {
+          const has = strip.stakes[0] + strip.stakes[1] > 0n;
+          const over = strip.paid !== null && strip.unsure === null;
+          return (
+            <div key={strip.time} className={`place${has ? " has" : ""}${has && over ? " wide" : ""}`}>
+              {has ? <Ride house={house} market={market} name={name} strip={strip} now={now} fresh={fresh} /> : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Ride({ house, market, name, strip, now, fresh }: { house: House; market: number; name: string; strip: Strip; now: number; fresh: (key: string) => boolean }) {
+  const { step, config } = house;
+  const entry = house.times.get(strip.time);
+  const round = entry?.rounds[market];
+  const startAt = strip.time + step;
+  const finalAt = strip.time + 2 * step;
+  const records = house.records.get(name);
+  const recordAt = (at: number) => records?.find((record) => record.timestamp === at)?.price;
+  const from = round && round.start_price > 0n ? round.start_price : recordAt(startAt);
+  const to = round && round.final_price > 0n ? round.final_price : recordAt(finalAt);
+  const stake = strip.stakes[0] + strip.stakes[1];
+  const what = SIDES.filter((side) => strip.stakes[side] > 0n).map((side) => (
+    <b key={side} className={side === 0 ? "higher" : "lower"}>
+      {arrow(side)} {shortDollars(strip.stakes[side])}
+    </b>
+  ));
+
+  if (strip.paid && !strip.unsure) {
+    const result = strip.paid.back - stake;
+    const outcome = round?.outcome ?? Outcome.Refunded;
+    const refunded = outcome !== Outcome.Higher && outcome !== Outcome.Lower;
+    const moves =
+      from !== undefined && to !== undefined && from > 0n && to > 0n
+        ? `${price(from, name)} → ${price(to, name)} ${to > from ? "↑" : to < from ? "↓" : "="}`
+        : "";
+    const ending = refunded ? "refund lost" : result > 0n ? "won" : "lost";
+    const key = `${strip.time}-${market}`;
+    return (
+      <div className={`ride over ${ending}${fresh(key) ? " fresh" : ""}`} data-result={key} data-won={result > 0n ? "1" : undefined}>
+        <span className="what">{refunded ? `${refundWhy(from, to, house)}, ${shortDollars(strip.paid.back)} back` : net(result)}</span>
+        <span className="moves">{refunded ? refundMoves(from, to, name) : moves}</span>
+      </div>
+    );
+  }
+
+  const left = finalAt - now;
+  const late = left <= -PAYING && (recordAt(finalAt) === undefined || recordAt(startAt) === undefined) && !(entry && entry.settled_at !== 0n);
+  const paying = left <= 0;
+  const tens = Math.ceil((PAYING + left) / 10) * 10;
+  return (
+    <div
+      className={`ride${paying ? " paying" : ""}`}
+      style={{ "--done": Math.min(1, Math.max(0, 1 - left / (2 * step))).toFixed(3) } as CSSProperties}
+      title={from ? `Start price ${price(from, name)}` : "Waiting for its start price"}
+    >
+      <span className="what">{what}</span>
+      <span className="moves">
+        {strip.unsure ? (
+          strip.unsure
+        ) : late ? (
+          <>
+            Price late<i>, 30 min at most</i>
+          </>
+        ) : !paying ? (
+          <>
+            <i>Result in</i> {countdown(left).replace(/^0(\d:)/, "$1")}
+          </>
+        ) : (
+          <>
+            Paying<i>, {tens > 0 ? `about ${tens} s` : "any second"}</i>
+          </>
+        )}
+      </span>
+    </div>
+  );
+  void config;
+}
+
+function refundWhy(from: bigint | undefined, to: bigint | undefined, house: House): string {
+  if (!from || !to) return "No price";
+  if (from === to) return "Equal";
+  const bps = house.config.terms.max_move_bps;
+  return bps === undefined ? "Refunded" : `Moved past ${Number(bps) / 100}%`;
+}
+
+function refundMoves(from: bigint | undefined, to: bigint | undefined, name: string): string {
+  if (!from || !to) return "";
+  if (from === to) return price(to, name);
+  const change = (Number(to - from) / Number(from)) * 100;
+  return `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}%`;
+}
+
+// ---- The stake ----
+
+export function Dock({ house, stake, setStake }: { house: House; stake: bigint; setStake: (stake: bigint) => void }) {
+  return (
+    <section className="dock" aria-label="Stake">
+      {STAKES.map((one) => (
+        <button key={String(one)} type="button" className={`coin num${one === stake ? " on" : ""}`} aria-pressed={one === stake} onClick={() => setStake(one)}>
+          ${String(one)}
+        </button>
+      ))}
+      <p>
+        A win pays <b className="num">{shortDollars(payoutOf(stake * DOLLAR, house.config))}</b>{" "}
+        <span className="key">
+          <i />
+          demo bets
+        </span>
+      </p>
+    </section>
+  );
+}
+
+// ---- The rare bet whose fate is unknown ----
+
+export function CheckingNote({ bets }: { bets: Bets }) {
+  const checking = bets.bets.filter((bet) => bet.phase === "checking");
+  const since = useRef<number | null>(null);
+  if (checking.length === 0) {
+    since.current = null;
+    return null;
+  }
+  since.current ??= Date.now();
+  const amount = checking.reduce((sum, bet) => sum + bet.amount, 0n);
+  return (
+    <section className="tray checking-note" role="status">
+      <h2>{amount > 0n ? `Checking your ${shortDollars(amount)} with Stellar.` : "Checking your last call with Stellar."}</h2>
+      <p>Two minutes at most. No new bet until then.</p>
+      <div className="bar">
+        <i style={{ animationDuration: "120000ms", animationDelay: `${-(Date.now() - since.current)}ms` }} />
+      </div>
+    </section>
+  );
+}
+
+// ---- The first bet ----
+
+type FirstStep = "explain" | "opening" | "explain2" | "allowing" | "declined1" | "declined2" | "closed";
+
+export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
+  const now = useTick(house);
+  const [step, setStep] = useState<FirstStep | null>(null);
+  const [found, setFound] = useState(false);
+  const latest = useRef(house);
+  latest.current = house;
+  const waiting = bets.bets.some((bet) => bet.mine && (bet.phase === "held" || bet.phase === "waiting"));
+  const open = openTime(now, house.step);
+
+  useEffect(() => {
+    if (bets.ready) {
+      if (step !== null && step !== "closed") setStep(bets.missed.length ? "closed" : null);
+      else if (step === null && bets.missed.length) setStep("closed");
+      return;
+    }
+    if (step === null && waiting) setStep(house.address ? "explain2" : "explain");
+    if (step === null && bets.missed.length) setStep("closed");
+    // Its only bet taken back: nothing is behind it any more, unless a fingerprint is already asked for.
+    const asking = step === "opening" || step === "allowing" || step === "closed";
+    if (step !== null && !asking && !waiting && !bets.missed.length) setStep(null);
+  }, [bets.ready, waiting, step, house.address, bets.missed.length]);
+
+  const allow = async (byTap: boolean) => {
+    setStep(byTap ? "allowing" : "opening");
+    try {
+      await latest.current.allow(() => undefined);
+      setStep(null);
+    } catch (reason) {
+      console.warn("Second fingerprint:", (reason as Error).message);
+      // Opened by itself, it may be refused by a browser that wants a tap first: then it asks for one.
+      setStep(byTap ? "declined2" : "explain2");
+    }
+  };
+  const openAccount = async (existing: boolean) => {
+    setFound(existing);
+    setStep("opening");
+    try {
+      await latest.current.open(existing, () => undefined);
+    } catch (reason) {
+      console.warn("Account:", (reason as Error).message);
+      setStep("declined1");
+      return;
+    }
+    if (latest.current.needsFingerprint) await allow(false);
+    else setStep(null);
+  };
+  const cancel = () => {
+    bets.cancelWaiting();
+    bets.clearMissed();
+    setStep(null);
+  };
+  const again = () => {
+    for (const bet of bets.missed) bets.tap(open, bet.market, bet.side, bet.amount);
+    bets.clearMissed();
+    setStep(null);
+  };
+
+  if (!step) return null;
+  const back = bets.missed.reduce((sum, bet) => sum + bet.amount, 0n);
+  const gone = bets.missed.length ? <p>That round closed, so your {shortDollars(back)} came back.</p> : null;
+  const list = bets.missed.map((bet) => `${shortDollars(bet.amount)} on ${nameOf(house.config.markets[bet.market]!)} ${sideName(bet.side)}`).join(", ");
+  const locked = now >= open - CLOSING;
+  const views: Record<FirstStep, ReactElement> = {
+    explain: (
+      <>
+        <h2>Your fingerprint opens your account.</h2>
+        <p>No email, no password. Your browser asks twice, this first time only.</p>
+        {open - now < 30 ? (
+          <p>
+            <b>This round closes first.</b> You will be asked before betting in the next one.
+          </p>
+        ) : null}
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(false)}>
+            Use my fingerprint
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            {waiting ? "Take my bet back" : "Not now"}
+          </button>
+        </div>
+        <button type="button" className="link" onClick={() => void openAccount(true)}>
+          I already have an account
+        </button>
+      </>
+    ),
+    opening: (
+      <>
+        <h2>{found ? "Finding your account" : "Opening your account on Stellar"}</h2>
+        {gone ?? <p>{found ? "Then one last touch." : "About 20 seconds, then one last touch. You can keep betting."}</p>}
+        <div className="bar">{found ? null : <i style={{ animationDuration: "18000ms" }} />}</div>
+      </>
+    ),
+    explain2: (
+      <>
+        <h2>One last touch.</h2>
+        {gone}
+        <p>After it, every bet is a single tap.</p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void allow(true)}>
+            Use my fingerprint
+          </button>
+        </div>
+      </>
+    ),
+    allowing: (
+      <>
+        <h2>One last touch.</h2>
+        {gone}
+        <p>After it, every bet is a single tap.</p>
+        <div className="row">
+          <button type="button" className="go" disabled>
+            Use my fingerprint
+          </button>
+        </div>
+      </>
+    ),
+    declined1: (
+      <>
+        <h2>No account was made. Nothing was taken.</h2>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(found)}>
+            Try again
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Not now
+          </button>
+        </div>
+      </>
+    ),
+    declined2: (
+      <>
+        <h2>Your account is open. Nothing was bet.</h2>
+        <p>Bets need that second touch.</p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void allow(true)}>
+            Try again
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Not now
+          </button>
+        </div>
+      </>
+    ),
+    closed: (
+      <>
+        <h2>
+          That round closed. {shortDollars(back)} came back.
+        </h2>
+        <p>{list}.</p>
+        <div className="row">
+          <button type="button" className="go" disabled={locked || !bets.ready} onClick={again}>
+            {locked ? "Next round opens now" : "Bet it in this round"}
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Not now
+          </button>
+        </div>
+      </>
+    ),
+  };
+  return (
+    <section className="tray" aria-label="Your first bet" role="dialog">
+      {views[step]}
+    </section>
+  );
+}
+
+// ---- How a round works ----
+
+export function Help({ house, close }: { house: House; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const step = duration(house.step);
+  const pays = (Number(house.config.terms.payout_bps) / 10_000).toFixed(2);
+  return (
+    <dialog ref={dialog} className="sheet" onClose={close}>
+      <h2>How a round works</h2>
+      <ol>
+        <li>Bets close every {step}.</li>
+        <li>{step[0]!.toUpperCase() + step.slice(1)} later comes the start price.</li>
+        <li>{step[0]!.toUpperCase() + step.slice(1)} more, the final price. Above the start, Higher wins; below, Lower; equal, stakes come back.</li>
+      </ol>
+      <p>Each price is the Reflector oracle's average of {step}, so there is no live price.</p>
+      <p>A win pays {pays} times the stake. You never pay a fee. Hatched stakes are demo accounts run by Nova.</p>
+      <p className="keys-help">
+        <kbd>←</kbd>
+        <kbd>→</kbd> market <kbd>↑</kbd>
+        <kbd>↓</kbd> bet <kbd>⌫</kbd> take back <kbd>1</kbd>
+        <kbd>2</kbd>
+        <kbd>3</kbd> stake
+      </p>
+      <form method="dialog">
+        <button className="go">Got it</button>
+      </form>
+    </dialog>
+  );
+}
+
+// ---- Play ----
+
+export function PlayScreen({
+  house,
+  bets,
+  feed,
+  stake,
+  setStake,
+  only,
+}: {
+  house: House;
+  bets: Bets;
+  feed: Feed | null;
+  stake: bigint;
+  setStake: (stake: bigint) => void;
+  /** One market's page shows its own card only. */
+  only?: number;
+}) {
+  const now = useTick(house);
+  const agreed = useRef(new Map<string, [bigint, bigint]>()).current;
+  const fresh = useFresh();
+
+  const onTap = (market: number, side: Side, button: HTMLElement) => {
+    const amount = stake * DOLLAR;
+    const refused = bets.tap(openTime(house.now(), house.step), market, side, amount);
+    if (refused) {
+      bets.noteNow(market, side, refusalWord(refused, house));
+      bump(button, "no");
+      return;
+    }
+    buzz(8);
+    const meter = button.closest(".card")?.querySelector(".meter");
+    bump(meter, "hit");
+    void fly(shortDollars(amount), document.querySelector(".purse b"), meter?.querySelector(side === 0 ? ".mh" : ".ml") ?? null, { ms: 340, lift: 0, end: 0.4 });
+  };
+
+  useKeys(house, bets, setStake, onTap);
+  const markets = house.config.markets.map((_, index) => index).filter((index) => only === undefined || index === only);
+  return (
+    <main className="play">
+      {only === undefined ? <Latest house={house} feed={feed} /> : null}
+      <section className="cards">
+        {markets.map((market) => (
+          <Card key={market} house={house} bets={bets} market={market} now={now} feed={feed} onTap={onTap} agreed={agreed} fresh={fresh} />
+        ))}
+      </section>
+      <Dock house={house} stake={stake} setStake={setStake} />
     </main>
   );
 }
+
+/** The page's clock, five times a second. */
+export function useTick(house: House): number {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((tick) => tick + 1), 200);
+    return () => clearInterval(timer);
+  }, []);
+  return house.now();
+}
+
+/** True for a result this page saw arrive, not for one already there when it opened. */
+function useFresh(): (key: string) => boolean {
+  const seen = useRef<Map<string, boolean> | null>(null);
+  const started = useRef(Date.now());
+  return (key: string) => {
+    seen.current ??= new Map();
+    if (!seen.current.has(key)) seen.current.set(key, Date.now() - started.current > 4_000);
+    return seen.current.get(key)!;
+  };
+}
+
+/** Left and right choose the market, up and down bet on it, Backspace takes back, 1 2 3 the stake. */
+function useKeys(house: House, bets: Bets, setStake: (stake: bigint) => void, onTap: (market: number, side: Side, button: HTMLElement) => void) {
+  const latest = useRef({ bets, onTap });
+  latest.current = { bets, onTap };
+  useEffect(() => {
+    const pressed = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+      const all = [...document.querySelectorAll<HTMLElement>(".card[data-market]")];
+      const here = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>(".card[data-market]") ?? null;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const index = here ? (all.indexOf(here) + (event.key === "ArrowRight" ? 1 : all.length - 1)) % all.length : event.key === "ArrowRight" ? 0 : all.length - 1;
+        all[index]?.querySelector<HTMLElement>("[data-side]")?.focus({ focusVisible: true } as FocusOptions);
+        event.preventDefault();
+      } else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && here) {
+        const button = here.querySelector<HTMLElement>(`[data-side="${event.key === "ArrowUp" ? 0 : 1}"]`);
+        if (!button) return;
+        button.focus({ focusVisible: true } as FocusOptions);
+        if (!event.repeat) {
+          button.classList.add("pressed");
+          setTimeout(() => button.classList.remove("pressed"), 90);
+          latest.current.onTap(Number(here.dataset.market), event.key === "ArrowUp" ? 0 : 1, button);
+        }
+        event.preventDefault();
+      } else if (event.key === "Backspace" || event.key === "Escape") {
+        const held = latest.current.bets.bets.filter((bet) => bet.phase === "held").sort((a, b) => b.tappedAt - a.tappedAt)[0];
+        if (held) latest.current.bets.undo(held.id);
+      } else if ("123".includes(event.key) && event.key.length === 1) {
+        setStake(STAKES[Number(event.key) - 1]!);
+      }
+    };
+    addEventListener("keydown", pressed);
+    return () => removeEventListener("keydown", pressed);
+  }, [house, setStake]);
+}
+
+/** The bets shown on a strip or a button never include one that came back. */
+export const live = (bets: Bet[], reading: Reading | null) => (reading ? bets.filter((bet) => bet.phase !== "back") : []);
+void backOf;

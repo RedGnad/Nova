@@ -8,9 +8,18 @@ import {
   signAuthEntryWithSigners,
   SmartAccountKit,
 } from "smart-account-kit";
-import { ChainError, confirm, ENTRY_USED, entrySpent, NotConfirmed, nonceKept, simulate, TransactionFailed } from "../lib/chain.js";
+import {
+  ChainError,
+  confirm,
+  ENTRY_USED,
+  entrySpent,
+  nonceKept,
+  nonceOf,
+  NotConfirmed,
+  simulate,
+  TransactionFailed,
+} from "../lib/chain.js";
 import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent } from "../lib/deliver.js";
-import { Held, type Store } from "../lib/held.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
@@ -46,10 +55,33 @@ export class NotTaken extends Error {}
 /** Sent, and its fate could not be read: it may have gone through or not. */
 export class Unconfirmed extends Error {}
 
+/** Where a signed call's sending is, after it started. */
+export type Step = "sending" | "opening" | "again" | "checking";
+
+/** A signed call, as it must be kept until its fate is known. */
+export interface Signed {
+  account: string;
+  nonce: string;
+  expiration: number;
+  /** The last ledger at which an absent nonce still proves the call never went in. */
+  readableUntil: number;
+}
+
 export interface Signing {
   report?: Report;
   /** True while a refusal for a round not open only means the chain has not reached it yet. */
   opening?: () => boolean;
+  /** Told once the call is signed, before its first sending: the caller keeps it until its fate is known. */
+  keep?: (signed: Signed) => void;
+  /** Told each transaction that carries the call. */
+  onHash?: (hash: string) => void;
+  onStep?: (step: Step) => void;
+}
+
+/** A call that went in: its transaction when known, and the ledger it went in at. */
+export interface Placed {
+  hash: string | null;
+  ledger: number;
 }
 
 export class PlayerAccount {
@@ -58,8 +90,6 @@ export class PlayerAccount {
   private afterFingerprint: () => void = () => undefined;
   address: string | null = null;
   private secondKey: SecondKey | null = null;
-  /** Per account, the expiration of a signed call left of unknown fate: nothing new is signed while it may go through. */
-  private readonly held: Held;
   private kept: Promise<number> | null = null;
 
   /** `contract` is the one contract the second key may call: Nova's. */
@@ -71,7 +101,6 @@ export class PlayerAccount {
     // A local network starts empty each time: its accounts must not be mistaken for those of the last one.
     const place = network.name === "local" ? network.house : network.name;
     this.storage = new IndexedDBStorage(`nova-account-${place}`);
-    this.held = new Held(browserStore(), `nova-held-${place}-`);
     this.kit = new SmartAccountKit({
       rpcUrl: network.rpcUrl,
       networkPassphrase: network.passphrase,
@@ -204,17 +233,18 @@ export class PlayerAccount {
   }
 
   /**
-   * Any call of the second key's contract, signed by that key with no fingerprint, sent and confirmed. Returns its
-   * transaction, or null when it went through in a transaction whose hash we never got. Throws when it did not go in.
-   * When and how it is sent again: lib/deliver.ts.
+   * Any call of the second key's contract, signed by that key with no fingerprint, sent and confirmed. Returns where it
+   * went in. Throws when it did not, or `Unconfirmed` when that could not be read: the caller then keeps watching what
+   * `keep` gave it. When and how it is sent again: lib/deliver.ts.
    */
-  async signed(func: xdr.HostFunction, { report, opening }: Signing = {}): Promise<string | null> {
+  async signed(func: xdr.HostFunction, { report, opening, keep, onHash, onStep }: Signing = {}): Promise<Placed> {
     const key = this.secondKey;
     if (!key) throw new Error("One-tap bets are not allowed yet");
-    const heldUntil = this.held.until(key.player);
-    if (heldUntil && (await this.latestLedger()) <= heldUntil) {
-      throw new Plain("Your last call is not confirmed yet, and may still go through. Try again in two minutes.");
-    }
+    let step: Step = "sending";
+    const tell = (next: Step) => {
+      step = next;
+      onStep?.(next);
+    };
     const passing = (code: number) => code === HouseError.RoundNotOpen && (opening?.() ?? false);
 
     // In the first seconds of a round the chain's last ledger may still be older than it: wait for the next ones.
@@ -227,6 +257,7 @@ export class PlayerAccount {
         if (!(error instanceof ChainError) || error.contractCode === undefined || !passing(error.contractCode)) throw error;
         if (waits === PASSING_LEDGERS) throw new NotOpenYet("The chain has not opened this round yet");
         report?.("Waiting for Stellar to open this round");
+        tell("opening");
         await this.nextLedger();
       }
     }
@@ -238,6 +269,8 @@ export class PlayerAccount {
       contextRuleIds: [key.ruleId],
       expiration,
     });
+    // Kept before anything leaves: a page closed from here on finds it again when it opens.
+    keep?.({ ...nonceOf(signed), expiration, readableUntil });
 
     let sent = false;
     let delivered: Delivered;
@@ -245,9 +278,13 @@ export class PlayerAccount {
       delivered = await deliver(
         {
           check: () => this.check(func, signed),
-          send: () => {
+          send: async () => {
             sent = true;
-            return this.send(func, signed);
+            // Once the round has opened, the call is on its way again; "again" stays until it went in.
+            if (step === "opening") tell("sending");
+            const answer = await this.send(func, signed);
+            if (answer.kind === "taken") onHash?.(answer.hash);
+            return answer;
           },
           confirm: (hash) =>
             confirm(this.server, hash).then(
@@ -265,10 +302,15 @@ export class PlayerAccount {
           spent: () => entrySpent(this.server, signed),
           pause: () => this.nextLedger(),
           onResend: (failed) => {
-            if (!failed) return report?.("Waiting for Stellar to open this round");
+            if (!failed) {
+              report?.("Waiting for Stellar to open this round");
+              return tell("opening");
+            }
             console.info(`Sent again with the same signature: ${failed} failed, as another account took the seat first`);
             report?.("Another bet took that place first. Sending yours again");
+            tell("again");
           },
+          onWatch: () => tell("checking"),
         },
         { expiration, readableUntil, passing },
       );
@@ -276,17 +318,28 @@ export class PlayerAccount {
       // Our server's sentence: nothing was sent, and every earlier sending failed. Anything else once sent, such as a
       // chain that cannot be read, leaves the call's fate unknown, never "nothing taken".
       if (error instanceof Plain || !sent) throw error;
-      this.held.hold(key.player, expiration);
       throw new Unconfirmed((error as Error).message);
     }
-    if (delivered.placed) return delivered.hash;
+    if (delivered.placed) return { hash: delivered.hash, ledger: await this.wentInAt(signed) };
     if (delivered.reason === "refused") {
       if (delivered.code !== undefined && passing(delivered.code)) throw new NotOpenYet(delivered.detail);
       throw new ChainError(delivered.detail, delivered.code);
     }
     if (delivered.reason === "failed" || delivered.reason === "lapsed") throw new NotTaken(delivered.detail);
-    this.held.hold(key.player, expiration);
     throw new Unconfirmed(delivered.detail);
+  }
+
+  /**
+   * The ledger a call went in at, from its nonce's record. Read again if it fails; at worst the last ledger, which is
+   * never earlier: the page then holds its amount back a little longer, never too little.
+   */
+  private async wentInAt(signed: xdr.SorobanAuthorizationEntry): Promise<number> {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const read = await entrySpent(this.server, signed).catch(() => null);
+      if (read?.usedAt !== undefined) return read.usedAt;
+      await new Promise((resolve) => setTimeout(resolve, LEDGER_LOOK_MS * attempt));
+    }
+    return this.latestLedger();
   }
 
   /** The network's shortest life of a temporary entry, read once. 0 when it cannot be read: then nothing is proven. */
@@ -359,14 +412,5 @@ export class PlayerAccount {
   private requireAddress(): string {
     if (!this.address) throw new Error("There is no account yet");
     return this.address;
-  }
-}
-
-/** The browser's storage, or null where it is refused. */
-function browserStore(): Store | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
   }
 }

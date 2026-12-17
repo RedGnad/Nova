@@ -1,0 +1,333 @@
+/**
+ * The page's bets, from the tap to their fate. The rules are lib/bets.ts, tested there; this hook only runs them: a
+ * clock for the Undo time, the signing of what is due, the watch of every bet whose fate is unknown, and the bets
+ * another tab or an earlier visit of this page left in the browser.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  available,
+  type Bet,
+  blocked,
+  due,
+  judge,
+  type Kept,
+  type Ledger,
+  prune,
+  type Reading,
+  type Refusal,
+  resume,
+  tap as tapBet,
+  undo as undoBet,
+  unseen,
+  update,
+} from "../lib/bets.js";
+import { DOLLAR, type Side } from "../lib/house.js";
+import { keptCalls } from "./kept.js";
+import { Unconfirmed } from "./player.js";
+import { explain, type House, sideFull } from "./use-house.js";
+
+const TICK_MS = 100;
+/** About once per ledger: a bet whose fate is unknown is read again. */
+const WATCH_MS = 5_000;
+/** How long a refusal stays on its button. */
+export const NOTE_MS = 2_600;
+/** How long a sentence stays above the navigation. */
+export const TELL_MS = 5_000;
+
+/** A word on a button for a moment, or a sentence above the navigation. */
+export interface Note {
+  market: number;
+  side: Side;
+  text: string;
+  at: number;
+}
+
+export interface Bets {
+  bets: Bet[];
+  /** The balance shown: the chain's, less what it has not taken yet. Null until the account is read. */
+  balance: bigint | null;
+  /** True while a bet's fate is unknown: nothing new is signed. */
+  blocked: boolean;
+  /** True once bets can be signed: an account and its second key. */
+  ready: boolean;
+  notes: Note[];
+  /** Puts a word on a button for a moment: a tap refused before anything was called. */
+  noteNow: (market: number, side: Side, text: string) => void;
+  /** A sentence above the navigation, for a bet that did not go through. */
+  tell: { text: string; at: number } | null;
+  /** Bets of the first visit that came back because their round closed while the account was being made. */
+  missed: Bet[];
+  clearMissed: () => void;
+  tap: (time: number, market: number, side: Side, stake: bigint) => Refusal | null;
+  undo: (id: string) => void;
+  /** Gives back every bet still waiting for the account. */
+  cancelWaiting: () => void;
+  reading: Reading | null;
+}
+
+const WORDS: Record<Refusal, (house: House) => string> = {
+  wait: () => "Wait",
+  closed: () => "Closed",
+  max: (house) => `Max $${house.config.terms.max_bet / DOLLAR}`,
+  min: (house) => `Min $${house.config.terms.min_bet / DOLLAR}`,
+  notEnough: () => "Not enough",
+};
+export const refusalWord = (refusal: Refusal, house: House) => WORDS[refusal](house);
+
+export function useBets(house: House | null): Bets {
+  const betsRef = useRef<Bet[]>([]);
+  const [bets, setShown] = useState<Bet[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [tell, setTell] = useState<{ text: string; at: number } | null>(null);
+  const [missed, setMissed] = useState<Bet[]>([]);
+  const houseRef = useRef(house);
+  houseRef.current = house;
+
+  const address = house?.address ?? null;
+  const network = house?.network;
+  const calls = useMemo<Ledger | null>(() => (network && address ? keptCalls(network, address) : null), [network, address]);
+  const callsRef = useRef(calls);
+  callsRef.current = calls;
+
+  const set = useCallback((next: Bet[]) => {
+    betsRef.current = next;
+    setShown(next);
+  }, []);
+  const change = useCallback((edit: (bets: Bet[]) => Bet[]) => set(edit(betsRef.current)), [set]);
+
+  const note = useCallback((bet: Pick<Bet, "market" | "side">, text: string) => {
+    const at = Date.now();
+    setNotes((all) => [...all.filter((one) => one.market !== bet.market || one.side !== bet.side), { ...bet, text, at }]);
+    setTimeout(() => setNotes((all) => all.filter((one) => one.at !== at)), NOTE_MS);
+  }, []);
+  const say = useCallback((text: string) => {
+    const at = Date.now();
+    setTell({ text, at });
+    setTimeout(() => setTell((now) => (now?.at === at ? null : now)), TELL_MS);
+  }, []);
+
+  // A visitor's balance is the one its account will open with.
+  const reading: Reading | null = house
+    ? house.address
+      ? house.reading
+      : { ledger: 0, balance: house.config.terms.welcome, seats: [] }
+    : null;
+  const readingRef = useRef(reading);
+  readingRef.current = reading;
+  const ready = Boolean(house?.address && !house.needsFingerprint);
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
+
+  /** Signs one bet whose Undo time is over, and follows it to its fate. */
+  const send = useCallback(
+    async (bet: Bet) => {
+      const current = houseRef.current;
+      const ledger = callsRef.current;
+      if (!current || !ledger) return;
+      let id = bet.id;
+      let kept: Kept | null = null;
+      try {
+        const placed = await current.signBet(bet, {
+          keep: (signed) => {
+            ledger.send(signed.nonce);
+            kept = { kind: "bet", ...signed, time: bet.time, market: bet.market, side: bet.side, amount: String(bet.amount), hash: null };
+            ledger.keep(kept);
+            change((all) => update(all, id, { id: signed.nonce }));
+            id = signed.nonce;
+          },
+          onHash: (hash) => {
+            if (kept) ledger.keep({ ...kept, hash });
+          },
+          onStep: (step) => change((all) => update(all, id, { phase: step })),
+        });
+        change((all) => update(all, id, { phase: "in", inLedger: placed.ledger }));
+        if (kept) ledger.drop((kept as Kept).nonce);
+        current.readNow();
+      } catch (reason) {
+        if (reason instanceof Unconfirmed && kept) {
+          // Kept in the browser: the watch reads its nonce until its fate is known.
+          change((all) => update(all, id, { phase: "checking" }));
+          return;
+        }
+        console.error(reason);
+        if (kept) ledger.drop((kept as Kept).nonce);
+        change((all) => update(all, id, { phase: "back", back: "notTaken", why: explain(reason) }));
+        note(bet, sideFull(reason) ? "Full. Nothing taken" : "Nothing taken");
+        say(explain(reason));
+      } finally {
+        if (kept) ledger.sent((kept as Kept).nonce);
+      }
+    },
+    [change, note, say],
+  );
+
+  // ---- The clock: Undo times that end, bets waiting for the account ----
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const current = houseRef.current;
+      if (!current || betsRef.current.every((bet) => bet.phase !== "held" && bet.phase !== "waiting")) return;
+      const before = betsRef.current;
+      const { bets: next, sign } = due(before, current.now() * 1000, readyRef.current);
+      if (next.every((bet, index) => bet === before[index])) return;
+      set(next);
+      next.forEach((bet, index) => {
+        if (bet === before[index] || bet.phase !== "back") return;
+        if (before[index]!.phase === "waiting" && bet.back === "closed") setMissed((all) => [...all, bet]);
+        else if (bet.back === "checking") note(bet, "Nothing taken");
+        else if (bet.back === "closed") {
+          note(bet, "Nothing taken");
+          say("That round closed before your bet was sent. Nothing was taken.");
+        }
+      });
+      for (const bet of sign) void send(bet);
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [note, say, send, set]);
+
+  // ---- Calls left in the browser: by an earlier visit, by another tab, or by this page's deposits and withdrawals ----
+  const takeUp = useCallback(() => {
+    const ledger = callsRef.current;
+    const current = houseRef.current;
+    if (!ledger || !current) return;
+    const next = resume(betsRef.current, ledger.found(), current.now() * 1000);
+    if (next.length !== betsRef.current.length) set(next);
+  }, [set]);
+
+  useEffect(() => {
+    takeUp();
+    // Other tabs are heard through the storage event; this page, which that event never reaches, through the ledger.
+    const changed = (event: StorageEvent) => {
+      if (event.key === null || event.key.startsWith("nova-bet-")) takeUp();
+    };
+    addEventListener("storage", changed);
+    const stop = calls?.watch(takeUp);
+    return () => {
+      removeEventListener("storage", changed);
+      stop?.();
+    };
+  }, [takeUp, calls]);
+
+  // ---- The watch: every bet whose fate is unknown, read on the chain until it is known. Also while hidden. ----
+  const watchNow = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let alive = true;
+    let running = false;
+    const watch = async () => {
+      const ledger = callsRef.current;
+      const current = houseRef.current;
+      if (!ledger || !current) return;
+      for (const kept of ledger.found()) {
+        const fate = judge(kept, await current.readNonce(kept.account, kept.nonce));
+        if (!alive || fate.fate === "pending") continue;
+        ledger.drop(kept.nonce);
+        const bet = betsRef.current.find((one) => one.id === kept.nonce);
+        if (!bet) continue;
+        if (fate.fate === "in") change((all) => update(all, kept.nonce, { phase: "in", inLedger: fate.ledger }));
+        else if (fate.fate === "unread") change((all) => update(all, kept.nonce, { phase: "unread", inLedger: fate.ledger }));
+        else {
+          change((all) => update(all, kept.nonce, { phase: "back", back: "notTaken" }));
+          if (bet.market >= 0) note(bet, "Nothing taken");
+          say("It did not go through on Stellar. Nothing was taken.");
+        }
+        current.readNow();
+      }
+      // A bet another tab was watching, whose record that tab dropped once it knew its fate: on record, it went in;
+      // absent, the chain's balance tells, from the ledger read.
+      const records = new Set(ledger.all().map((one) => one.nonce));
+      for (const bet of betsRef.current) {
+        if (bet.phase !== "checking" || records.has(bet.id) || ledger.isSending(bet.id) || !current.address) continue;
+        const read = await current.readNonce(current.address, bet.id);
+        if (!alive) return;
+        change((all) => update(all, bet.id, { phase: read.spent ? "in" : "unread", inLedger: read.usedAt ?? read.ledger }));
+        current.readNow();
+      }
+    };
+    const once = () => {
+      if (running || !betsRef.current.some((bet) => bet.phase === "checking")) return;
+      running = true;
+      void watch()
+        .catch((reason: Error) => console.warn(reason.message))
+        .finally(() => {
+          running = false;
+        });
+    };
+    watchNow.current = once;
+    const timer = setInterval(once, WATCH_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [change, note, say, calls]);
+  // A bet found in the browser, or one whose fate just became unknown, is read at once: until then its amount may be
+  // counted both in the chain's balance and as held back.
+  const checking = bets.filter((bet) => bet.phase === "checking").map((bet) => bet.id).join(",");
+  useEffect(() => {
+    if (checking) watchNow.current();
+  }, [checking]);
+
+  // ---- Bets whose story is over for the screen: given back, or shown by the chain's reading ----
+  useEffect(() => {
+    if (!reading) return;
+    const kept = prune(betsRef.current, reading, (bet) => bet.phase === "held" || bet.phase === "waiting");
+    if (kept.length !== betsRef.current.length) set(kept);
+  }, [reading, set, bets]);
+
+  // A visitor's bets belong to the account it opens; another account's do not.
+  const owner = useRef(address);
+  useEffect(() => {
+    if (owner.current !== null && owner.current !== address) set(betsRef.current.filter((bet) => bet.mine && bet.phase === "held"));
+    owner.current = address;
+  }, [address, set]);
+
+  const tap = useCallback(
+    (time: number, market: number, side: Side, stake: bigint): Refusal | null => {
+      const current = houseRef.current;
+      const read = readingRef.current;
+      if (!current) return "wait";
+      if (!read) return "wait";
+      const limits = { minBet: current.config.terms.min_bet, maxBet: current.config.terms.max_bet };
+      const answer = tapBet(betsRef.current, read, limits, {
+        time,
+        market,
+        side,
+        stake,
+        now: current.now() * 1000,
+        id: `tap-${crypto.randomUUID()}`,
+      });
+      if (answer.refused) return answer.refused;
+      set(answer.bets);
+      return null;
+    },
+    [set],
+  );
+
+  const undo = useCallback((id: string) => change((all) => undoBet(all, id)), [change]);
+  const cancelWaiting = useCallback(
+    () =>
+      change((all) =>
+        all.map((bet) => (bet.mine && (bet.phase === "waiting" || bet.phase === "held") ? { ...bet, phase: "back", back: "undone" } : bet)),
+      ),
+    [change],
+  );
+
+  const shown = reading ? available(reading, bets) : null;
+  return {
+    bets,
+    balance: shown,
+    blocked: blocked(bets),
+    ready,
+    notes,
+    noteNow: (market, side, text) => note({ market, side }, text),
+    tell,
+    missed,
+    clearMissed: () => setMissed([]),
+    tap,
+    undo,
+    cancelWaiting,
+    reading,
+  };
+}
+
+/** The bets of one side of one round that the chain's reading does not show yet, newest last. */
+export const coming = (bets: Bet[], reading: Reading, time: number, market: number, side: Side) =>
+  bets.filter((bet) => bet.time === time && bet.market === market && bet.side === side && unseen(bet, reading.ledger));

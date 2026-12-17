@@ -2,6 +2,7 @@
 import { rpc } from "@stellar/stellar-sdk";
 import { NotSent } from "../lib/chain.js";
 import type { Network } from "../lib/network.js";
+import type { FeedView } from "./events.js";
 import { checkCall, parseCall, Refused } from "./guard.js";
 import type { Payer } from "./payer.js";
 
@@ -9,7 +10,8 @@ const WINDOW_MS = 60_000;
 const CALLS_PER_VISITOR = 30;
 const LARGEST_BODY = 64 * 1024;
 
-export function createApi(server: rpc.Server, network: Network, payer: Payer) {
+/** `events` gives null until our server reads the contract's events: the page then shows no line and no hatching. */
+export function createApi(server: rpc.Server, network: Network, payer: Payer, events: () => FeedView | null = () => null) {
   const visitors = new Map<string, { since: number; calls: number }>();
 
   function tooMany(visitor: string): boolean {
@@ -29,6 +31,10 @@ export function createApi(server: rpc.Server, network: Network, payer: Payer) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/network" && request.method === "GET") {
       return json(200, { network, now: Date.now() });
+    }
+    if (pathname === "/api/events" && request.method === "GET") {
+      const view = events();
+      return view ? json(200, view) : json(503, { success: false, error: "Events are not read yet" });
     }
     if (pathname !== "/api/relay" || request.method !== "POST") {
       return pathname.startsWith("/api/") ? json(404, { success: false, error: "No such address" }) : null;
