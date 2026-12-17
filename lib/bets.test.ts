@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ask,
+  availableShares,
   available,
   type Bet,
   blocked,
@@ -31,7 +33,7 @@ const TIME = 1_797_535_200;
 /** A moment well inside the round of TIME. */
 const T0 = (TIME - 200) * 1000;
 const usd = (dollars: number) => BigInt(dollars) * DOLLAR;
-const reading = (balance: number, ledger = 10, seats: Reading["seats"] = []): Reading => ({ ledger, balance: usd(balance), seats });
+const reading = (balance: number, ledger = 10, seats: Reading["seats"] = [], shares = 0n): Reading => ({ ledger, balance: usd(balance), shares, seats });
 
 let ids = 0;
 const press = (bets: Bet[], read: Reading, market: number, side: Side, dollars: number, now: number, time = TIME) =>
@@ -268,6 +270,62 @@ test("a deposit of unknown fate in this page blocks new bets and holds its dolla
   assert.equal(available(read, both), usd(70));
   ledger.drop("d1");
   assert.equal(heard, 5);
+});
+
+test("a deposit holds its dollars back from its confirming tap until a reading shows it, and gives them back if not taken", () => {
+  const ask$ = (bets: Bet[], read: Reading, id: string, dollars: number) => ask(bets, read, { id, kind: "deposit", amount: usd(dollars), now: T0 });
+  // Held at the tap, before anything is signed: a bet larger than what is left is refused, a smaller one is not.
+  let bets = ask$([], reading(100), "r1", 30).bets;
+  assert.deepEqual(bets.map((bet) => [bet.phase, bet.market, bet.mine]), [["sending", -1, true]]);
+  assert.equal(available(reading(100), bets), usd(70));
+  assert.ok(!blocked(bets));
+  assert.equal(press(bets, reading(100), 0, Side.Higher, 80, T0).refused, "notEnough");
+  assert.equal(press(bets, reading(100), 0, Side.Higher, 10, T0).refused, undefined);
+  // One request at a time.
+  assert.equal(ask$(bets, reading(100), "r2", 5).refused, "busy");
+  // Signed: its id becomes its nonce, and the kept record of its sending is never taken up a second time.
+  bets = update(bets, "r1", { id: "d1" });
+  assert.equal(resume(bets, [kept("d1", 30, 0, { kind: "deposit", time: 0 })], T0).length, 1);
+  // Taken at ledger 40: held back until a reading of ledger 40 or later shows it. Never counted twice, never released early.
+  bets = update(bets, "d1", { phase: "in", inLedger: 40 });
+  for (const read of [reading(100, 38), reading(100, 39), reading(70, 40), reading(70, 41)]) {
+    assert.equal(available(read, bets), usd(70));
+  }
+  assert.equal(ask$(bets, reading(100, 39), "r3", 5).refused, "busy");
+  assert.equal(prune(bets, reading(70, 40)).length, 0);
+  // Not signed, or known not taken: its dollars are back at once.
+  let back = ask$([], reading(70, 41), "r4", 25).bets;
+  assert.equal(available(reading(70, 41), back), usd(45));
+  back = update(back, "r4", { phase: "back", back: "notTaken" });
+  assert.equal(available(reading(70, 41), back), usd(70));
+  // Its fate unknown: still held back, and nothing new is signed or asked.
+  const lost = update(ask$([], reading(70, 41), "r5", 20).bets, "r5", { phase: "checking" });
+  assert.ok(blocked(lost));
+  assert.equal(available(reading(70, 41), lost), usd(50));
+  assert.equal(ask$(lost, reading(70, 41), "r6", 5).refused, "wait");
+});
+
+test("a request cannot take what a bet already uses, nor ask while a bet is on its way; a withdrawal holds its shares", () => {
+  // A bet taken at ledger 12, not yet in the reading of ledger 10: its dollars are spent.
+  const taken: Bet = { id: "b1", time: TIME, market: 0, side: Side.Higher, amount: usd(60), phase: "in", inLedger: 12, tappedAt: T0, mine: true };
+  const deposit = (bets: Bet[], dollars: number) => ask(bets, reading(100), { id: "r", kind: "deposit", amount: usd(dollars), now: T0 });
+  assert.equal(deposit([taken], 50).refused, "notEnough");
+  assert.equal(deposit([taken], 40).refused, undefined);
+  // A bet held in its Undo time, or sending: the request waits for it.
+  for (const phase of ["held", "sending", "opening"] as const) assert.equal(deposit([{ ...taken, phase }], 10).refused, "busy");
+  // Shares: what a withdrawal on its way asks for is not offered again until a reading shows it.
+  const withdraw = (bets: Bet[], read: Reading, shares: bigint) => ask(bets, read, { id: "w", kind: "withdraw", amount: shares, now: T0 });
+  const before = reading(100, 10, [], 1_000n);
+  assert.equal(withdraw([], before, 1_001n).refused, "notEnough");
+  let bets = withdraw([], before, 600n).bets;
+  assert.equal(availableShares(before, bets), 400n);
+  assert.equal(available(before, bets), usd(100));
+  bets = update(bets, "w", { phase: "in", inLedger: 11 });
+  assert.equal(availableShares(before, bets), 400n);
+  assert.equal(availableShares(reading(100, 11, [], 400n), bets), 400n);
+  // A withdrawal found kept holds its shares too.
+  const found = resume([], [kept("w2", 0, 0, { kind: "withdraw", time: 0, amount: "300" })], T0);
+  assert.equal(availableShares(before, found), 700n);
 });
 
 test("a reading never goes back in time: an older answer is dropped, another account starts afresh", () => {

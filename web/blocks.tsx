@@ -131,12 +131,6 @@ export function useArrived(value: string | number | undefined): boolean {
   return value !== undefined && value !== first.current;
 }
 
-/** Scrolls to an element, smoothly unless the visitor asked for less motion. */
-export function scrollToId(id: string, block: ScrollLogicalPosition = "start"): void {
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block });
-}
-
 /** One bet, its three blocks and its result: the card that resolves in place. */
 export function Ride({ bet, context, showMarket = true }: { bet: RideBet; context: RideContext; showMarket?: boolean }) {
   const { now, step, config, markets, entry, records, explorer } = context;
@@ -315,7 +309,6 @@ const RULE = "#242836";
 const CHALK = "#eef0f5";
 const CHALK_2 = "#a7adbb";
 const CHALK_3 = "#7d8496";
-const MONEY = "#5fe3a6";
 
 /**
  * A price as flat steps, one per five-minute record, then the blocks still to come. A record not written yet
@@ -443,40 +436,6 @@ export function Steps({
                 ) : null,
               )
             : null}
-        </svg>
-      ) : null}
-    </div>
-  );
-}
-
-/** The house's result per round: above the line it gained, below it paid out more than it took. */
-export function Bars({ values }: { values: bigint[] }) {
-  const [ref, { width, height }] = useSize<HTMLDivElement>();
-  const numbers = values.map(Number);
-  const max = Math.max(1, ...numbers.map(Math.abs));
-  const mid = height * 0.55;
-  const w = width / Math.max(1, numbers.length);
-  return (
-    <div className="bars" ref={ref}>
-      {width > 0 ? (
-        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-          {numbers.map((value, index) => {
-            if (value === 0) return null;
-            const h = (Math.abs(value) / max) * (value > 0 ? mid - 6 : height - mid - 6);
-            return (
-              <rect
-                key={index}
-                x={index * w + 1}
-                width={Math.max(1, w - 2)}
-                rx={1}
-                y={value > 0 ? mid - h : mid}
-                height={Math.max(1, h)}
-                fill={value > 0 ? MONEY : CHALK_3}
-                opacity={value > 0 ? 0.85 : 0.9}
-              />
-            );
-          })}
-          <line x1={0} x2={width} y1={mid} y2={mid} stroke={CHALK_2} strokeWidth={1} />
         </svg>
       ) : null}
     </div>

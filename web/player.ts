@@ -84,6 +84,9 @@ export interface Placed {
   ledger: number;
 }
 
+/** The step said while the browser waits for the player's fingerprint. */
+export const FINGERPRINT = "Waiting for your fingerprint";
+
 export class PlayerAccount {
   private readonly kit: SmartAccountKit;
   private readonly storage: IndexedDBStorage;
@@ -142,7 +145,7 @@ export class PlayerAccount {
 
   /** One fingerprint: a new account. */
   async create(report: Report): Promise<void> {
-    report("Waiting for your fingerprint");
+    report(FINGERPRINT);
     this.afterFingerprint = () => report("Creating your account on Stellar");
     const created = await this.kit.createWallet("Nova", `Nova ${new Date().toISOString().slice(0, 10)}`, { autoSubmit: true });
     if (!created.submitResult?.success) throw created.submitResult?.error ?? new Error("The account was not created");
@@ -151,7 +154,7 @@ export class PlayerAccount {
 
   /** One fingerprint: an account made on another device or before this browser was cleared. */
   async recover(report: Report): Promise<void> {
-    report("Waiting for your fingerprint");
+    report(FINGERPRINT);
     this.afterFingerprint = () => report("Looking for your account on Stellar");
     const found = await this.kit.connectWallet({ prompt: true });
     if (!found) throw new Error("No account was found for this fingerprint");
@@ -196,7 +199,7 @@ export class PlayerAccount {
     const player = this.requireAddress();
     const { sequence } = await this.server.getLatestLedger();
     const validUntil = sequence + SECOND_KEY_LEDGERS;
-    report("Waiting for your fingerprint");
+    report(FINGERPRINT);
     this.afterFingerprint = () => report("Allowing one-tap bets on Stellar");
 
     if (this.secondKey) {

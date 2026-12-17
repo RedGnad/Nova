@@ -1,5 +1,5 @@
 /** How figures are written: dollars with two decimals, stellar with five, results net with a true minus sign. */
-import { DOLLAR, VALUE_ONE } from "../lib/house.js";
+import { DOLLAR } from "../lib/house.js";
 
 /** The oracle writes its prices with 14 decimals. */
 const PRICE_UNIT = 1e14;
@@ -36,13 +36,6 @@ export const shortDollars = (units: bigint) => dollars(units).replace(/\.00$/, "
 
 /** A result is always net and signed: `+$7.00`, `−$10.00`, `$0.00`. */
 export const net = (units: bigint, decimals = 2) => (units > 0n ? `+${dollars(units, decimals)}` : dollars(units, decimals));
-
-/** A share value: `$1.00413`. */
-export const shareValue = (value: bigint) => `$${(Number(value) / Number(VALUE_ONE)).toFixed(5)}`;
-
-/** Shares hold seven decimals like dollars; two are shown. */
-export const shares = (units: bigint) =>
-  (Number(units) / Number(DOLLAR)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** A signed percent: `+0.28%`, `−0.62%`. */
 export function percent(ratio: number, decimals = 2): string {

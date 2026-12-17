@@ -6,7 +6,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { openTime } from "./blocks.js";
 import { BoardScreen } from "./board.js";
 import { countdown, dollars, nameOf, price } from "./format.js";
-import { HouseScreen } from "./house-screen.js";
+import { HouseHero, HouseScreen } from "./house.js";
 import { MarketScreen } from "./market.js";
 import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, Roll, useTick } from "./play.js";
 import { RunningSheet } from "./sheets.js";
@@ -62,6 +62,8 @@ export function App() {
   const route = useRoute();
   const [stake, setStake] = useState(10n);
   const [help, setHelp] = useState(false);
+  // The account tray opened from House, with no bet behind it.
+  const [opening, setOpening] = useState(false);
   // Decided when the page loads, never during a visit.
   const [returning] = useState(remembered);
   const bets = useBets(house);
@@ -95,11 +97,7 @@ export function App() {
         </>
       );
     } else if (tab === "House") {
-      screen = (
-        <div className="legacy">
-          <HouseScreen house={house} />
-        </div>
-      );
+      screen = <HouseScreen house={house} bets={bets} running={running?.step ?? null} openAccount={() => setOpening(true)} />;
     } else if (tab === "Leaderboard") {
       screen = (
         <div className="legacy">
@@ -154,6 +152,7 @@ export function App() {
           ) : null}
         </header>
         {house && tab === "Play" && market < 0 ? <PlayHero house={house} held={landing.houseHeld} /> : null}
+        {house && tab === "House" ? <HouseHero house={house} /> : null}
         {house && market >= 0 ? <MarketHero house={house} market={market} /> : null}
       </div>
 
@@ -175,7 +174,7 @@ export function App() {
       {house ? (
         <>
           <Title house={house} />
-          <FirstBet house={house} bets={bets} />
+          <FirstBet house={house} bets={bets} wanted={opening} done={() => setOpening(false)} />
           <CheckingNote bets={bets} />
           {bets.tell ? (
             <p className="later" role="status">
@@ -195,7 +194,8 @@ export function App() {
               </button>
             </div>
           ) : null}
-          {running ? <RunningSheet running={running} /> : null}
+          {/* On House, a request under way is its strip, and the page stays in reach. */}
+          {running && tab !== "House" ? <RunningSheet running={running} /> : null}
         </div>
       ) : null}
     </div>

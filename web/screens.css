@@ -1,0 +1,50 @@
+/* The House, You, one market and Leaderboard pages, from design/app/screens.css: same cards, buttons and strips as
+   Play. Scoped under main.two and the bands, so that the pages still in the former skin are untouched. */
+.fact.end { text-align: right; } .fact.end .roll { justify-content: end; }
+main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 12px 12px 0; gap: 10px; }
+.two .col { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.two .panel { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--lift); min-width: 0; }
+.two .panel h2 { font-size: var(--t-name); font-weight: var(--heavy); font-stretch: 108%; letter-spacing: -.015em; }
+.two .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.two .mine-now { text-align: right; } .two .mine-now > b { font-size: var(--t-name); font-weight: var(--heavy); } .two .mine-now .roll { justify-content: end; }
+.two .mine-now small { display: block; font-size: 13px; color: var(--soft); } .two .mine-now small:empty { display: none; }
+
+/* Deposit and withdraw */
+.two .choice { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: var(--r-control); background: var(--well); }
+.two .choice button { min-height: 44px; border-radius: calc(var(--r-control) - 4px); font-weight: 700; color: var(--soft); }
+.two .choice .on { background: var(--surface); color: var(--ink); box-shadow: var(--lift); }
+.two .amount { display: flex; align-items: baseline; justify-content: center; font-size: 44px; font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; line-height: 1.1; }
+.two .amount input { font: inherit; letter-spacing: inherit; color: inherit; min-width: 1ch; padding: 0; border: 0; border-radius: 6px; background: none; outline-offset: 4px; }
+.two .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 4px; }
+.two .chips .coin { background: var(--ground); } .two .chips .coin.on { background: var(--ink); }
+.two .risk { font-size: var(--t-body); } .two .risk b { display: block; font-size: 18px; font-weight: var(--heavy); }
+.two .main { min-height: 56px; border-radius: var(--r-control); background: var(--brand); color: var(--on-brand); font-size: var(--t-button); font-weight: var(--heavy); box-shadow: 0 var(--travel) 0 var(--brand-edge); transition: transform .5s var(--spring), box-shadow .5s var(--spring); }
+.two .main:active { transform: translateY(var(--travel)) scale(1.02, .92); box-shadow: none; transition-duration: .05s; }
+.two .main:disabled { background: var(--well); color: var(--soft); box-shadow: none; transform: translateY(var(--travel)); cursor: default; }
+.two .quiet-line { margin-top: 2px; font-size: 13px; color: var(--soft); text-align: center; }
+.two .panel .ride { height: 40px; }
+
+/* The house, round by round: up in blue when it won, down in grey when it lost */
+.two .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 96px; }
+.two .bars span { position: relative; } .two .bars i { position: absolute; left: 0; right: 0; min-height: 2px; border-radius: 2px; }
+.two .bars .up { bottom: 50%; background: var(--brand); } .two .bars .down { top: 50%; background: #98a0b8; }
+.two .bars .none { bottom: calc(50% - 1px); background: var(--well); } /* a round nobody bet on: blue means a win only */
+.two .bars span:last-child i { animation: rise-bar .6s var(--spring); transform-origin: 50% 100%; }
+@keyframes rise-bar { 0% { transform: scaleY(0); } }
+.two .legend { display: flex; gap: 16px; font-size: 13px; color: var(--soft); } .two .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--brand); } .two .legend .lost { background: #98a0b8; }
+.two .lines { display: grid; gap: 10px; margin: 0; } .two .lines div { display: flex; justify-content: space-between; gap: 12px; } .two .lines dt { color: var(--soft); } .two .lines dd { margin: 0; font-weight: 700; min-height: 1lh; }
+.two .lines .sub { font-size: 13px; padding-left: 12px; margin-top: -6px; } .two .lines .sub dd { font-weight: 600; color: var(--soft); }
+.two details summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 700; list-style: none; } .two details summary::-webkit-details-marker { display: none; }
+.two details summary::after { content: "+"; font-size: 22px; } .two details[open] summary::after { content: "−"; }
+.two details ul { padding-left: 18px; color: var(--soft); } .two details li + li { margin-top: 6px; }
+
+@media (max-width: 899px) { .two .panel.how { order: 5; } }
+/* From 900 to 1279 px the sentence goes above the figures (play.css); beside them from 1280 px. */
+@media (min-width: 1280px) { .hero.house { grid-template-columns: 1fr auto auto; } }
+@media (min-width: 900px) {
+  main.two { grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; padding: 0 40px; margin-top: -68px; }
+  .two > .col { gap: 20px; } .two .panel { padding: 24px; gap: 18px; }
+  .two > .side-col { order: 2; }
+  .two .bars { height: 160px; gap: 4px; } .two .main { min-height: 68px; } .two .amount { font-size: 56px; } .two .quiet-line { font-size: 14px; margin-top: 4px; }
+  .two .panel .ride { height: 48px; }
+}

@@ -5,13 +5,17 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ask,
+  type Asked,
   available,
+  availableShares,
   type Bet,
   blocked,
   due,
   judge,
   type Kept,
   type Ledger,
+  onItsWay,
   prune,
   type Reading,
   type Refusal,
@@ -21,10 +25,11 @@ import {
   unseen,
   update,
 } from "../lib/bets.js";
-import { DOLLAR, type Side } from "../lib/house.js";
+import { DOLLAR, Kind, type Side } from "../lib/house.js";
+import { shortDollars } from "./format.js";
 import { keptCalls } from "./kept.js";
 import { Unconfirmed } from "./player.js";
-import { explain, type House, sideFull } from "./use-house.js";
+import { explain, type House, sideFull, type Track } from "./use-house.js";
 
 const TICK_MS = 100;
 /** About once per ledger: a bet whose fate is unknown is read again. */
@@ -63,6 +68,15 @@ export interface Bets {
   /** Gives back every bet still waiting for the account. */
   cancelWaiting: () => void;
   reading: Reading | null;
+  /** The shares that can be withdrawn: the chain's, less a withdrawal on its way. Null until the account is read. */
+  shares: bigint | null;
+  /** A bet of this page not yet taken, or a request of this page not yet read: a new request waits. */
+  going: boolean;
+  /**
+   * A deposit (dollars) or a withdrawal (shares) confirmed by a tap: held back at once, then signed and followed to its
+   * fate. Refused before anything is signed, with the reason.
+   */
+  request: (kind: "deposit" | "withdraw", amount: bigint) => Asked | null;
 }
 
 const WORDS: Record<Refusal, (house: House) => string> = {
@@ -110,7 +124,7 @@ export function useBets(house: House | null): Bets {
   const reading: Reading | null = house
     ? house.address
       ? house.reading
-      : { ledger: 0, balance: house.config.terms.welcome, seats: [] }
+      : { ledger: 0, balance: house.config.terms.welcome, shares: 0n, seats: [] }
     : null;
   const readingRef = useRef(reading);
   readingRef.current = reading;
@@ -310,6 +324,69 @@ export function useBets(house: House | null): Bets {
     [change],
   );
 
+  // ---- The end of a request's wait, said above the navigation; never one already over when the page opened ----
+  const waited = useRef<{ address: string; kind: Kind; time: bigint; amount: bigint; deposited: bigint; withdrawn: bigint } | null>(null);
+  const me = house?.me ?? null;
+  useEffect(() => {
+    const account = me?.account;
+    if (!account || !me || me.address !== address) {
+      waited.current = null;
+      return;
+    }
+    const before = waited.current;
+    const now = account.requests[0];
+    if (before && before.address === me.address && (!now || now.time !== before.time || now.kind !== before.kind)) {
+      // What the contract really did, read on the account: a withdrawal's dollars paid, a deposit given back.
+      if (before.kind === Kind.Withdrawal) {
+        const paid = account.withdrawn - before.withdrawn;
+        if (paid > 0n) say(`${shortDollars(paid)} is back in your balance.`);
+      } else if (account.deposited < before.deposited) {
+        say(`${shortDollars(before.deposited - account.deposited)} is back in your balance.`);
+      } else {
+        say(`${shortDollars(before.amount)} is in the house.`);
+      }
+    }
+    waited.current = now
+      ? { address: me.address, kind: now.kind, time: now.time, amount: now.amount, deposited: account.deposited, withdrawn: account.withdrawn }
+      : null;
+  }, [me, address, say]);
+
+  const request = useCallback(
+    (kind: "deposit" | "withdraw", amount: bigint): Asked | null => {
+      const current = houseRef.current;
+      const read = readingRef.current;
+      if (!current?.address || !read) return "wait";
+      let id = `ask-${crypto.randomUUID()}`;
+      const answer = ask(betsRef.current, read, { id, kind, amount, now: current.now() * 1000 });
+      if (answer.refused) return answer.refused;
+      set(answer.bets);
+      let known = false;
+      const track: Track = {
+        signed: (nonce) => {
+          change((all) => update(all, id, { id: nonce }));
+          id = nonce;
+        },
+        step: (step) => {
+          if (step === "checking") change((all) => update(all, id, { phase: "checking" }));
+        },
+        took: (ledger) => {
+          known = true;
+          change((all) => update(all, id, { phase: "in", inLedger: ledger }));
+        },
+        failed: (unknown) => {
+          known = true;
+          change((all) => update(all, id, unknown ? { phase: "checking" } : { phase: "back", back: "notTaken" }));
+        },
+      };
+      void (kind === "deposit" ? current.deposit(amount, track) : current.withdraw(amount, track)).finally(() => {
+        // Stopped before anything was signed (the fingerprint refused, an earlier call still unknown): nothing taken.
+        if (!known) change((all) => update(all, id, { phase: "back", back: "notTaken" }));
+      });
+      return null;
+    },
+    [change, set],
+  );
+
   const shown = reading ? available(reading, bets) : null;
   return {
     bets,
@@ -325,6 +402,9 @@ export function useBets(house: House | null): Bets {
     undo,
     cancelWaiting,
     reading,
+    shares: reading ? availableShares(reading, bets) : null,
+    going: reading ? onItsWay(bets, reading.ledger) : false,
+    request,
   };
 }
 

@@ -13,6 +13,9 @@
  *    A page that finds a bet it did not send (after a reload, or from another tab) only watches it, and signs nothing
  *    new until it is known. Deposits and withdrawals are kept the same way, and block new bets the same way.
  * 5. A reading of the chain never replaces a newer one of the same account: the balance never goes back in time.
+ * 6. A deposit or a withdrawal of this page holds back what it asks for from its confirming tap, before anything is
+ *    signed, until a reading shows it taken or it is known not taken: dollars for a deposit, shares for a withdrawal.
+ *    It asks only for what is available, and only when no bet or request of this page is on its way.
  */
 import { DOLLAR, type Side } from "./house.js";
 
@@ -55,10 +58,13 @@ export interface Bet {
   /** This page's own id until signed, then the signature's nonce. */
   id: string;
   time: number;
-  /** -1 for a deposit or a withdrawal found kept: never shown on a card, it holds back and blocks all the same. */
+  /** -1 for a deposit or a withdrawal: never shown on a card, it holds back and blocks all the same. */
   market: number;
   side: Side;
+  /** Dollars held back: a bet's stake or a deposit; 0 for a withdrawal. */
   amount: bigint;
+  /** The shares a withdrawal asks for. */
+  shares?: bigint;
   phase: Phase;
   /** When the Undo time started again: the last tap on this side. */
   tappedAt: number;
@@ -75,6 +81,8 @@ export interface Bet {
 export interface Reading {
   ledger: number;
   balance: bigint;
+  /** The account's shares of the house. */
+  shares: bigint;
   /** Per open time, the account's stakes per market. */
   seats: { time: number; higher: bigint[]; lower: bigint[] }[];
 }
@@ -115,6 +123,11 @@ export function available(reading: Reading, bets: Bet[]): bigint {
   return bets.reduce((left, bet) => (unseen(bet, reading.ledger) ? left - bet.amount : left), reading.balance);
 }
 
+/** The shares the player can still withdraw: the chain's, less those a withdrawal on its way has asked for. */
+export function availableShares(reading: Reading, bets: Bet[]): bigint {
+  return bets.reduce((left, bet) => (unseen(bet, reading.ledger) ? left - (bet.shares ?? 0n) : left), reading.shares);
+}
+
 /** The player's stake on one side of one market in a round: the chain's, and what is on its way. */
 export function stakeOn(reading: Reading, bets: Bet[], time: number, market: number, side: Side): bigint {
   const seat = reading.seats.find((one) => one.time === time);
@@ -138,6 +151,47 @@ export interface Tap {
   now: number;
   /** A new id, used only if the tap starts a bet. */
   id: string;
+}
+
+const GOING: Phase[] = ["held", "waiting", "sending", "again", "opening", "checking"];
+
+/**
+ * True while a bet of this page is not yet taken, or a request of this page not yet in a reading: a new request waits.
+ * A bet taken but not yet read only holds its dollars back; a request is one at a time on the contract.
+ */
+export const onItsWay = (bets: Bet[], ledger: number) =>
+  bets.some((bet) => bet.mine && (bet.market === -1 ? unseen(bet, ledger) : GOING.includes(bet.phase)));
+
+export type Asked = "wait" | "busy" | "notEnough";
+
+/**
+ * A deposit or a withdrawal confirmed by a tap (rule 6): held back at once, as "sending", before anything is signed.
+ * Its sender then gives it its nonce, and its fate, with `update`. Refused while a fate is unknown ("wait"), while a bet
+ * or a request of this page is on its way ("busy"), and beyond what is available ("notEnough"). `amount` is dollars for
+ * a deposit, shares for a withdrawal.
+ */
+export function ask(
+  bets: Bet[],
+  reading: Reading,
+  asked: { id: string; kind: "deposit" | "withdraw"; amount: bigint; now: number },
+): { bets: Bet[]; refused?: Asked } {
+  if (blocked(bets)) return { bets, refused: "wait" };
+  if (onItsWay(bets, reading.ledger)) return { bets, refused: "busy" };
+  const deposit = asked.kind === "deposit";
+  const left = deposit ? available(reading, bets) : availableShares(reading, bets);
+  if (asked.amount <= 0n || asked.amount > left) return { bets, refused: "notEnough" };
+  const request: Bet = {
+    id: asked.id,
+    time: 0,
+    market: -1,
+    side: 0,
+    amount: deposit ? asked.amount : 0n,
+    ...(deposit ? {} : { shares: asked.amount }),
+    phase: "sending",
+    tappedAt: asked.now,
+    mine: true,
+  };
+  return { bets: [...bets, request] };
 }
 
 /**
@@ -343,6 +397,7 @@ export function resume(bets: Bet[], kept: Kept[], now: number): Bet[] {
         market: one.kind === "bet" ? one.market : -1,
         side: one.side,
         amount: one.kind === "withdraw" ? 0n : BigInt(one.amount),
+        ...(one.kind === "withdraw" ? { shares: BigInt(one.amount) } : {}),
         phase: "checking",
         tappedAt: now,
         mine: false,

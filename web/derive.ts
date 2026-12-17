@@ -11,8 +11,6 @@ import {
   Side,
   type Time,
   type Totals,
-  VALUE_ONE,
-  valueOf,
 } from "../lib/house.js";
 import { backOf, type RideBet } from "./blocks.js";
 
@@ -70,28 +68,6 @@ export function paidBets(
   return bets.sort((left, right) => right.time - left.time || left.market - right.market);
 }
 
-/**
- * The house over the times in [from, to): its result, the rounds it lost of all the rounds, and the share value
- * just before, when a time settled before `from` was read.
- */
-export function houseOver(times: Map<number, Time>, from: number, to: number, step: number) {
-  let result = 0n;
-  let lost = 0;
-  let latestBefore = -1;
-  let valueBefore: bigint | undefined;
-  for (const [time, entry] of times) {
-    if (entry.settled_at === 0n) continue;
-    if (time >= from && time < to) {
-      result += entry.house_result;
-      if (entry.house_result < 0n) lost += 1;
-    } else if (time < from && time > latestBefore) {
-      latestBefore = time;
-      valueBefore = entry.value;
-    }
-  }
-  return { result, lost, rounds: Math.max(0, Math.round((to - from) / step)), valueBefore };
-}
-
 /** The result per round of the last `count` times settled, oldest first; a time nobody bet on gives nothing. */
 export function resultsPerRound(times: Map<number, Time>, lastSettled: number, step: number, count: number): bigint[] {
   return Array.from({ length: count }, (_, index) => {
@@ -100,11 +76,6 @@ export function resultsPerRound(times: Map<number, Time>, lastSettled: number, s
     return entry && entry.settled_at !== 0n ? entry.house_result : 0n;
   });
 }
-
-/** The change of one share since it was worth `before`, as a ratio. */
-export const changeSince = (state: HouseState, before: bigint) => Number(valueOf(state.house) - before) / Number(before);
-
-export const sinceStart = (state: HouseState) => Number(valueOf(state.house) - VALUE_ONE) / Number(VALUE_ONE);
 
 /**
  * A round's outcome on one market, from the contract when it settled it, or else from the oracle's records by the

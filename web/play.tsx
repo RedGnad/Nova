@@ -22,8 +22,8 @@ const LOGOS: Record<string, string> = { BTC: "bitcoin", SOL: "solana", XLM: "ste
 /** The bar holds at least this much, so that one small stake never looks like the whole market. */
 const BAR_FLOOR = 40n * DOLLAR;
 const CLOSING = 5;
-/** Measured on the live page: 34 to 39 s from the final price's time to the payment. */
-const PAYING = 40;
+/** Measured on the live page: 34 to 39 s from the final price's time to the payment. Past it a missing price is late. */
+export const PAYING = 40;
 const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
 const sideName = (side: Side) => (side === 0 ? "Higher" : "Lower");
 
@@ -207,7 +207,7 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing }:
   // Until the round's entry has been asked for, its stakes are unknown: blank, never a false zero.
   const known = house.timesRead.has(open);
   // Until the account is read (as when it was just made), the bets on their way still show, on a balance of nothing.
-  const reading = bets.reading ?? { ledger: 0, balance: 0n, seats: [] };
+  const reading = bets.reading ?? { ledger: 0, balance: 0n, shares: 0n, seats: [] };
   const records = house.records.get(name);
   const last = records?.at(-1);
 
@@ -534,7 +534,11 @@ export function CheckingNote({ bets }: { bets: Bets }) {
 
 type FirstStep = "explain" | "opening" | "explain2" | "allowing" | "declined1" | "declined2" | "closed";
 
-export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
+/**
+ * `wanted`: opened on purpose, with no bet behind it (House's "Open my account"); `done` says it is over. Once the
+ * account is open, nothing is bet or deposited by itself.
+ */
+export function FirstBet({ house, bets, wanted = false, done }: { house: House; bets: Bets; wanted?: boolean; done?: () => void }) {
   const now = useTick(house);
   const [step, setStep] = useState<FirstStep | null>(null);
   const [found, setFound] = useState(false);
@@ -550,14 +554,15 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
     if (bets.ready) {
       if (step !== null && step !== "closed") setStep(bets.missed.length ? "closed" : null);
       else if (step === null && bets.missed.length) setStep("closed");
+      if (wanted) done?.();
       return;
     }
-    if (step === null && waiting) setStep(house.address ? "explain2" : "explain");
+    if (step === null && (waiting || wanted)) setStep(house.address ? "explain2" : "explain");
     if (step === null && bets.missed.length) setStep("closed");
     // Its only bet taken back: nothing is behind it any more, unless a fingerprint is already asked for.
     const asking = step === "opening" || step === "allowing" || step === "closed";
-    if (step !== null && !asking && !pending && !bets.missed.length) setStep(null);
-  }, [bets.ready, waiting, pending, step, house.address, bets.missed.length]);
+    if (step !== null && !asking && !pending && !wanted && !bets.missed.length) setStep(null);
+  }, [bets.ready, waiting, pending, wanted, done, step, house.address, bets.missed.length]);
 
   const allow = async (byTap: boolean) => {
     setStep(byTap ? "allowing" : "opening");
@@ -586,6 +591,7 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
   const cancel = () => {
     bets.cancelWaiting();
     bets.clearMissed();
+    done?.();
     setStep(null);
   };
   const again = () => {
@@ -604,7 +610,7 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
       <>
         <h2>Your fingerprint opens your account.</h2>
         <p>No email, no password. Your browser asks twice, this first time only.</p>
-        {open - now < 30 ? (
+        {waiting && open - now < 30 ? (
           <p>
             <b>This round closes first.</b> You will be asked before betting in the next one.
           </p>
@@ -672,8 +678,8 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
     ),
     declined2: (
       <>
-        <h2>Your account is open. Nothing was bet.</h2>
-        <p>Bets need that second touch.</p>
+        <h2>{pending ? "Your account is open. Nothing was bet." : "Your account is open."}</h2>
+        <p>{pending ? "Bets need that second touch." : "Bets and deposits need that second touch."}</p>
         <div className="row">
           <button type="button" className="go" onClick={() => void allow(true)}>
             Try again
@@ -702,7 +708,7 @@ export function FirstBet({ house, bets }: { house: House; bets: Bets }) {
     ),
   };
   return (
-    <section className="tray" aria-label="Your first bet" role="dialog">
+    <section className="tray" aria-label={pending || bets.missed.length ? "Your first bet" : "Your account"} role="dialog">
       {views[step]}
     </section>
   );

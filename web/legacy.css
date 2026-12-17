@@ -100,8 +100,6 @@
 .legacy .bet small { font-family: var(--mono); font-size: 11px; font-weight: 500; font-stretch: 100%; opacity: 0.7; }
 .legacy .bet.higher { background: var(--higher); }
 .legacy .bet.lower { background: var(--lower); }
-.legacy .bet.deposit { background: var(--action); }
-.legacy .bet.withdraw { background: transparent; border: 1px solid var(--rule); color: var(--chalk); }
 .legacy .bet.full { background: transparent; border: 1px dashed var(--rule); color: var(--chalk-2); font-weight: 500; font-stretch: 100%; font-size: 12.5px; line-height: 1.3; white-space: normal; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
 .legacy .bet.full b { font-weight: 600; color: var(--chalk); }
 .legacy .room { font-size: 12.5px; color: var(--chalk-3); }
@@ -136,42 +134,23 @@
 .legacy .ride-foot { display: flex; justify-content: space-between; font-size: 13px; color: var(--chalk-2); }
 .legacy .ride-foot b { font-family: var(--mono); font-weight: 500; color: var(--chalk); }
 .legacy .next { display: none; }
-.legacy .stickybet { display: none; }
 .legacy .house-card .figure { font-size: 28px; }
-.legacy .notice { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--rule); border-left: 3px solid var(--chalk); border-radius: var(--r-control); background: var(--surface); }
-.legacy .notice b { font-weight: 640; font-stretch: 108%; }
-.legacy .notice p { font-size: 14px; color: var(--chalk-2); }
 .legacy .figures { display: grid; grid-template-columns: 1.45fr 1fr 1fr 1fr; border: 1px solid var(--rule-soft); border-radius: var(--r-panel); }
-.legacy .figures.even { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .legacy .figures > div { padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; }
 .legacy .figures > div + div { border-left: 1px solid var(--rule-soft); }
 .legacy .figures .figure { font-size: 26px; }
 .legacy .figures .big .figure { font-size: 36px; }
-.legacy .bars { height: 200px; }
-.legacy .bars svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .legacy .segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: var(--r-control); background: var(--raised); }
 .legacy .segmented span { height: 38px; display: grid; place-items: center; border-radius: 6px; font-weight: 560; color: var(--chalk-2); }
 .legacy .segmented span.on { background: var(--surface); color: var(--chalk); box-shadow: 0 0 0 1px var(--rule); }
-.legacy .field { height: 56px; border-radius: var(--r-control); border: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-family: var(--mono); font-size: 20px; }
-.legacy .field span { font-size: 12px; color: var(--chalk-3); }
 .legacy .primary { text-decoration: none; height: 52px; border-radius: var(--r-control); background: var(--action); color: var(--action-ink); display: grid; place-items: center; font-weight: 650; font-stretch: 108%; font-size: 16px; width: 100%; }
 .legacy .primary.slim { height: 40px; width: auto; padding: 0 16px; font-size: 14px; }
 .legacy .secondary { text-decoration: none; height: 44px; border-radius: var(--r-control); border: 1px solid var(--rule); display: inline-grid; place-items: center; padding: 0 16px; font-weight: 560; font-size: 15px; }
 .legacy .kv { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; font-size: 14px; }
 .legacy .kv dt { color: var(--chalk-2); }
 .legacy .kv dd { font-family: var(--mono); font-size: 13px; text-align: right; }
-.legacy .pending { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--rule); border-radius: var(--r-control); }
 .legacy .hero-house { display: flex; flex-direction: column; gap: 14px; }
-.legacy .house-h1 { font-size: 46px; }
 .legacy .lead-house { font-size: 17px; max-width: 60ch; }
-.legacy .notice.strong { border-color: var(--chalk-3); border-left-color: var(--chalk); padding: 18px 20px; }
-.legacy .notice.strong b { font-size: 20px; }
-.legacy .notice.strong p { font-size: 15px; margin-top: 4px; }
-.legacy .bars-legend { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--chalk-2); }
-.legacy .bars-legend span { display: flex; align-items: center; gap: 8px; }
-.legacy .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.legacy .money-sw { background: var(--money); }
-.legacy .loss-sw { background: var(--chalk-3); }
 .legacy .cells.two { grid-template-columns: repeat(2, 1fr); }
 .legacy .welcome { display: grid; grid-template-columns: 1fr 440px; gap: 48px; align-items: center; padding: 24px 0 48px; }
 .legacy .welcome-text { display: flex; flex-direction: column; gap: 18px; }
@@ -279,17 +258,15 @@
 .legacy .price .figure { font-size: 26px; }
 .legacy .stake .wins { margin-left: 0; width: 100%; }
 .legacy .chip { min-width: 0; flex: 1; padding: 0; }
-.legacy .figures, .legacy .figures.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.legacy .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .legacy .figures > div { padding: 16px; }
 .legacy .figures > div:nth-child(3) { border-left: 0; }
 .legacy .figures > div:nth-child(n + 3) { border-top: 1px solid var(--rule-soft); }
 .legacy .figures .figure { font-size: 20px; }
 .legacy .figures .big .figure { font-size: 20px; }
-.legacy .bars { height: 150px; }
 .legacy .panel { padding: 18px; }
 .legacy .hide-phone { display: none !important; }
 .legacy .page-h1 { font-size: 30px; }
-.legacy .house-h1 { font-size: 30px; }
 .legacy .welcome { grid-template-columns: 1fr; gap: 28px; padding: 8px 0 32px; }
 .legacy .welcome-h1 { font-size: 34px; }
 .legacy .outcomes { grid-template-columns: 1fr; gap: 16px; }
@@ -302,9 +279,6 @@
 .legacy .ledger td .note { display: block; margin-top: 2px; }
 .legacy .ledger td .note .sep { display: none; }
 .legacy .ledger .tag { font-size: 10px; padding: 3px 5px; }
-.legacy .stickybet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: fixed; left: 0; right: 0; bottom: 82px; z-index: 6; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--rule-soft); }
-.legacy .stickybet .bet { height: 56px; }
-.legacy .page.with-sticky { padding-bottom: 200px; }
 .legacy .next { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--r-control); background: var(--surface); text-decoration: none; font-size: 14px; }
 .legacy .next .eta { font-family: var(--mono); font-size: 15px; margin-left: auto; }
 .legacy .next .more { color: var(--chalk-3); }
@@ -331,10 +305,6 @@
 .legacy .chip.off { pointer-events: none; }
 .legacy .bet { cursor: pointer; text-align: left; }
 .legacy span.bet { cursor: default; }
-.legacy .field { cursor: text; }
-.legacy .field-input { display: flex; align-items: center; gap: 2px; flex: 1; }
-.legacy .field input { flex: 1; min-width: 0; font: inherit; color: var(--chalk); background: transparent; border: 0; outline: none; }
-.legacy .field button.link { font-family: var(--mono); font-size: 12px; color: var(--chalk-2); text-decoration: underline; }
 .legacy button.link { color: var(--chalk-2); text-decoration: underline; text-align: left; padding: 0; }
 .legacy .landed { flex-wrap: wrap; }
 .legacy .toast { position: fixed; z-index: 10; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--raised); border: 1px solid var(--rule); border-left: 3px solid var(--chalk); border-radius: var(--r-control); }
@@ -345,7 +315,6 @@
 .legacy .bets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .legacy .bet { min-width: 0; }
 .legacy .bet.tall small { white-space: normal; line-height: 1.3; }
-.legacy .stickybet > .bets { grid-column: 1 / -1; }
 @media (max-width: 700px) {
 .legacy .figures > div { min-width: 0; }
 .legacy .figures .big .figure { font-size: 20px; }
@@ -363,8 +332,6 @@
 .legacy .last-markets li { display: grid; grid-template-columns: 72px auto minmax(0, 1fr); gap: 10px; }
 .legacy .last-markets .prices { flex-basis: auto; text-align: right; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-.legacy .field .field-input { font-size: 20px; color: var(--chalk); min-width: 0; }
-.legacy .field input { width: 0; }
 .legacy .sides { display: inline-flex; align-items: center; gap: 6px; }
 .legacy .sides .mono + .tag { margin-left: 4px; }
 .legacy .ride:not(.fresh) .cell.won, .legacy .ride:not(.fresh) .landed.won .paid { animation: none; }
