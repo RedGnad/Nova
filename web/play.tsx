@@ -3,7 +3,7 @@
  * the wait and the result on the card. Every figure comes from the chain, or from our server's reading of its events
  * for the latest line and the demo part of the bars.
  */
-import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
 import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
 import { backOf, openTime, type RideBet } from "./blocks.js";
@@ -197,7 +197,7 @@ interface CardProps {
   landing: Landing;
 }
 
-export function Card({ house, bets, market, now, feed, onTap, agreed, landing }: CardProps) {
+export function Card({ house, bets, market, now, feed, onTap, agreed, landing, alone = false }: CardProps & { alone?: boolean }) {
   const name = house.config.markets[market]!;
   const { step } = house;
   const open = openTime(now, step);
@@ -284,9 +284,32 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing }:
           );
         })}
       </div>
-      <Way house={house} market={market} now={now} landing={landing} strips={strips} />
+      <Way
+        house={house}
+        market={market}
+        now={now}
+        landing={landing}
+        strips={strips}
+        times={alone ? `Start price ${clock(open + step)}, final ${clock(open + 2 * step)}` : null}
+      />
     </article>
   );
+}
+
+/**
+ * The paths of a step chart: one flat step per record, nothing in between; a record missing is a gap, never a line.
+ * `margin` keeps the highest and the lowest off the edges.
+ */
+export function steps(series: (number | null)[], width: number, height: number, margin: number) {
+  const known = series.filter((value): value is number => value !== null);
+  const [low, high] = [Math.min(...known), Math.max(...known)];
+  const y = (value: number) => (height - margin - ((value - low) / (high - low || 1)) * (height - 2 * margin)).toFixed(1);
+  const x = (index: number) => ((index * width) / series.length).toFixed(1);
+  const line = series
+    .map((value, index) => (value === null ? "" : `${index && series[index - 1] !== null ? "V" : `M${x(index)} `}${y(value)}H${x(index + 1)}`))
+    .join("");
+  const area = series.map((value, index) => (value === null ? "" : `M${x(index)} ${height}V${y(value)}H${x(index + 1)}V${height}Z`)).join("");
+  return { line, area };
 }
 
 /** A step per record: the oracle gives one average per round, nothing in between. A missing one is a gap. */
@@ -299,15 +322,7 @@ function Chart({ house, market }: { house: House; market: string }) {
     const found = records.find((record) => record.timestamp === at);
     return found ? Number(found.price) : null;
   });
-  const known = series.filter((value): value is number => value !== null);
-  const [low, high] = [Math.min(...known), Math.max(...known)];
-  const [width, height, margin] = [120, 40, 4];
-  const y = (value: number) => (height - margin - ((value - low) / (high - low || 1)) * (height - 2 * margin)).toFixed(1);
-  const x = (index: number) => ((index * width) / series.length).toFixed(1);
-  const line = series
-    .map((value, index) => (value === null ? "" : `${index && series[index - 1] !== null ? "V" : `M${x(index)} `}${y(value)}H${x(index + 1)}`))
-    .join("");
-  const area = series.map((value, index) => (value === null ? "" : `M${x(index)} ${height}V${y(value)}H${x(index + 1)}V${height}Z`)).join("");
+  const { line, area } = steps(series, 120, 40, 4);
   return (
     <svg className="chart" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
       <path className="area" d={area} />
@@ -381,10 +396,26 @@ function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[
   });
 }
 
-function Way({ house, market, now, landing, strips }: { house: House; market: number; now: number; landing: Landing; strips: Strip[] }) {
+/** `times`: on a market's page, when the open round's prices come, shown until a strip takes the place. */
+function Way({
+  house,
+  market,
+  now,
+  landing,
+  strips,
+  times = null,
+}: {
+  house: House;
+  market: number;
+  now: number;
+  landing: Landing;
+  strips: Strip[];
+  times?: string | null;
+}) {
   const name = house.config.markets[market]!;
   return (
     <div className="way num">
+      {times ? <p className="times">{times}</p> : null}
       <div>
         {strips.map((strip) => {
           const has = strip.stakes[0] + strip.stakes[1] > 0n;
@@ -784,6 +815,7 @@ export function PlayScreen({
   setStake,
   landing,
   only,
+  children,
 }: {
   house: House;
   bets: Bets;
@@ -791,8 +823,9 @@ export function PlayScreen({
   stake: bigint;
   setStake: (stake: bigint) => void;
   landing: Landing;
-  /** One market's page shows its own card only. */
+  /** One market's page: its own card and the stake bar beside `children`, its panels. */
   only?: number;
+  children?: ReactNode;
 }) {
   const now = useTick(house);
   const agreed = useRef(new Map<string, [bigint, bigint]>()).current;
@@ -814,12 +847,22 @@ export function PlayScreen({
   };
 
   useKeys(house, bets, setStake, onTap);
-  const markets = house.config.markets.map((_, index) => index).filter((index) => only === undefined || index === only);
+  if (only !== undefined) {
+    return (
+      <main className="two market">
+        <div className="col side-col">
+          <Card house={house} bets={bets} market={only} now={now} feed={feed} onTap={onTap} agreed={agreed} landing={landing} alone />
+          <Dock house={house} stake={stake} setStake={setStake} />
+        </div>
+        <div className="col">{children}</div>
+      </main>
+    );
+  }
   return (
     <main className="play">
-      {only === undefined ? <Latest house={house} feed={feed} reading={bets.reading} landing={landing} /> : null}
+      <Latest house={house} feed={feed} reading={bets.reading} landing={landing} />
       <section className="cards">
-        {markets.map((market) => (
+        {house.config.markets.map((_, market) => (
           <Card key={market} house={house} bets={bets} market={market} now={now} feed={feed} onTap={onTap} agreed={agreed} landing={landing} />
         ))}
       </section>
@@ -863,7 +906,7 @@ function useSlide(open: number) {
   const stood = useRef(new Map<string, DOMRect>());
   const last = useRef(open);
   useLayoutEffect(() => {
-    const nodes = [...document.querySelectorAll<HTMLElement>("main.play [data-key]")];
+    const nodes = [...document.querySelectorAll<HTMLElement>("main.play [data-key], main.market [data-key]")];
     if (last.current !== open && !calm()) {
       for (const node of nodes) {
         const from = stood.current.get(node.dataset.key!);

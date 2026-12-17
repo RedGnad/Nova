@@ -5,9 +5,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { openTime } from "./blocks.js";
 import { BoardScreen } from "./board.js";
-import { countdown, dollars, nameOf, price } from "./format.js";
+import { clock, countdown, dollars, nameOf, price } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
-import { MarketScreen } from "./market.js";
+import { MarketPanels } from "./market.js";
 import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, Roll, useTick } from "./play.js";
 import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
@@ -91,12 +91,9 @@ export function App() {
   if (house) {
     if (market >= 0) {
       screen = (
-        <>
-          <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market} />
-          <div className="legacy">
-            <MarketScreen house={house} market={second!} />
-          </div>
-        </>
+        <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market}>
+          <MarketPanels house={house} market={market} />
+        </PlayScreen>
       );
     } else if (tab === "House") {
       screen = <HouseScreen house={house} bets={bets} running={running?.step ?? null} openAccount={() => setOpening("explain")} />;
@@ -209,9 +206,9 @@ function MarketHero({ house, market }: { house: House; market: number }) {
         ← All markets
       </a>
       <p className="fact">
-        <span>{nameOf(name)}</span>
-        <b className="num">{last ? price(last.price, name) : "…"}</b>
-        <small>last average</small>
+        <span>{nameOf(name)}, last average</span>
+        <Roll text={last ? price(last.price, name) : "$…"} />
+        <small>{last ? `${clock(last.timestamp - house.step)} to ${clock(last.timestamp)}` : ""}</small>
       </p>
       <p className="time">
         <span>{closing ? "next round" : "left to bet"}</span>

@@ -1,6 +1,5 @@
 /** Figures the screens show, worked out from what the chain gave: nothing here is invented or estimated. */
 import {
-  type AccountView,
   capFor,
   type HouseConfig,
   type HouseState,
@@ -28,18 +27,6 @@ export function roomFor(side: Side, round: Round | undefined, cap: bigint, confi
 
 /** The cap of a time: set at its first bet, or what it would be if a bet came now. */
 export const capOf = (entry: Time | undefined, state: HouseState) => entry?.cap ?? capFor(state);
-
-/** The bets of a player still waiting for their result, one per market of each time. */
-export function openBets(me: AccountView | null): RideBet[] {
-  const bets: RideBet[] = [];
-  for (const seat of me?.bets_open ?? []) {
-    seat.higher.forEach((higher, market) => {
-      const lower = seat.lower[market]!;
-      if (higher + lower > 0n) bets.push({ time: Number(seat.time), market, higher, lower });
-    });
-  }
-  return bets.sort((left, right) => left.time - right.time || left.market - right.market);
-}
 
 /**
  * The bets of a player paid lately, one per market of each payment, newest first. `landing` are seats paid whose

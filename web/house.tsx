@@ -9,7 +9,6 @@ import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../lib/house.js";
 import { pricedAt, resultParts, resultsPerRound } from "./derive.js";
 import { countdown, day, dollars, net, percent, shortDollars } from "./format.js";
 import { PAYING, Roll, useTick } from "./play.js";
-import { latestSettled } from "./ride-context.js";
 import { FINGERPRINT } from "./player.js";
 import type { Bets } from "./use-bets.js";
 import type { House } from "./use-house.js";
@@ -77,6 +76,8 @@ const typed = (text: string) => {
   return Number.isFinite(number) ? BigInt(Math.floor(number * 100 + 1e-6)) * CENT : 0n;
 };
 const asText = (units: bigint) => (Number(units / CENT) / 100).toFixed(2).replace(/\.00$/, "");
+/** To the nearest cent, as `dollars` shows it: a share is offered as it is shown, never a cent below. */
+const nearest = (units: bigint) => ((units + CENT / 2n) / CENT) * CENT;
 
 function Share({ house, bets, running, openAccount }: { house: House; bets: Bets; running: string | null; openAccount: () => void }) {
   const now = useTick(house);
@@ -97,8 +98,10 @@ function Share({ house, bets, running, openAccount }: { house: House; bets: Bets
   const shares = bets.shares ?? 0n;
   const most = deposit ? (bets.balance ?? 0n) : worth(shares, value);
   const amount = typed(text);
-  // Amounts are typed in cents, a share is worth fractions of one: the whole share, to the cent, takes every share.
+  // Amounts are typed in cents, a share is worth fractions of one: the whole share, to the cent below or as shown,
+  // takes every share. A deposit cannot pass the balance.
   const whole = most > 0n && amount >= (most / CENT) * CENT;
+  const ceiling = deposit ? most : nearest(most);
   const withdrawn = whole ? shares : (amount * VALUE_ONE) / value;
   // A request of this page until a reading shows it: then the contract's own record of it takes over, or its share.
   const own = bets.reading ? bets.bets.find((bet) => bet.market === -1 && bet.mine && unseen(bet, bets.reading!.ledger)) : undefined;
@@ -119,7 +122,7 @@ function Share({ house, bets, running, openAccount }: { house: House; bets: Bets
                 ? `From ${shortDollars(house.config.terms.min_bet)}`
                 : !deposit && (most < CENT || amount <= 0n || withdrawn <= 0n)
                   ? "Nothing to withdraw"
-                  : amount > most
+                  : amount > ceiling
                     ? deposit
                       ? `You have ${dollars(most)}`
                       : `Your share is ${dollars(most)}`
@@ -144,9 +147,9 @@ function Share({ house, bets, running, openAccount }: { house: House; bets: Bets
   const choose = (next: Mode) => {
     if (next === mode) return;
     setMode(next);
-    setText(next === "deposit" ? "25" : asText(worth(shares, value)));
+    setText(next === "deposit" ? "25" : asText(nearest(worth(shares, value))));
   };
-  const pick = (chip: number | "All") => setText(chip === "All" ? asText(most) : String(chip));
+  const pick = (chip: number | "All") => setText(chip === "All" ? asText(deposit ? most : nearest(most)) : String(chip));
   const chosen = (chip: number | "All") =>
     chip === "All" ? most > 0n && amount === most && !CHIPS.some((one) => BigInt(one) * DOLLAR === most) : amount === BigInt(chip) * DOLLAR;
 
@@ -249,6 +252,13 @@ function Asked({ house, now, own }: { house: House; now: number; own: Bets["bets
       </span>
     </div>
   );
+}
+
+/** The last time settled, as read. */
+function latestSettled(house: House): number | null {
+  let latest: number | null = null;
+  for (const [time, entry] of house.times) if (entry.settled_at !== 0n && (latest === null || time > latest)) latest = time;
+  return latest;
 }
 
 /** The house, round by round: up in blue when it won, down in grey when it lost; then its figures. */

@@ -50,7 +50,21 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two a.main { display: grid; place-items: center; text-decoration: none; }
 .two .lines dd a { color: inherit; }
 
-@media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } }
+/* One market: Play's own card, without its small chart, then the last hour, large, and the last rounds */
+.market .card .chart, .market .card .price { display: none; } .market .top h2 i { display: none; } .market .top h2 a { pointer-events: none; }
+.market .card:not(.rides) .times { display: flex; align-items: center; justify-content: center; height: 100%; border-radius: var(--r-small); background: var(--ground); font-size: 13px; font-weight: 640; color: var(--soft); }
+.two .hour { position: relative; height: 150px; } .two .hour svg { display: block; width: 100%; height: 100%; } .two .hour .line { stroke: var(--brand); stroke-width: 2.5; }
+.two .hour .high, .two .hour .low { position: absolute; left: 0; padding: 0 6px; border-radius: 6px; background: var(--surface); font-size: 12px; color: var(--soft); } .two .hour .high { top: 0; } .two .hour .low { bottom: 2px; }
+.two .hour span:empty { display: none; }
+.two .hours { position: relative; height: 1lh; margin-top: -8px; font-size: 12px; color: var(--soft); }
+.two .hours span { position: absolute; top: 0; translate: -50% 0; } .two .hours span:last-child { translate: -100% 0; }
+.two .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 32px; padding: 4px 0; font-size: 14px; }
+.two .rounds li > :last-child { display: grid; place-items: center end; min-height: 40px; color: inherit; text-decoration: none; }
+.two .rounds .higher { color: var(--higher); } .two .rounds .lower { color: var(--lower); }
+
+/* Beside the side column, the main one is narrow until 1280 px: the rounds tighten rather than spill out. */
+@media (min-width: 900px) and (max-width: 1279px) { .two .list.rounds li { grid-template-columns: 50px minmax(0, 1fr) auto 32px; font-size: 15px; } }
+@media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } .two .list.rounds li { grid-template-columns: 38px minmax(0, 1fr) auto 24px; column-gap: 6px; font-size: 13px; } }
 @media (max-width: 899px) { .two .panel.how { order: 5; } }
 /* From 900 to 1279 px the sentence goes above the figures (play.css); beside them from 1280 px. */
 @media (min-width: 1280px) { .hero.house { grid-template-columns: 1fr auto auto; } }
@@ -62,4 +76,7 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
   .two .panel .ride { height: 48px; }
   .hero.three { grid-template-columns: repeat(3, auto) 1fr; gap: 88px; padding-top: 34px; }
   .two .list li { padding: 12px 0; grid-template-columns: 36px 1fr auto; } .two .list .mark { --m: 36px; } .two .list.flying-bets li { grid-template-columns: 36px 1fr; }
+  .two .hour { height: 260px; } .two .hour .high, .two .hour .low { font-size: 14px; } .two .hours { font-size: 14px; }
+  .two .list.rounds li { grid-template-columns: 70px minmax(0, 1fr) 110px 40px; padding: 4px 0; font-size: 16px; }
+  .market .dock { grid-template-columns: repeat(3, 1fr); } .market .dock p { grid-column: 1 / -1; margin: 0; text-align: center; }
 }

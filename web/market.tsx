@@ -1,200 +1,150 @@
-/** One market: its last average, the last hour in blocks, its recent rounds, and the bet on the open round. */
-import { Outcome, Side } from "../lib/house.js";
-import { openTime, Past, Ride, SideTag, Steps, useArrived, useNow } from "./blocks.js";
-import { openBets, outcomeOf } from "./derive.js";
-import { clock, clockSeconds, countdown, nameOf, price } from "./format.js";
-import { rideContext } from "./ride-context.js";
+/**
+ * One market (the notes, "The four other pages"): beside Play's own card and stake bar (play.tsx), the last
+ * hour of the oracle's records, large, and the last eight rounds. Every figure is a record or a time's entry read on
+ * the chain; one not read yet is unknown, never a flat line or a result.
+ */
+import { Outcome } from "../lib/house.js";
+import { outcomeOf } from "./derive.js";
+import { clock, price } from "./format.js";
+import { arrow, steps } from "./play.js";
 import type { House } from "./use-house.js";
-import { duration, durationAdjective, oracleWords, refundCases, theLast } from "./words.js";
+import { duration } from "./words.js";
 
-const RECENT = 12;
-const TABLE = 6;
+/** Records in the last hour's chart: twelve steps and the newest. */
+const SLOTS = 13;
+const ROUNDS = 8;
+/** The step edges that carry a time under the chart, the last one being the newest record's. */
+const TICKS = [1, 5, 9, 13];
+const [WIDTH, HEIGHT, MARGIN] = [600, 200, 30];
 
-/** The present page of one market, under its card: the bet itself is on the card (play.tsx). */
-export function MarketScreen({ house, market: name }: { house: House; market: string }) {
-  const now = useNow(house.now);
+export function MarketPanels({ house, market }: { house: House; market: number }) {
+  return (
+    <>
+      <LastHour house={house} market={market} />
+      <LastRounds house={house} market={market} />
+    </>
+  );
+}
+
+/** One average per record, nothing in between: a record the oracle did not write is a gap. */
+function LastHour({ house, market }: { house: House; market: number }) {
   const { step } = house;
-  const blocks = window.innerWidth < 701 ? 6 : 12;
-  const market = house.config.markets.indexOf(name);
+  const name = house.config.markets[market]!;
   const records = house.records.get(name);
   const last = records?.at(-1);
-  const arrived = useArrived(last?.timestamp);
-  const close = openTime(now, step);
-  const mine = openBets(house.me).filter((bet) => bet.market === market);
-
-  // The rounds whose final price is written: the newest closed two blocks before the last record.
-  const newest = (last?.timestamp ?? close - 2 * step) - 2 * step;
-  const recent = Array.from({ length: RECENT }, (_, index) => newest - index * step)
-    .map((time) => ({ time, found: outcomeOf(time, market, name, step, house.times, house.records, house.config) }))
-    .filter((row) => row.found !== null);
-
+  const span = (SLOTS - 1) * step;
+  const title = span === 3600 ? "Last hour" : `Last ${duration(span)}`;
+  const series = last
+    ? Array.from({ length: SLOTS }, (_, index) => {
+        const at = last.timestamp - (SLOTS - 1 - index) * step;
+        return { at, price: records!.find((record) => record.timestamp === at)?.price ?? null };
+      })
+    : [];
+  const known = series.flatMap((one) => (one.price === null ? [] : [one.price]));
+  const high = known.reduce<bigint | null>((most, one) => (most === null || one > most ? one : most), null);
+  const low = known.reduce<bigint | null>((least, one) => (least === null || one < least ? one : least), null);
+  const { line, area } = steps(
+    series.map((one) => (one.price === null ? null : Number(one.price))),
+    WIDTH,
+    HEIGHT,
+    MARGIN,
+  );
+  const slot = WIDTH / SLOTS;
   return (
-    <main className="page">
-      <p className="small faint" style={{ marginBottom: 18 }}>
-        <a href="#/" style={{ textDecoration: "none" }}>
-          ← Play
-        </a>
-      </p>
-      <div className="cols">
-        <div className="stack">
-          <section className="market-title">
-            <span className="ticker big">{name}</span>
-            <div>
-              <h1 className="display page-h1">{nameOf(name)}</h1>
-              <p className="muted">Will the final price beat the start price? Both are the oracle's {durationAdjective(step)} averages.</p>
-            </div>
-          </section>
-
-          <section className="figures">
-            <div className="big">
-              <span className="label">Last average</span>
-              <span key={last?.timestamp} className={`figure${arrived ? " arrive" : ""}`}>
-                {last ? price(last.price, name) : "…"}
-              </span>
-              <span className="small faint">{last ? `${clock(last.timestamp - step)} to ${clock(last.timestamp)}` : "Reading the oracle"}</span>
-            </div>
-            <div>
-              <span className="label">Bets close</span>
-              <span className="figure">{countdown(close - now)}</span>
-              <span className="small faint">Round of {clock(close)}</span>
-            </div>
-            <div>
-              <span className="label">Start price</span>
-              <span className="figure faint">{clock(close + step)}</span>
-              <span className="small faint">
-                Average of {clock(close)} to {clock(close + step)}
-              </span>
-            </div>
-            <div>
-              <span className="label">Result</span>
-              <span className="figure faint">{clock(close + 2 * step)}</span>
-              <span className="small faint">
-                Average of {clock(close + step)} to {clock(close + 2 * step)}
-              </span>
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2 className="title">
-                {theLast(blocks * step)}, in {durationAdjective(step)} blocks
-              </h2>
-              <span className="label hide-phone">{oracleWords(house.network).source}</span>
-            </div>
-            <Steps
-              className="steps chart"
-              records={records}
-              now={now}
-              step={step}
-              blocks={blocks}
-              future={3}
-              labels={["BETS", "START", "FINAL"]}
-              ticksEvery={3}
-              top={22}
-              bottom={8}
-            />
-            <p className="small faint" style={{ marginTop: 14 }}>
-              Each step is one record written on Stellar: the average price of the {duration(step)} before it. There is no price between two records, so none is drawn.
-            </p>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2 className="title">Recent rounds</h2>
-              <Past outcomes={[...recent].reverse().map((row) => row.found!.outcome)} />
-            </div>
-            <table className="ledger">
-              <thead>
-                <tr>
-                  <th>Round</th>
-                  <th className="n">Start</th>
-                  <th className="n">Final</th>
-                  <th>Result</th>
-                  <th className="n hide-phone">Settled</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.slice(0, TABLE).map(({ time, found }) => {
-                  const settlement = house.settlements.get(time);
-                  const entry = house.times.get(time);
-                  return (
-                    <tr key={time}>
-                      <td className="mono small">{clock(time)}</td>
-                      <td className="n">{found!.start ? price(found!.start, name) : "no price"}</td>
-                      <td className="n">{found!.final ? price(found!.final, name) : "no price"}</td>
-                      <td>
-                        {found!.outcome === Outcome.Higher ? (
-                          <SideTag side={Side.Higher} />
-                        ) : found!.outcome === Outcome.Lower ? (
-                          <SideTag side={Side.Lower} />
-                        ) : (
-                          <span className="tag plain">Stakes back</span>
-                        )}
-                      </td>
-                      <td className="n hide-phone">
-                        {settlement && house.network.explorerUrl ? (
-                          <a href={`${house.network.explorerUrl}/tx/${settlement.hash}`} target="_blank" rel="noreferrer">
-                            {clockSeconds(Number(entry?.settled_at ?? 0n))} ↗
-                          </a>
-                        ) : found!.settled ? (
-                          <span className="faint">{clockSeconds(Number(entry!.settled_at))}</span>
-                        ) : (
-                          <span className="faint">no bets</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className="small faint rule-top" style={{ marginTop: 14 }}>
-              A round nobody bet on is not settled on Stellar: its result here is read from the same two records.
-            </p>
-          </section>
-        </div>
-
-        <aside className="stack">
-          {mine.length > 0 ? (
-            <section className="panel">
-              <div className="panel-head">
-                <h2 className="title">Your {nameOf(name)} bets</h2>
-                <span className="label">{mine.length} in play</span>
-              </div>
-              <ol className="track">
-                {mine.map((bet) => (
-                  <Ride key={bet.time} bet={bet} context={rideContext(house, now, bet.time)} showMarket={false} />
-                ))}
-              </ol>
-            </section>
-          ) : null}
-
-          <section className="panel flat">
-            <h2 className="title" style={{ marginBottom: 12 }}>
-              How a round settles
-            </h2>
-            <ol className="rules">
-              <li>
-                <span className="mono">1</span>
-                <p>Bets close at the round's time, before its start price begins to form.</p>
-              </li>
-              <li>
-                <span className="mono">2</span>
-                <p>
-                  Start price: the oracle's average of the next {duration(step)}. Final price: the {duration(step)} after.
-                </p>
-              </li>
-              <li>
-                <span className="mono">3</span>
-                <p>Higher wins if the final price is above the start. {refundCases(house.config)}: every stake comes back.</p>
-              </li>
-              <li>
-                <span className="mono">4</span>
-                <p>Anyone can settle once both prices exist. Our server does it as soon as the final price is written.</p>
-              </li>
-            </ol>
-          </section>
-        </aside>
+    <section className="panel" aria-label={title}>
+      <h2>{title}</h2>
+      <div className="hour">
+        {known.length > 0 ? (
+          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={`${title}, one average every ${duration(step)}`}>
+            <path className="area" d={area} />
+            <path className="line" vectorEffect="non-scaling-stroke" d={line} />
+            {series.map((one, index) => (
+              <rect key={one.at} x={index * slot} width={slot} height={HEIGHT} fill="transparent">
+                <title>
+                  {clock(one.at - step)} to {clock(one.at)}: {one.price === null ? "no price" : price(one.price, name)}
+                </title>
+              </rect>
+            ))}
+          </svg>
+        ) : null}
+        <span className="high num">{high === null ? "" : price(high, name)}</span>
+        <span className="low num">{low === null ? "" : price(low, name)}</span>
       </div>
-    </main>
+      {/* Each tick stands where its time is on the chart: at the end of the steps 1, 5, 9 and 13. */}
+      <p className="hours num">
+        {last
+          ? TICKS.map((edge) => (
+              <span key={edge} style={{ left: `${((edge / SLOTS) * 100).toFixed(2)}%` }}>
+                {clock(last.timestamp - (SLOTS - edge) * step)}
+              </span>
+            ))
+          : null}
+      </p>
+      <p className="quiet-line">{last ? `One average every ${duration(step)}, nothing in between.` : "Reading the oracle's records"}</p>
+    </section>
+  );
+}
+
+/**
+ * The last rounds whose final price is written, newest first. A round settled on the chain gives its own outcome and a
+ * link to its settlement; a round nobody bet on is read from the oracle's records by the contract's rule, and has no
+ * link. Until a round's time is read since its close, whether anybody bet on it is unknown: its result waits.
+ */
+function LastRounds({ house, market }: { house: House; market: number }) {
+  const { step } = house;
+  const name = house.config.markets[market]!;
+  const records = house.records.get(name);
+  const last = records?.at(-1);
+  const explorer = house.network.explorerUrl;
+  const at = (time: number) => records?.find((record) => record.timestamp === time)?.price;
+  // A round closes at T: its start price is the record of T + one step, its final price the next one.
+  const newest = last ? last.timestamp - 2 * step : null;
+  const rows =
+    newest === null
+      ? []
+      : Array.from({ length: ROUNDS }, (_, index) => {
+          const time = newest - index * step;
+          const entry = house.times.get(time);
+          const settled = entry !== undefined && entry.settled_at !== 0n;
+          const read = settled || house.pastRead.has(time);
+          // Both records were read: a missing one is a record the oracle did not write, so the stakes come back.
+          const found = outcomeOf(time, market, name, step, house.times, house.records, house.config);
+          const outcome = found?.outcome ?? Outcome.Refunded;
+          const start = found ? found.start : at(time + step);
+          const final = found ? found.final : at(time + 2 * step);
+          const settlement = settled ? house.settlements.get(time) : undefined;
+          return { time, read, outcome, start, final, hash: settlement?.hash ?? null };
+        });
+  return (
+    <section className="panel" aria-label="Last rounds">
+      <h2>Last rounds</h2>
+      {rows.length === 0 ? (
+        <p className="empty">Reading the oracle's records</p>
+      ) : (
+        <ul className="list rounds num">
+          {rows.map((row) => {
+            const side = row.outcome === Outcome.Higher ? 0 : row.outcome === Outcome.Lower ? 1 : null;
+            return (
+              <li key={row.time}>
+                <b>{clock(row.time)}</b>
+                <span>
+                  {row.start ? price(row.start, name) : "no price"} → {row.final ? price(row.final, name) : "no price"}
+                </span>
+                <b className={row.read && side !== null ? (side === 0 ? "higher" : "lower") : undefined}>
+                  {!row.read ? "…" : side === null ? "Stakes back" : `${arrow(side)} ${side === 0 ? "Higher" : "Lower"}`}
+                </b>
+                {explorer && row.hash ? (
+                  <a href={`${explorer}/tx/${row.hash}`} target="_blank" rel="noreferrer" aria-label="See its settlement on Stellar">
+                    ↗
+                  </a>
+                ) : (
+                  <span />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
