@@ -35,8 +35,11 @@ const LOOK_BACK_TIMES = 24;
 const LOOK_BACK_LEDGERS = 17_280;
 /** A demo account bets on about half of the times, small amounts on one market. */
 const DEMO_CHANCE = 0.5;
-/** Seconds before a time closes by which the demo bets start: each one waits for the last to be confirmed. */
-const DEMO_MARGIN = 60;
+/**
+ * Seconds before a time closes by which the demo bets start, each one waiting for the last to be confirmed: a minute
+ * on testnet's five-minute times, a third of the step on the local network's 30 seconds.
+ */
+const demoMargin = (step: number) => Math.min(60, step / 3);
 const DEMO_STAKES = [1n, 2n, 5n, 10n].map((dollars) => dollars * DOLLAR);
 
 export class HouseKeeper {
@@ -127,8 +130,9 @@ export class HouseKeeper {
     const open = now - (now % this.step) + this.step;
     if (this.demoTime === open || !this.demo) return;
     // At a random moment, but early enough for every account's bet to land before the time closes.
-    if (open - now > DEMO_MARGIN + (this.step - DEMO_MARGIN) * Math.random()) return;
-    if (open - now < DEMO_MARGIN / 2) return;
+    const margin = demoMargin(this.step);
+    if (open - now > margin + (this.step - margin) * Math.random()) return;
+    if (open - now < margin / 2) return;
     this.demoTime = open;
     for (const account of this.demo.accounts) {
       if (Math.random() > DEMO_CHANCE) continue;
