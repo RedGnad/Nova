@@ -144,7 +144,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 |---|---|
 | `contracts/house` | The contract: three markets on one clock, the house, deposits and withdrawals |
 | `contracts/stand-in-oracle` | Replaces the oracle on the local network only |
-| `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet |
+| `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet; their licence is in `THIRD-PARTY.md` there |
 | `server` | The relay that pays the fees, the keeper that settles each time and plays the demo accounts |
 | `web` | The page |
 | `scripts` | The start commands, the check of the public contract (`verify.ts`), and what the operator runs: deployment, keys, extending the contract's life |
@@ -160,3 +160,8 @@ Its code left the repository after its last round was paid; commit `1773165` is 
 
 Built on [smart-account-kit](https://github.com/stellar/smart-account-kit) and OpenZeppelin's account contracts. The
 kit describes itself as unaudited integration software.
+
+## Licence
+
+MIT, in [`LICENSE`](LICENSE). The three OpenZeppelin contracts in `contracts/wasm` keep their own MIT licence, in
+[`contracts/wasm/THIRD-PARTY.md`](contracts/wasm/THIRD-PARTY.md).
