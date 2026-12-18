@@ -12,7 +12,7 @@ import { PAYING, Roll, useTick } from "./play.js";
 import { FINGERPRINT } from "./player.js";
 import type { Bets } from "./use-bets.js";
 import type { House } from "./use-house.js";
-import { PATIENCE_STEPS } from "./words.js";
+import { duration, PATIENCE_STEPS } from "./words.js";
 
 const ROUNDS = 48;
 const CHIPS = [10, 25, 50] as const;
@@ -275,6 +275,9 @@ function Rounds({ house }: { house: House }) {
   const lost = results.filter((one) => one < 0n).length;
   const parts = resultParts(state.totals);
   const drop = Number(state.totals.worst_drop_ppm) / 1e6;
+  // 48 rounds: four hours on testnet, as the design says it; worked out elsewhere, as the market page does.
+  const span = ROUNDS * step;
+  const title = span === 4 * 3600 ? "Last 4 hours" : `Last ${duration(span)}`;
   const line = (name: string, figure: string, sub = false) => (
     <div className={sub ? "sub" : undefined}>
       <dt>{name}</dt>
@@ -284,10 +287,10 @@ function Rounds({ house }: { house: House }) {
   return (
     <section className="panel">
       <div className="row">
-        <h2>Last 4 hours</h2>
+        <h2>{title}</h2>
         <b className="num">{whole ? net(four) : ""}</b>
       </div>
-      <div className="bars" role="img" aria-label={whole ? `${results.length} rounds, ${lost} lost, ${net(four)} in all` : "Reading the last 4 hours"}>
+      <div className="bars" role="img" aria-label={whole ? `${results.length} rounds, ${lost} lost, ${net(four)} in all` : `Reading the ${title.toLowerCase()}`}>
         {results.map((one, index) => (
           <span key={timeAt(index)} title={known[index] ? net(one) : undefined}>
             {known[index] ? (
