@@ -14,7 +14,7 @@ would use it is not established: nobody but us has played yet.
 **What is staged.** It runs on Stellar testnet with test dollars: numbers inside the contract, worth nothing. Nova,
 the operator, seeded the house with 300,000 test dollars, as a depositor like any other. Three demo accounts run by
 Nova bet when nobody else plays, so that the house moves. Each is marked demo in the contract and on every screen,
-none appears in the leaderboard, and what the house wins from them or pays them is shown apart from everyone else.
+none is ranked in the leaderboard, and what the house wins from them or pays them is shown apart from everyone else.
 
 **Play it: https://playnova.up.railway.app** One fingerprint makes an account with 100 test dollars. The first bet
 asks for the fingerprint once more. After that a bet is one tap, with no fee, for 7 days. The same fingerprint finds
@@ -124,6 +124,7 @@ count in the public house's results. The two refunds ran on the first version's 
 | `bench`, `probe/results` | The readings that set the fee, and those of the technical test |
 | `lib` | What the page, the server and the scripts share |
 | `docs` | The design, the facts it rests on, and where the project stands |
+| `design` | The look of the pages: `the notes` and the prototype they are built from, `app/` |
 
 Contract on testnet: [`CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O).
 A first version, one market against a pool of our own, ran from 14 to 16 Dec 2026 on
