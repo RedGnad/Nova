@@ -189,6 +189,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .token { padding: 6px 12px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-weight: 760; }
 .token.win { background: #fff; color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
 footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft); padding: 6px 16px 14px; }
+footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: var(--ink); }
 .tray, .sheet { box-shadow: 0 12px 48px rgb(16 19 43 / .28); }
 
 @media (min-width: 900px) {

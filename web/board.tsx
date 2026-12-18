@@ -151,7 +151,7 @@ export function BoardScreen({ house }: { house: House }) {
               </>
             )}
           </ol>
-          <p className="quiet-line">
+          <p className="quiet-line how-ranked">
             {span === "all"
               ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
               : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked."}

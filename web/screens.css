@@ -72,6 +72,7 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .board .house { grid-template-columns: minmax(0, 1fr) auto; background: var(--ground); margin-bottom: 4px; }
 .two .board .me { background: var(--brand-soft); } .two .board .me small, .two .board .me .rank, .two .board .me .name span { color: var(--ink); }
 .two .board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
+.two .how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
 
 @media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } .two .list.rounds li { grid-template-columns: 38px minmax(0, 1fr) auto 24px; column-gap: 6px; font-size: 13px; } }
 @media (max-width: 899px) { .two .panel.how { order: 5; } }
@@ -95,6 +96,8 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
    (the design's values, tried at 900 to 1279 px). After the block above, which they override. */
 @media (min-width: 900px) and (max-width: 1099px) { .two .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 24px; column-gap: 8px; font-size: 14px; } }
 @media (min-width: 1100px) and (max-width: 1279px) { .two .list.rounds li { grid-template-columns: 50px minmax(0, 1fr) auto 32px; font-size: 15px; } }
+/* Below 1100 px the ranked rows leave out "staked" rather than run the name into it (the design's values). */
+@media (min-width: 900px) and (max-width: 1099px) { .two .board li { grid-template-columns: 30px minmax(0, 1fr) auto; } .two .board .house { grid-template-columns: minmax(0, 1fr) auto; } .two .board .staked { display: none; } }
 
 /* A wait the page cannot show in place (a request started on House, followed from another page), and an error */
 .running-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .55); }

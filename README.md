@@ -20,12 +20,17 @@ none appears in the leaderboard, and what the house wins from them or pays them 
 asks for the fingerprint once more. After that a bet is one tap, with no fee, for 7 days. The same fingerprint finds
 the account again in another browser that holds the passkey.
 
+Five pages: **Play**, the three markets and their next round; **one market**, opened from a market's name, with its
+last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
+round; **Leaderboard**, players ranked by what their settled bets made, the house on its own row; **You**, your
+results, your bets in play and your share of the house.
+
 ## How to run
 
-You need Node 22.12 or later. No account, no key and no sign-up.
+You need Node 22.12 or later. Nothing to sign up for, and no key to ask us for.
 
-**On a network inside your machine** (Docker required): a whole round lasts about a minute. The prices are made up and
-the page says so. This needs neither testnet nor us.
+**On a network inside your machine** (Docker required): a whole round lasts about a minute. The prices are made up by
+a stand-in for the oracle, and the page says so at the foot of every page. This needs neither testnet nor us.
 
 ```
 npm run local
@@ -37,9 +42,10 @@ npm run local
 npm start
 ```
 
-Both commands install what they need, then open the game at http://localhost:4300. On the first run, `npm start` makes
-a testnet account on your machine (`.nova/payer.json`) and fills it from the network's free faucet: it pays the network
-fees of your game, so the player never does.
+Both commands install what they need, build the page, then serve the game at http://localhost:4300 and print that
+address: open it in a browser that can make a passkey. On the first run, `npm start` makes a testnet account on your
+machine (`.nova/payer.json`) and fills it from the network's free faucet: it pays the network fees of your game, so
+the player never does.
 
 **The tests of the money rules** (Rust required; the first compilation takes several minutes):
 
@@ -56,7 +62,7 @@ One clock for the three markets: a round of each closes every five minutes.
 
 | Time | What happens |
 |---|---|
-| T0 - 5 min to T0 | Bets are taken, from 1 to 50 test dollars |
+| T0 - 5 min to T0 | Bets are taken, from 1 to 50 test dollars (the page offers 5, 10 and 25) |
 | T0 + 5 min | The oracle publishes the start price: the average of the five minutes before |
 | T0 + 10 min | It publishes the final price. Higher or lower wins 1.70 times the stake; equal prices refund |
 
@@ -98,7 +104,8 @@ count in the public house's results. The two refunds ran on the first version's 
 ## Limits
 
 - One price source. A wrong record that moves the price by less than 10 % is not seen; the cap bounds what it costs.
-- The refund of a move past 10 % is shown by the tests, not on testnet: the real oracle has not produced one.
+- The refund of a move past 10 % is shown by the tests and played on the local network, with a stand-in record
+  rewritten 15 % higher; not on testnet: the real oracle has not produced one.
 - The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal.
 - One person can open several accounts, so the leaderboard can be gamed.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.

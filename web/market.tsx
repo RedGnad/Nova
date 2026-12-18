@@ -80,7 +80,13 @@ function LastHour({ house, market }: { house: House; market: number }) {
             ))
           : null}
       </p>
-      <p className="quiet-line">{last ? `One average every ${duration(step)}, nothing in between.` : "Reading the oracle's records"}</p>
+      <p className="quiet-line">
+        {!last
+          ? "Reading the oracle's records"
+          : house.network.madeUpPrices
+            ? `One made-up average every ${duration(step)}, from a stand-in for the oracle, nothing in between.`
+            : `One average every ${duration(step)}, nothing in between.`}
+      </p>
     </section>
   );
 }

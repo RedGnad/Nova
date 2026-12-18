@@ -151,6 +151,11 @@ export function App() {
       )}
 
       <footer>
+        {house?.network.madeUpPrices ? (
+          <p className="made-up">
+            On this local network the prices are made up by a stand-in for the oracle, and every dollar is a test dollar.
+          </p>
+        ) : null}
         This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Solana is
         a mark of the Solana Foundation, which is not affiliated with Nova and does not endorse it.
       </footer>
