@@ -84,7 +84,7 @@ its operator.
 | **R**epudiation | **Repudiate.1** (player) A player says a bet, a deposit or a withdrawal was not theirs. **Repudiate.2** (operator) The operator denies making demo dollars. **Repudiate.3** (operator) The operator denies a pause or a lowered limit. **Repudiate.4** (keeper) Nova denies a round's result. |
 | **I**nformation disclosure | **Info.1** (contract) Every bet, balance and share of an account can be read by anyone, by its address. **Info.2** (our server) The hosted relay's access key or the spare account's key leaks. **Info.3** (second key) The second key is copied out of the browser. **Info.4** (our server) A request reads a file outside the built page. **Info.5** (our server) Visitors' network addresses are kept. |
 | **D**enial of service | **DoS.1** (relay) One visitor floods the relay. **DoS.2** (relay) Many visitors together drain the fee budget. **DoS.3** (hosted relay) The hosted relay stops answering. **DoS.4** (keeper) Our keeper stops. **DoS.5** (oracle) The oracle misses a record. **DoS.6** (oracle) A record too large to count stops every settlement. **DoS.7** (contract) A time has more bets than one call can pay. **DoS.8** (contract) Many accounts, each with its welcome dollars, fill one side of a round. **DoS.9** (operator key) The operator pauses. **DoS.10** (contract) The house cannot pay a winner. **DoS.11** (contract) An account's entry grows without bound. **DoS.12** (our server) A huge request. **DoS.13** (contract) An account idle for more than 30 days finds its entries archived. **DoS.14** (contract) The contract's code or entry expires. **DoS.15** (chain) Testnet is reset. |
-| **E**levation of privilege | **Elevation.1** (relay) The relay pays for calls to other contracts or other functions. **Elevation.2** (second key) The second key reaches more than our contract. **Elevation.3** (second key) The second key keeps working for good. **Elevation.4** (second key, contract) A stolen second key, or anyone through the public calls, moves a player's dollars to someone else. **Elevation.5** (page) A script that runs in our page uses the second key, or asks for a fingerprint for another call. **Elevation.6** (operator key) The operator raises the terms past those the contract was born with. **Elevation.7** (operator key) The operator replaces the code, the oracle or the operator. **Elevation.8** (demo runner) A demo account puts demo dollars in the house. **Elevation.9** (contract) Test dollars are made outside the rules. |
+| **E**levation of privilege | **Elevation.1** (relay) The relay pays for calls to other contracts or other functions. **Elevation.2** (second key) The second key reaches more than our contract. **Elevation.3** (second key) The second key keeps working for good. **Elevation.4** (second key, contract) A stolen second key, or anyone through the public calls, moves a player's dollars to someone else. **Elevation.5** (page) A script that runs in our page uses the second key, or asks for a fingerprint for another call. **Elevation.6** (operator key) The operator raises the terms past those the contract was born with. **Elevation.7** (operator key) The operator replaces the code, the oracle or the operator. **Elevation.8** (demo runner) A demo account puts demo dollars in the house. **Elevation.9** (contract) Test dollars are made outside the rules. **Elevation.10** (page) Another site shows our page inside its own, under a decoy, and leads the player to tap a bet the second key then signs. |
 
 ## 3. What are we going to do about it?
 
@@ -97,9 +97,9 @@ its operator.
 | Spoof.3 | `top_up` requires the operator's signature, and only for an account marked demo | **Guard** `contracts/house/src/lib.rs`, `House::top_up` |
 | Spoof.4 | The test checks that the runner, and nobody else, signed a demo bet | **Test** `demo_accounts_bet_by_the_runner_only_are_topped_up_in_public_and_kept_apart` |
 | Spoof.5 | The oracle's address is set once, at the contract's birth; no call changes it | **Guard** `contracts/house/src/lib.rs`, `House::__constructor` |
-| Spoof.6 | The browser refuses to use a passkey on another address than the one it was made on; nothing of ours checks it | **Open** |
+| Spoof.6 | The browser refuses to use a passkey on another address than the one it was made on; nothing of ours checks it | **Limits** "The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address." |
 | Spoof.7 | The relay pays for an account only if its address is derived from the passkey's identifier, with the official account code and the WebAuthn verifier | **Guard** `server/guard.ts`, `checkAccountCreation` |
-| Spoof.8 | An account's address follows from the passkey's identifier and the kit's deployer key, which is public. The identifier first shows in the account's creation itself: a copy sent ahead of it, with another key, could take the address, and the player's passkey would not open that account | **Open** |
+| Spoof.8 | An account's address follows from the passkey's identifier and the kit's deployer key, which is public. The identifier first shows in the account's creation itself: a copy sent ahead of it, with another key, could take the address, and the player's passkey would not open that account. Left open: it locks a new account out and moves no money | **Open** |
 
 ### Tampering
 
@@ -115,9 +115,9 @@ its operator.
 | Tamper.8 | A request gets the share value of the moment every time closed before it is settled, whoever calls when | **Test** `a_request_gets_the_value_after_the_times_closed_before_it_and_no_other` |
 | Tamper.9 | Times settle in order, once | **Test** `times_settle_in_order_and_once` |
 | Tamper.10 | A seat is paid once: its entry is removed and the count moves past it | **Test** `a_full_time_is_paid_over_several_calls_each_seat_once` |
-| Tamper.11 | Nothing checks the page's code once sent; the page has no content security policy yet (block 8d) | **Open** |
+| Tamper.11 | On its way, the page travels over HTTPS: Railway answers plain HTTP with a redirect to HTTPS (measured on 18 Dec 2026), and our server tells the browser to use HTTPS alone for this address for a year (strict transport security), so after a first visit not even that redirect is asked. A changed server is not caught: "The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address." | **Guard** `server/http.ts`, `securityHeaders` |
 | Tamper.12 | The figures come from the chain's readings; what the browser keeps only holds back a bet on its way, counted once | **Test** `a reading that holds a bet on its way counts it once, in the window that sent it and in the other` (`lib/bets.test.ts`) |
-| Tamper.13 | The page, the keeper and `npm run verify` each read one RPC node; a node that lies is not caught | **Open** |
+| Tamper.13 | The page, the keeper and `npm run verify` each read one RPC node; a node that lies is not caught | **Limits** "The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address." |
 
 ### Repudiation
 
@@ -125,14 +125,14 @@ its operator.
 |---|---|---|
 | Repudiate.1 | Each of these calls carries the account's signature, kept in the ledger's history, and leaves an event (`Placed`, `Asked`) | **Guard** `contracts/house/src/lib.rs`, `House::bet`, `House::deposit`, `House::withdraw` |
 | Repudiate.2 | Every top-up is an event and adds to a public total; `npm run verify` checks that dollars come only from welcomes, the seed and top-ups | **Test** `demo_accounts_bet_by_the_runner_only_are_topped_up_in_public_and_kept_apart` |
-| Repudiate.3 | `set_paused` and `set_limits` leave no event: only the signed transaction in the ledger's history, and the current state in `config` | **Open** |
+| Repudiate.3 | `set_paused` and `set_limits` leave no event: only the signed transaction in the ledger's history, and the current state in `config`. Left open: an event would need a new contract, and the public one keeps its history | **Open** |
 | Repudiate.4 | A settlement is a public transaction whose event carries both prices of each market | **Proof** [10d2cd05](https://stellar.expert/explorer/testnet/tx/10d2cd05303875e38b7b891fe8d500cc781e06c9dff66c199a3e5321b8298851) |
 
 ### Information disclosure
 
 | Issue | What answers it | Ends in |
 |---|---|---|
-| Info.1 | By design of a public chain; the README does not say it | **Open** |
+| Info.1 | By design of a public chain | **Limits** "Everything in the contract is public: anyone can read an account's bets, balance and shares by its address." |
 | Info.2 | The secrets go from the operator's machine to the host through standard input, never printed, never in the repository | **Guard** `scripts/live-keys.ts`, `store` |
 | Info.3 | The browser makes the key as not extractable: a script can ask it to sign, not read it | **Guard** `web/second-key.ts`, `makeKeys` |
 | Info.4 | A path is made absolute and normalised before it is joined to the built page's folder, so it cannot climb out of it | **Guard** `server/main.ts`, `page` |
@@ -143,18 +143,18 @@ its operator.
 | Issue | What answers it | Ends in |
 |---|---|---|
 | DoS.1 | 30 calls a minute per visitor, the visitor named by Railway's proxy and not by the caller's headers | **Guard** `server/api.ts`, `tooMany`, with `server/main.ts`, `visitorOf` |
-| DoS.2 | The count is per visitor; many visitors, or more than 10,000 at once (the count then starts again), are not limited together | **Open** |
+| DoS.2 | The count is per visitor; many visitors, or more than 10,000 at once (the count then starts again), are not limited together. Left open: the fees are test XLM, from the hosted relay and a spare account | **Open** |
 | DoS.3 | A call the hosted relay did not send goes to the spare account | **Guard** `server/payer.ts`, `FallbackPayer` |
 | DoS.4 | Settling, paying and collecting take no signature: anyone can do them | **Guard** `contracts/house/src/lib.rs`, `House::settle`, `House::pay`, `House::collect` |
 | DoS.5 | A missing record means "wait" for 30 minutes, then that market's round refunds | **Test** `a_market_without_a_record_waits_then_refunds_alone` |
 | DoS.6 | A product too large to count is taken as a move too far: that round refunds, the settlement goes on | **Test** `a_price_too_large_to_count_refunds_and_does_not_stop_settlement` |
 | DoS.7 | One call pays 25 seats; anyone can call again | **Test** `a_full_time_is_paid_over_several_calls_each_seat_once` |
-| DoS.8 | One person can open many accounts, each with 100 welcome dollars, and stake them on one side until it is full; the other side stays open | **Open** |
+| DoS.8 | One person can open many accounts, each with 100 welcome dollars, and stake them on one side until it is full | **Limits** "One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open." |
 | DoS.9 | A pause stops new bets and deposits only | **Limits** "The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal." |
 | DoS.10 | A bet is refused when the house could not pay the worst of every open time and every waiting withdrawal | **Test** `the_rules_hold_over_random_play` (rule 3) |
 | DoS.11 | An account can wait for at most 12 times at once | **Guard** `contracts/house/src/lib.rs`, `House::bet` (`TooManyOpenBets`) |
 | DoS.12 | A body larger than 256 KB is refused, a relay call larger than 64 KB too | **Guard** `server/main.ts`, `toRequest`, with `server/api.ts`, `handle` |
-| DoS.13 | Each of an account's calls gives its entries 30 days; bringing back an archived entry before a call was not played | **Open** |
+| DoS.13 | Each of an account's calls gives its entries 30 days | **Limits** "An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played." |
 | DoS.14 | The operator extends the code's life; each bet, deposit or withdrawal extends the contract's entry. `npm run verify` read 178 days for both on 18 Dec 2026 | **Guard** `scripts/extend.ts` |
 | DoS.15 | Everything is erased | **Limits** "If testnet is reset, everything is erased. `npm run local` does not depend on it." |
 
@@ -166,26 +166,25 @@ its operator.
 | Elevation.2 | The rule the page asks the passkey to sign allows calls to our contract only | **Guard** `web/player.ts`, `allowSecondKey` |
 | Elevation.3 | The rule ends 7 days of ledgers after it is made or extended | **Guard** `web/player.ts`, `allowSecondKey` (`SECOND_KEY_LEDGERS`) |
 | Elevation.4 | No call credits another account than the one it names: a payment goes to the bet's own account, a request's dollars or shares to the requester's; there is no transfer. A stolen second key can bet, deposit and withdraw the player's own dollars, within the house | **Guard** `contracts/house/src/lib.rs`, `pay_next` and `collect_request` |
-| Elevation.5 | A script in the page can sign with the second key while the page is open, and ask for a fingerprint without the player seeing what it signs; no content security policy yet (block 8d) | **Open** |
+| Elevation.5 | A script in the page can sign with the second key while the page is open, and ask for a fingerprint without the player seeing what it signs. Our server's content security policy lets the page run its own files only, nothing inline and no eval; it is only reported, not yet enforced, until it is read on the live link (block 8d) | **Open** |
 | Elevation.6 | Limits can only go down, or back up to those of the contract's birth | **Test** `the_operator_can_lower_the_limits_but_never_pass_the_first_ones` |
 | Elevation.7 | No call replaces the code, the oracle or the operator; `npm run verify` checks that the code running is `contracts/wasm/house.wasm` | **Guard** `contracts/house/src/lib.rs`, `House::__constructor` (the only place they are set) |
 | Elevation.8 | A demo account can only bet | **Test** `demo_accounts_bet_by_the_runner_only_are_topped_up_in_public_and_kept_apart` |
 | Elevation.9 | Dollars are made only by welcomes, the seed and public top-ups, checked after every step of the random play | **Test** `the_rules_hold_over_random_play` (rule 1) |
+| Elevation.10 | Our server tells the browser never to show the page inside another site (`X-Frame-Options: DENY`, and `frame-ancestors 'none'` in the content security policy) | **Guard** `server/http.ts`, `securityHeaders` |
 
-### Open, for the operator to decide
+### Left open on purpose (18 Dec 2026)
 
-Nothing of ours answers these yet. Each is either fixed or written as a limit, by the choice.
+the review's choice with the operator, on 18 Dec 2026: the others of the ten first found open became lines of the
+README's Limits.
 
-1. **Spoof.6**: a passkey's tie to our address is the browser's rule, not ours.
-2. **Spoof.8**: an account's address can be taken by a copy of its creation sent ahead of it.
-3. **Tamper.11, Elevation.5**: a changed page, or a script in ours, can sign with the second key and ask for
-   fingerprints. Block 8d adds the headers Stellar's web guide asks for.
-4. **Tamper.13**: one RPC node is trusted by the page, the keeper and `npm run verify`.
-5. **Repudiate.3**: a pause or a lowered limit leaves no event.
-6. **Info.1**: an account's bets, balance and shares are public, by its address.
-7. **DoS.2**: many visitors together are not limited.
-8. **DoS.8**: many accounts can fill one side of a round.
-9. **DoS.13**: an account idle for more than 30 days was not played.
+1. **Spoof.8**: an account's address can be taken by a copy of its creation sent ahead of it. It locks a new account
+   out and moves no money.
+2. **Repudiate.3**: a pause or a lowered limit leaves no event. An event would need a new contract, and the public one
+   keeps its history.
+3. **DoS.2**: many visitors together are not limited. The fees are test XLM, from the hosted relay and a spare account.
+4. **Elevation.5**, until our server enforces its content security policy: today the browser only reports what
+   it would block (block 8d).
 
 ## 4. Did we do a good job?
 

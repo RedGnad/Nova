@@ -134,7 +134,10 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 - The refund of a move past 10 % is shown by the tests and played on the local network, with a stand-in record
   rewritten 15 % higher; not on testnet: the real oracle has not produced one.
 - The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal.
-- One person can open several accounts, so the leaderboard can be gamed.
+- One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open.
+- Everything in the contract is public: anyone can read an account's bets, balance and shares by its address.
+- The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address.
+- An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.
 - What can go wrong, part by part, and what answers each threat, or that nothing does yet: [docs/threats.md](docs/threats.md).
