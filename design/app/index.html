@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nova</title>
+<link rel="stylesheet" href="../prototypes/shell.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="screens.css">
+<script src="../mockups/example-prices.js"></script>
+<script src="../prototypes/engine.js"></script>
+<script src="../prototypes/shell.js"></script>
+</head>
+<body>
+<div class="band">
+  <header class="bar">
+    <a class="logo" href="#" aria-label="Nova">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 36V13l9-9 14 16V4h9v23l-9 9-14-16v16z"/></svg><span>nova</span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Screens"></nav>
+    <p class="purse"><b class="num" data-figure="balance"></b><span>Test dollars</span></p>
+    <button class="help" data-open="help" data-on="play" aria-label="How a round works">?</button>
+  </header>
+  <section class="hero" data-on="play">
+    <h1>Everyone bets against the house. <b>Here, you can be the house.</b></h1>
+    <button class="them" data-go="House"><span>The house</span><b class="num" data-figure="house"></b><i>Be the house</i></button>
+    <p class="time"><span data-clock-label>left to bet</span><b class="num" data-clock></b><i class="left"><i data-left></i></i></p>
+  </section>
+  <section class="hero" data-on="house" hidden>
+    <h1>Everyone bets against the house. <b>Here, you can be the house.</b></h1>
+    <p class="fact"><span>The house</span><b class="num" data-figure="house"></b></p>
+    <p class="fact end"><span>$100 at the start is now</span><b class="num" data-read="hundred"></b></p>
+  </section>
+  <section class="hero one" data-on="market" hidden>
+    <button class="back" data-go="Play">← All markets</button>
+    <p class="fact"><span data-read="marketName"></span><b class="num" data-read="average"></b><small data-read="averageOf"></small></p>
+    <p class="time"><span data-clock-label>left to bet</span><b class="num" data-clock></b><i class="left"><i data-left></i></i></p>
+  </section>
+  <section class="hero three" data-on="leaderboard" hidden>
+    <p class="fact"><span>Players</span><b class="num" data-read="playersNet"></b><small>together</small></p>
+    <p class="fact"><span>Demo accounts</span><b class="num" data-read="demoNet"></b><small>not ranked</small></p>
+    <p class="fact"><span>The house</span><b class="num" data-read="houseNet"></b><small>the other side</small></p>
+  </section>
+  <section class="hero three" data-on="you" hidden>
+    <p class="fact"><span>Your bets</span><b class="num" data-read="net"></b><small data-read="count"></small></p>
+    <p class="fact"><span>In play</span><b class="num" data-read="inPlay"></b><small data-read="inPlayCount"></small></p>
+    <p class="fact"><span>In the house</span><b class="num" data-read="share"></b><small data-read="shareGain"></small></p>
+  </section>
+</div>
+<main data-on="play">
+  <ol class="feed" id="feed" aria-label="Latest on the contract" hidden></ol>
+  <section class="cards" id="cards"></section>
+  <section class="dock" id="dock" aria-label="Stake"></section>
+</main>
+<main class="two" data-on="house" hidden id="screen-house"></main>
+<main class="two" data-on="market" hidden id="screen-market"></main>
+<main class="two" data-on="leaderboard" hidden id="screen-leaderboard"></main>
+<main class="two" data-on="you" hidden id="screen-you"></main>
+<footer>This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Solana is a mark of the Solana Foundation, which is not affiliated with Nova and does not endorse it.</footer>
+<script src="app.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>

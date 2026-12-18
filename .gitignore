@@ -9,3 +9,8 @@ test_snapshots/
 __pycache__/
 probe/three-markets/target/
 bench/candles/
+
+# Design: only the document and the prototype the pages are built from; the rest is working material
+design/*
+!the notes
+!design/app/
