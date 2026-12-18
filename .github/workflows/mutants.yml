@@ -1,0 +1,96 @@
+# Started by hand only, never on a push: how well the contract's tests catch a change (cargo-mutants) and which of its
+# lines they run (cargo-llvm-cov), as Stellar's testing guides ask. The results are in the run's summary and in its
+# artifact. No secret, no deployment.
+#
+# Minutes: "list" counts the mutants without building anything, in a minute or two. "full" measures the coverage, then
+# builds and tests every mutant, for up to five hours: start it only once the count from "list" is known.
+name: Mutants and coverage
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "list: count the mutants only. full: the coverage, then every mutant."
+        type: choice
+        options: [list, full]
+        default: list
+
+permissions:
+  contents: read
+
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.92.0 --profile minimal --component llvm-tools-preview && rustup default 1.92.0
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0,cargo-nextest@0.9.154,cargo-llvm-cov@0.9.4
+
+      - name: Count the mutants
+        run: |
+          cargo mutants --package house --list > mutants-list.txt
+          {
+            echo "## Mutants of the house contract"
+            echo "Machine: $(nproc) cores, $(free -g | awk '/Mem:/ {print $2}') GB."
+            echo "$(wc -l < mutants-list.txt) mutants, by file:"
+            echo '```'
+            cut -d: -f1 mutants-list.txt | sort | uniq -c
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Coverage
+        if: inputs.mode == 'full'
+        run: |
+          cargo llvm-cov --package house --no-report
+          cargo llvm-cov report --summary-only | tee coverage-summary.txt
+          cargo llvm-cov report --lcov --output-path lcov.info
+          {
+            echo "## Coverage of the house contract by its tests"
+            echo '```'
+            cat coverage-summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mutants
+        if: inputs.mode == 'full'
+        timeout-minutes: 300
+        env:
+          NEXTEST_PROFILE: mutants
+        run: cargo mutants --package house --jobs 2 --annotations none
+
+      - name: Mutants, summary
+        if: always() && inputs.mode == 'full'
+        run: |
+          out=mutants.out
+          count() { if [ -f "$out/$1.txt" ]; then wc -l < "$out/$1.txt"; else echo "not written"; fi; }
+          {
+            echo "## Mutants: what the tests caught"
+            echo "Caught $(count caught), missed $(count missed), unviable $(count unviable), timed out $(count timeout)."
+            echo "### Missed"
+            echo '```'
+            cat "$out/missed.txt" 2>/dev/null || echo "none written"
+            echo '```'
+            echo "### Timed out"
+            echo '```'
+            cat "$out/timeout.txt" 2>/dev/null || echo "none written"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.mode == 'full'
+        with:
+          name: mutants-and-coverage
+          retention-days: 14
+          path: |
+            contracts/mutants-list.txt
+            contracts/coverage-summary.txt
+            contracts/lcov.info
+            contracts/mutants.out

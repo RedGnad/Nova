@@ -1,0 +1,4 @@
+# Used by the mutation run only (NEXTEST_PROFILE=mutants): one failing test is enough to know a change was caught, so
+# the others are stopped at once instead of waiting for the long random play.
+[profile.mutants]
+fail-fast = { max-fail = 1, terminate = "immediate" }

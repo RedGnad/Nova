@@ -14,3 +14,6 @@ bench/candles/
 design/*
 !the notes
 !design/app/
+
+# cargo-mutants output, if it is ever run outside GitHub
+contracts/mutants.out*

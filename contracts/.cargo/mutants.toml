@@ -1,0 +1,5 @@
+# cargo-mutants, run on GitHub by .github/workflows/mutants.yml (Stellar's guide "Mutation testing"): it changes the
+# contract's code one small change at a time and says which changes no test notices.
+test_tool = "nextest"
+# The tests themselves are not mutated.
+exclude_globs = ["house/src/test.rs"]
