@@ -1,213 +1,174 @@
-/** The leaderboard: players ranked by what their settled bets made, the house on its own row, demo accounts apart. */
+/**
+ * Leaderboard (the notes, "The four other pages"): the band, players, demo accounts and the house, which always
+ * add up to zero; then the house on its own row and the players ranked, yours tinted; since the start, or the last 24
+ * hours. Demo accounts are never ranked. Every figure is read on the chain.
+ */
 import { useEffect, useState } from "react";
-import { day, dollars, net, shortAddress } from "./format.js";
-import type { House } from "./use-house.js";
+import { net, shortAddress, shortDollars } from "./format.js";
+import { Roll } from "./play.js";
+import type { Board, House } from "./use-house.js";
 
 const BOARD_MS = 30_000;
+/** Players shown before a cut; the player's own row is shown wherever it ranks. */
 const TOP = 10;
+
+type Span = "all" | "day";
 
 interface Row {
   address: string;
   bets: number;
+  /** Not counted over the last 24 hours: the payment events give no won count. */
   won: number | null;
   staked: bigint;
   result: bigint;
 }
 
+/** The contract's own three totals: what players, demo accounts and the house made since the start. */
+export function BoardHero({ house }: { house: House }) {
+  const { totals } = house.state;
+  return (
+    <section className="hero three">
+      <p className="fact">
+        <span>Players</span>
+        <Roll text={net(totals.players_net)} />
+        <small>together</small>
+      </p>
+      <p className="fact">
+        <span>Demo accounts</span>
+        <Roll text={net(totals.demo_net)} />
+        <small>not ranked</small>
+      </p>
+      <p className="fact">
+        <span>The house</span>
+        <Roll text={net(totals.house_result)} />
+        <small>the other side</small>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * The players ranked by what their settled bets paid back less what they staked, then by their number of bets; and the
+ * house's result over the same span. Since the start, from each account's own figures, which the contract counts when
+ * a bet is paid; over the last 24 hours, from the payments of the rounds closed in that time, demo accounts included
+ * in the house's side and left out of the ranking.
+ */
+function rankOf(board: Board, span: Span, houseSince: bigint): { rows: Row[]; house: bigint } {
+  const demo = new Set(board.accounts.filter((entry) => entry.account.demo).map((entry) => entry.address));
+  const rows: Row[] = [];
+  let house = houseSince;
+  if (span === "all") {
+    for (const { address, account } of board.accounts) {
+      if (account.demo || account.bets === 0) continue;
+      rows.push({ address, bets: account.bets, won: account.won, staked: account.staked, result: account.returned - account.staked });
+    }
+  } else {
+    house = 0n;
+    for (const [address, day] of board.lastDay) {
+      house -= day.returned - day.staked;
+      if (!demo.has(address)) rows.push({ address, bets: day.bets, won: null, staked: day.staked, result: day.returned - day.staked });
+    }
+  }
+  rows.sort((left, right) => (right.result > left.result ? 1 : right.result < left.result ? -1 : right.bets - left.bets));
+  return { rows, house };
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
 export function BoardScreen({ house }: { house: House }) {
-  const [window, setWindow] = useState<"all" | "day">("all");
-  const { loadBoard, board, state, config, address } = house;
+  const [span, setSpan] = useState<Span>("all");
+  const { loadBoard, board, address, config } = house;
   useEffect(() => {
     loadBoard();
     const timer = setInterval(loadBoard, BOARD_MS);
     return () => clearInterval(timer);
   }, [loadBoard]);
 
-  const demo = new Set(board?.accounts.filter((entry) => entry.account.demo).map((entry) => entry.address) ?? []);
-  let rows: Row[] = [];
-  let houseRow = { bets: 0, staked: 0n, result: 0n };
-  if (board && window === "all") {
-    rows = board.accounts
-      .filter((entry) => !entry.account.demo && entry.account.bets > 0)
-      .map(({ address: owner, account }) => ({
-        address: owner,
-        bets: account.bets,
-        won: account.won,
-        staked: account.staked,
-        result: account.returned - account.staked,
-      }));
-    houseRow = { bets: Number(state.totals.bets), staked: state.totals.staked, result: state.totals.house_result };
-  } else if (board) {
-    for (const [owner, day] of board.lastDay) {
-      houseRow.bets += day.bets;
-      houseRow.staked += day.staked;
-      houseRow.result -= day.returned - day.staked;
-      if (!demo.has(owner)) rows.push({ address: owner, bets: day.bets, won: null, staked: day.staked, result: day.returned - day.staked });
-    }
-  }
-  rows.sort((left, right) => (right.result > left.result ? 1 : right.result < left.result ? -1 : right.bets - left.bets));
-  const mine = rows.findIndex((row) => row.address === address);
-  const shown = rows.length <= TOP + 2 ? rows.map((row, index) => ({ row, rank: index + 1 })) : [
-    ...rows.slice(0, TOP).map((row, index) => ({ row, rank: index + 1 })),
-    ...(mine >= TOP && mine < rows.length - 1 ? [{ row: rows[mine]!, rank: mine + 1 }] : []),
-    { row: rows.at(-1)!, rank: rows.length },
-  ];
-  const ahead = rows.filter((row) => row.result > 0n).length;
-  const since = day(Number(state.totals.started));
+  // Until every account is read, the ranking is unknown: no row is guessed, and the house over 24 hours waits too.
+  const ranked = board ? rankOf(board, span, house.state.totals.house_result) : null;
+  const houseNet = span === "all" ? house.state.totals.house_result : (ranked?.house ?? null);
+  const rows = ranked?.rows ?? [];
+  const mine = address ? rows.findIndex((row) => row.address === address) : -1;
+  const top = rows.slice(0, TOP);
+  const between = mine >= TOP ? mine - TOP : 0;
+  const after = rows.length - Math.max(TOP, mine + 1);
+  const hasResults = (house.me?.account.bets ?? 0) > 0;
+
+  const line = (row: Row, rank: number) => {
+    const me = row.address === address;
+    const who = me ? "You" : row.address === config.operator ? "Nova" : null;
+    return (
+      <li key={row.address} className={me ? "me" : undefined}>
+        <span className="rank">{rank}</span>
+        <span className="name">
+          <b>
+            {who ? (
+              <>
+                {who} <span>{shortAddress(row.address)}</span>
+              </>
+            ) : (
+              shortAddress(row.address)
+            )}
+          </b>
+          <small>{row.won === null ? plural(row.bets, "bet") : `${row.won} won of ${row.bets}`}</small>
+        </span>
+        <span className="staked">{shortDollars(row.staked)} staked</span>
+        <b className={`net${row.result > 0n ? " money" : ""}`}>{net(row.result)}</b>
+      </li>
+    );
+  };
 
   return (
-    <main className="page">
-      <div className="cols">
-        <div className="stack">
-          <section className="hero-house">
-            <p className="label">Leaderboard · since {since}</p>
-            <h1 className="display page-h1">Everyone against the house</h1>
-            <p className="muted lead-house">
-              Players ranked by what their settled bets made or lost. The house has its own row: when the players lose together, it climbs.
-            </p>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <div className="segmented small-seg">
-                <button type="button" className={window === "all" ? "on" : undefined} onClick={() => setWindow("all")}>
-                  Since the start
-                </button>
-                <button type="button" className={window === "day" ? "on" : undefined} onClick={() => setWindow("day")}>
-                  Last 24 hours
-                </button>
-              </div>
-              <span className="label hide-phone">
-                {rows.length} player{rows.length === 1 ? "" : "s"} · {houseRow.bets.toLocaleString("en-US")} bets settled
+    <main className="two">
+      <div className="col">
+        <section className="panel" aria-label="Leaderboard">
+          <div className="choice" role="group" aria-label="Span">
+            {(["all", "day"] as const).map((one) => (
+              <button key={one} type="button" className={span === one ? "on" : undefined} aria-pressed={span === one} onClick={() => setSpan(one)}>
+                {one === "all" ? "Since the start" : "Last 24 hours"}
+              </button>
+            ))}
+          </div>
+          <ol className="board num">
+            <li className="house">
+              <span className="name">
+                <b>The house</b>
+                <small>everyone who deposited</small>
               </span>
-            </div>
-            {board ? (
-              <table className="ledger board">
-                <thead>
-                  <tr>
-                    <th className="n rank">#</th>
-                    <th>Player</th>
-                    <th className="n hide-phone">Bets</th>
-                    <th className="n hide-phone">Staked</th>
-                    <th className="n">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="house">
-                    <td className="n rank" />
-                    <td>
-                      <span className="who">
-                        <span className="avatar house-mark">
-                          <i />
-                          <i />
-                          <i />
-                        </span>
-                        <span>
-                          <b>The house</b>
-                          <span className="sub">
-                            Everyone who deposited · {state.totals.depositors} depositor{state.totals.depositors === 1 ? "" : "s"}
-                          </span>
-                        </span>
-                      </span>
-                    </td>
-                    <td className="n hide-phone">{houseRow.bets.toLocaleString("en-US")}</td>
-                    <td className="n hide-phone">{dollars(houseRow.staked, 0)}</td>
-                    <td className={`n${houseRow.result > 0n ? " money" : ""}`}>{net(houseRow.result)}</td>
-                  </tr>
-                  {shown.map(({ row, rank }, index) => (
-                    <BoardRow
-                      key={row.address}
-                      row={row}
-                      rank={rank}
-                      me={row.address === address}
-                      operator={row.address === config.operator}
-                      gap={index > 0 && rank - shown[index - 1]!.rank > 1 ? rank - shown[index - 1]!.rank - 1 : 0}
-                    />
-                  ))}
-                  {rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="faint small">
-                        No settled bet {window === "day" ? "in the last 24 hours" : "yet"}.
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
+              <b className={`net${houseNet !== null && houseNet > 0n ? " money" : ""}`}>{houseNet === null ? "$…" : net(houseNet)}</b>
+            </li>
+            {ranked === null ? (
+              <li className="none">Reading every account on Stellar</li>
             ) : (
-              <p className="label">Reading every account on Stellar</p>
+              <>
+                {top.map((row, index) => line(row, index + 1))}
+                {between > 0 ? <li className="none">{plural(between, "player")} between</li> : null}
+                {mine >= TOP ? line(rows[mine]!, mine + 1) : null}
+                {after > 0 ? <li className="none">{plural(after, "more player")}</li> : null}
+                {mine < 0 ? (
+                  <li className="none">{span === "day" && hasResults ? "No result of yours in the last 24 hours." : "Your first result puts you here."}</li>
+                ) : null}
+              </>
             )}
-            <p className="small faint rule-top" style={{ marginTop: 16 }}>
-              Result: what a player's settled bets paid back, minus what they staked. Bets still in play do not count until they settle. Demo accounts, run by Nova to keep the
-              house moving, are not ranked: their total is in the summary.
-              {window === "day" ? " The last 24 hours are read from the network's events." : ""}
-            </p>
-          </section>
-        </div>
-
-        <aside className="stack">
-          <section className="panel">
-            <div className="panel-head">
-              <h2 className="title">Players or the house?</h2>
-              <span className="label">Since {since}</span>
-            </div>
-            <dl className="kv">
-              <dt>Players together</dt>
-              <dd className={state.totals.players_net > 0n ? "money" : undefined}>{net(state.totals.players_net)}</dd>
-              <dt>Demo accounts, not ranked</dt>
-              <dd>{net(state.totals.demo_net)}</dd>
-              <dt>The house</dt>
-              <dd className={state.totals.house_result > 0n ? "money" : undefined}>{net(state.totals.house_result)}</dd>
-              {window === "all" && board ? (
-                <>
-                  <dt>Players ahead</dt>
-                  <dd>
-                    {ahead} of {rows.length}
-                  </dd>
-                </>
-              ) : null}
-            </dl>
-            <p className="small faint rule-top" style={{ marginTop: 16 }}>
-              Every dollar a player wins, the house pays. Every stake lost goes to the house. Players, demo accounts and the house always add up to zero.
-            </p>
-            <a className="secondary" href="#/house" style={{ marginTop: 16 }}>
-              Be the house →
-            </a>
-          </section>
-        </aside>
+          </ol>
+          <p className="quiet-line">
+            {span === "all"
+              ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
+              : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked."}
+          </p>
+        </section>
+      </div>
+      <div className="col side-col">
+        <section className="panel" aria-label="Be the house">
+          <h2>Be the house</h2>
+          <p>
+            A stake lost goes to the house. A win, it pays. <b>The house can lose.</b>
+          </p>
+          <a className="main" href="#/house">
+            See the house
+          </a>
+        </section>
       </div>
     </main>
-  );
-}
-
-function BoardRow({ row, rank, me, operator, gap }: { row: Row; rank: number; me: boolean; operator: boolean; gap: number }) {
-  return (
-    <>
-      {gap > 0 ? (
-        <tr className="gap">
-          <td colSpan={5}>
-            <span className="faint small">
-              · · · {gap} player{gap > 1 ? "s" : ""} between
-            </span>
-          </td>
-        </tr>
-      ) : null}
-      <tr className={me ? "me" : undefined}>
-        <td className="n rank">{rank}</td>
-        <td>
-          <span className="who">
-            <span className="avatar">{row.address.slice(0, 4)}</span>
-            <span>
-              {me ? <b>You </b> : null}
-              {operator ? <b>Nova </b> : null}
-              <span className="addr">{shortAddress(row.address)}</span>
-              <span className="sub">{row.won === null ? `${row.bets} settled` : `${row.won} won of ${row.bets}`}</span>
-            </span>
-          </span>
-        </td>
-        <td className="n hide-phone">{row.bets}</td>
-        <td className="n hide-phone">{dollars(row.staked, 0)}</td>
-        <td className={`n${row.result > 0n ? " money" : ""}`}>{net(row.result)}</td>
-      </tr>
-    </>
   );
 }

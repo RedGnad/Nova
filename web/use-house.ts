@@ -38,6 +38,8 @@ import { keptCalls, settleKept } from "./kept.js";
 const REFRESH_MS = 5_000;
 /** Records read per market: the oracle answers nothing above 20 (testnet, 16 Dec 2026), and gives one more. */
 const RECORDS_READ = 20;
+/** The ledgers the leaderboard reads back for its last 24 hours: about 30 hours at five seconds each. */
+const DAY_LEDGERS_READ = 21_600;
 /** Times read once at the start: two days, for the house's figures over 24 hours. */
 const TIMES_AT_START = 2 * 288;
 /**
@@ -62,7 +64,7 @@ export interface Done {
 
 export interface Board {
   accounts: { address: string; account: Account }[];
-  /** Per account, over the last 24 hours: bets settled, staked, paid back. */
+  /** Per account, the rounds closed in the last 24 hours and paid: bets settled, staked, paid back. */
   lastDay: Map<string, { bets: number; staked: bigint; returned: bigint }>;
   readAt: number;
 }
@@ -469,13 +471,16 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       const latest = await readState(base.server, base.target);
       const accounts = await readAccounts(base.server, base.target, 0, latest.totals.accounts);
       const { sequence } = await base.server.getLatestLedger();
-      const dayAgo = sequence - 17_280;
+      // Ledgers close about every five seconds: reading 30 hours of them is sure to hold every payment of a round
+      // closed in the last 24 hours, which are then picked by their round's time. Testnet keeps seven days of events.
+      const readFrom = sequence - DAY_LEDGERS_READ;
       const seen = boardFrom.current;
-      const { events, through } = await readEvents(base.server, base.target, "paid", [null, null], Math.max(seen.through + 1, dayAgo));
-      const kept = [...seen.events.filter((event) => event.ledger >= dayAgo), ...events.map(toPaid)];
+      const { events, through } = await readEvents(base.server, base.target, "paid", [null, null], Math.max(seen.through + 1, readFrom));
+      const kept = [...seen.events.filter((event) => event.ledger >= readFrom), ...events.map(toPaid)];
       boardFrom.current = { through, events: kept };
+      const dayAgo = now() - 24 * 3600;
       const lastDay = new Map<string, { bets: number; staked: bigint; returned: bigint }>();
-      for (const event of kept) {
+      for (const event of kept.filter((one) => one.time >= dayAgo)) {
         const row = lastDay.get(event.account) ?? { bets: 0, staked: 0n, returned: 0n };
         event.higher.forEach((higher, market) => {
           const stake = higher + event.lower[market]!;
@@ -489,7 +494,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       }
       setBoard({ accounts, lastDay, readAt: Date.now() });
     })().catch((reason: Error) => console.warn("Leaderboard:", reason.message));
-  }, [base]);
+  }, [base, now]);
 
   // ---- Actions ----
   const act = useCallback(

@@ -443,11 +443,13 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
   const from = round && round.start_price > 0n ? round.start_price : recordAt(startAt);
   const to = round && round.final_price > 0n ? round.final_price : recordAt(finalAt);
   const stake = strip.stakes[0] + strip.stakes[1];
-  const what = SIDES.filter((side) => strip.stakes[side] > 0n).map((side) => (
+  // A bet on both sides reads "↑ $10 ↓ $5": one space between the two.
+  const what = SIDES.filter((side) => strip.stakes[side] > 0n).flatMap((side, index) => [
+    index ? " " : null,
     <b key={side} className={side === 0 ? "higher" : "lower"}>
       {arrow(side)} {shortDollars(strip.stakes[side])}
-    </b>
-  ));
+    </b>,
+  ]);
 
   const key = resultKey(strip.time, market);
   // A result arriving while watched waits its turn as being paid, then shows its prices before its net.

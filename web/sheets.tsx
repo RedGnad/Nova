@@ -8,13 +8,12 @@ export function RunningSheet({ running }: { running: Running }) {
   const now = useNow(() => Date.now() / 1000);
   return (
     <>
-      <div className="scrim" />
-      <div className="sheet" role="status" aria-live="polite">
-        <div className="grip" />
-        <p className="label">On Stellar</p>
-        <h2 className="display sheet-h">{running.step}</h2>
-        <p className="wait" style={{ marginTop: 14 }}>
-          <span className="mono">{countdown(now - running.since / 1000)}</span> so far.
+      <div className="running-scrim" />
+      <div className="running" role="status" aria-live="polite">
+        <p>On Stellar</p>
+        <h2>{running.step}</h2>
+        <p className="num">
+          <b>{countdown(now - running.since / 1000)}</b> so far.
         </p>
       </div>
     </>

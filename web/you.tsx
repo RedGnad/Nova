@@ -3,6 +3,7 @@
  * play as strips, and the account. Every figure is read on the chain; the bets and requests on their way are the same
  * entries Play and House show.
  */
+import { useState } from "react";
 import { stakeOn, unseen } from "../lib/bets.js";
 import { DOLLAR, Kind, Outcome, worth } from "../lib/house.js";
 import { paidBets } from "./derive.js";
@@ -134,9 +135,16 @@ export function YouScreen({ house, bets, opening, findAccount }: { house: House;
   );
 }
 
+/** Results shown at first, and added by each "Show older results". */
+const RESULTS_PAGE = 20;
+
+/** `Bitcoin, 23:30`, with the date before the time for another day: `Bitcoin, 16 Dec 23:30`. */
+const betName = (name: string, time: number, now: number) => `${nameOf(name)}, ${day(time) === day(now) ? "" : `${day(time)} `}${clock(time)}`;
+
 /** The bets paid, newest first, from the payment events the network keeps (about seven days on testnet). */
 function Results({ house }: { house: House }) {
   const now = useTick(house);
+  const [shown, setShown] = useState(RESULTS_PAGE);
   const me = house.me?.account ?? null;
   const rows = paidBets(house.paid, house.times, house.config, house.landing);
   const explorer = house.network.explorerUrl;
@@ -151,7 +159,7 @@ function Results({ house }: { house: House }) {
         older > 0 ? null : <p className="empty">Your results land here, {between(2 * house.step, 3 * house.step)} after each bet.</p>
       ) : (
         <ul className="list num">
-          {rows.map((bet) => {
+          {rows.slice(0, shown).map((bet) => {
             const name = house.config.markets[bet.market]!;
             const round = house.times.get(bet.time)?.rounds[bet.market];
             const stake = bet.higher + bet.lower;
@@ -169,10 +177,7 @@ function Results({ house }: { house: House }) {
                   {SIDES.filter((side) => (side === 0 ? bet.higher : bet.lower) > 0n)
                     .map((side) => `${arrow(side)} ${shortDollars(side === 0 ? bet.higher : bet.lower)}`)
                     .join(" ")}{" "}
-                  <small>
-                    {nameOf(name)}, {day(bet.time) === day(now) ? "" : `${day(bet.time)} `}
-                    {clock(bet.time)}
-                  </small>
+                  <small>{betName(name, bet.time, now)}</small>
                 </b>
                 <span className={`net${known && back > stake ? " money" : ""}`}>{known ? net(back - stake) : "$…"}</span>
                 <small>{!known ? "" : refunded ? refundWhy(start, final, house) : start && final ? `${price(start, name)} → ${price(final, name)}` : ""}</small>
@@ -189,6 +194,12 @@ function Results({ house }: { house: House }) {
           })}
         </ul>
       )}
+      {rows.length > shown ? (
+        <button type="button" className="more" onClick={() => setShown(shown + RESULTS_PAGE)}>
+          Show older results
+        </button>
+      ) : null}
+      {/* Counted from the contract's figure less every event read, not from the rows shown. */}
       {older > 0 && house.paidSince !== null ? <p className="empty">{olderWords(rows.length > 0, house.paidSince, older)}</p> : null}
     </section>
   );
@@ -208,6 +219,7 @@ function Playing({ house, bets }: { house: House; bets: Bets }) {
             return (
               <li key={`${row.time}-${row.market}`}>
                 <Mark market={name} />
+                <small>{betName(name, row.time, now)}</small>
                 <Ride house={house} market={row.market} name={name} strip={row} now={now} />
               </li>
             );

@@ -1,10 +1,7 @@
-/**
- * Nova's page: the shell of the notes (the blue band, the navigation, the footer), Play, and the present
- * House, Leaderboard, You and market pages inside it until theirs are built.
- */
+/** Nova's page: the shell of the notes (the blue band, the navigation, the footer) and its five pages. */
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { openTime } from "./blocks.js";
-import { BoardScreen } from "./board.js";
+import { BoardHero, BoardScreen } from "./board.js";
 import { clock, countdown, dollars, nameOf, price } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
@@ -98,11 +95,7 @@ export function App() {
     } else if (tab === "House") {
       screen = <HouseScreen house={house} bets={bets} running={running?.step ?? null} openAccount={() => setOpening("explain")} />;
     } else if (tab === "Leaderboard") {
-      screen = (
-        <div className="legacy">
-          <BoardScreen house={house} />
-        </div>
-      );
+      screen = <BoardScreen house={house} />;
     } else if (tab === "You") {
       screen = <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} />;
     } else {
@@ -143,6 +136,7 @@ export function App() {
         {house && tab === "Play" && market < 0 ? <PlayHero house={house} held={landing.houseHeld} /> : null}
         {house && tab === "House" ? <HouseHero house={house} /> : null}
         {house && tab === "You" ? <YouHero house={house} bets={bets} /> : null}
+        {house && tab === "Leaderboard" ? <BoardHero house={house} /> : null}
         {house && market >= 0 ? <MarketHero house={house} market={market} /> : null}
       </div>
 
@@ -175,18 +169,18 @@ export function App() {
         </>
       ) : null}
       {house && (running || error) ? (
-        <div className="legacy">
+        <>
           {error ? (
             <div className="toast" role="alert">
               <p>{error}</p>
-              <button type="button" className="secondary" onClick={house.clearError}>
+              <button type="button" onClick={house.clearError}>
                 Close
               </button>
             </div>
           ) : null}
           {/* On House, a request under way is its strip, and the page stays in reach. */}
           {running && tab !== "House" ? <RunningSheet running={running} /> : null}
-        </div>
+        </>
       ) : null}
     </div>
   );
