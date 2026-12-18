@@ -144,6 +144,24 @@ ok   BTC: last record $44,675.56, for 2026-12-18 04:40 UTC, 3 min 26 s ago
 
 It exits with 1 if a check fails, and says so of a figure it cannot read instead of showing a zero.
 
+## The event's four criteria, and where to check each
+
+| Criterion | What Nova shows | Where to check it |
+|---|---|---|
+| Working product | A bet from a fingerprint to its payout on testnet, against the real oracle, and a house that takes deposits and withdrawals | The live link above; `npm run verify`; the transactions of "Proven on testnet"; `npm run local`, which needs neither testnet nor us |
+| Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. Of the 380 entries listed on 18 Dec 2026, read by their descriptions, none presents such a house | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs`; the reading of the field in [docs/facts.md](docs/facts.md) |
+| Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
+| Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
+
+**The tests, measured.** 30 tests of the contract and 74 of what the page and the server share run on every push,
+after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
+tests plays thousands of random bets, deposits, withdrawals and settlements in any order and checks the money rules
+throughout. Mutation testing (cargo-mutants 27.1.0, started by hand): of 515 single changes to the contract's code,
+32 do not compile, 1 changes nothing a caller can see and is left out with its reason, and a test fails on each of
+the other 482: 416 in the full run of 18 Dec 2026, the last 66 in a second run, after 12 tests were written for
+them. Before those 12, the tests ran 96.6 % of the contract's lines; not measured again. This says the tests notice
+these changes, not that the contract is right: it is not audited.
+
 ## Limits
 
 - One price source. A wrong record that moves the price by less than 10 % is not seen; the cap bounds what it costs.

@@ -201,6 +201,6 @@ README's Limits.
   carried out at once that leaves the free money below zero (rule 3), a deposit sent back from a house a time emptied
   (rule 2); the random play never reached those cases. The others are boundaries tested on one side only, the
   figures kept for the screens and the thirty days kept at each call. Each now has a test, but one left out with its
-  reason in `contracts/.cargo/mutants.toml`. This file is to be read again after the check of those tests, and after
-  any change to the parts above.
+  reason in `contracts/.cargo/mutants.toml`, and a second run (50342046779) found each of the 66 others caught. This
+  file is to be read again after any change to the parts above.
 - **What would improve it next time?** A second reader who did not write the code.
