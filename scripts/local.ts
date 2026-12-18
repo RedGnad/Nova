@@ -97,6 +97,8 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
     rpcUrl,
     passphrase: PASSPHRASE,
     friendbotUrl: `http://localhost:${RPC_PORT}/friendbot`,
+    // The container runs the RPC only (`--enable rpc`), no Horizon.
+    horizonUrl: null,
     explorerUrl: null,
     madeUpPrices: true,
     oracle,

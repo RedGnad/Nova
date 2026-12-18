@@ -6,6 +6,7 @@
 import { type CSSProperties, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
 import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
+import { firstView } from "../lib/opening.js";
 import { openTime, type RideBet } from "./blocks.js";
 import { capOf, paidBets, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
@@ -14,6 +15,7 @@ import type { Feed, FeedEvent } from "./use-feed.js";
 import type { House } from "./use-house.js";
 import { type Landing, resultKey, type Stage } from "./use-landing.js";
 import { bump, buzz, calm, fly } from "./motion.js";
+import { Plain } from "./player.js";
 import { duration } from "./words.js";
 
 export const STAKES = [5n, 10n, 25n];
@@ -590,11 +592,15 @@ export function CheckingNote({ bets }: { bets: Bets }) {
 
 // ---- The first bet ----
 
-type FirstStep = "explain" | "opening" | "explain2" | "allowing" | "declined1" | "declined2" | "closed";
+/** Why the account tray was opened on purpose: see FirstBet. */
+export type Wanted = "explain" | "found" | "retry" | "fresh";
+
+type FirstStep = "explain" | "opening" | "explain2" | "allowing" | "declined1" | "declined2" | "closed" | "unopened" | "fresh";
 
 /**
  * `wanted`: opened on purpose, with no bet behind it: at its first step (House's "Open my account"), or looking for an
- * account already made (You's "I already have an account"). `done` says it is over; `opening` says, while an account
+ * account already made (You's "I already have an account"), or for the account this browser made and could not open:
+ * trying it again (`retry`) or, as a separate choice asked twice, starting a different one (`fresh`). `done` says it is over; `opening` says, while an account
  * is being opened, whether it is one already made (`true`), a new one (`false`), or none (`null`). Once the account is
  * open, nothing is bet or deposited by itself.
  */
@@ -607,13 +613,17 @@ export function FirstBet({
 }: {
   house: House;
   bets: Bets;
-  wanted?: "explain" | "found" | null;
+  wanted?: Wanted | null;
   done?: () => void;
   opening?: (found: boolean | null) => void;
 }) {
   const now = useTick(house);
   const [step, setStep] = useState<FirstStep | null>(null);
   const [found, setFound] = useState(false);
+  // Why the last try to open or find an account failed, when it is a sentence for the player.
+  const [why, setWhy] = useState<string | null>(null);
+  // An account made here and not opened raises the tray once by itself; after "Not now", only a tap raises it.
+  const told = useRef(false);
   const latest = useRef(house);
   latest.current = house;
   // The tray rises once a bet waits for the account, not during its Undo time: on a phone it would cover the third
@@ -633,12 +643,26 @@ export function FirstBet({
       void openAccount(true);
       return;
     }
-    if (step === null && (waiting || wanted)) setStep(house.address ? "explain2" : "explain");
+    if (step === null && wanted === "retry" && !house.address) {
+      void reopen();
+      return;
+    }
+    if (step === null && wanted === "fresh" && !house.address) {
+      setStep("fresh");
+      return;
+    }
+    if (step === null && !told.current && house.opening.kind === "unopened") {
+      told.current = true;
+      setStep("unopened");
+      return;
+    }
+    if (step === null && (waiting || wanted)) setStep(house.address ? "explain2" : (firstView(house.opening) ?? "explain"));
     if (step === null && bets.missed.length) setStep("closed");
-    // Its only bet taken back: nothing is behind it any more, unless a fingerprint is already asked for.
-    const asking = step === "opening" || step === "allowing" || step === "closed";
+    // Its only bet taken back: nothing is behind it any more, unless the player is already asked something (a
+    // fingerprint, the account that could not be opened, a different account), which stays until answered.
+    const asking = step === "opening" || step === "allowing" || step === "closed" || step === "unopened" || step === "fresh";
     if (step !== null && !asking && !pending && !wanted && !bets.missed.length) setStep(null);
-  }, [bets.ready, waiting, pending, wanted, done, step, house.address, bets.missed.length]);
+  }, [bets.ready, waiting, pending, wanted, done, step, house.address, house.opening, bets.missed.length]);
 
   const accountOpening = step === "opening" && !house.address;
   useEffect(() => opening?.(accountOpening ? found : null), [opening, accountOpening, found]);
@@ -656,12 +680,26 @@ export function FirstBet({
   };
   const openAccount = async (existing: boolean) => {
     setFound(existing);
+    setWhy(null);
     setStep("opening");
     try {
       await latest.current.open(existing, () => undefined);
     } catch (reason) {
       console.warn("Account:", (reason as Error).message);
+      setWhy(reason instanceof Plain ? reason.message : null);
       setStep("declined1");
+      return;
+    }
+    if (latest.current.needsFingerprint) await allow(false);
+    else setStep(null);
+  };
+  /** Opens again the account this browser made, with no fingerprint and never a new account. */
+  const reopen = async () => {
+    setFound(true);
+    setStep("opening");
+    const opened = await latest.current.reopen();
+    if (opened.kind !== "open") {
+      setStep("unopened");
       return;
     }
     if (latest.current.needsFingerprint) await allow(false);
@@ -742,9 +780,43 @@ export function FirstBet({
         </div>
       </>
     ),
+    unopened: (
+      <>
+        <h2>Your account could not be opened.</h2>
+        <p>
+          {house.opening.kind === "unopened" ? house.opening.why : null}
+          {pending ? " Nothing was bet." : null}
+        </p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void reopen()}>
+            Try again
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            {waiting ? "Take my bet back" : "Not now"}
+          </button>
+        </div>
+        <button type="button" className="link" onClick={() => setStep("fresh")}>
+          Start a different account
+        </button>
+      </>
+    ),
+    fresh: (
+      <>
+        <h2>Start a different account?</h2>
+        <p>It opens with 100 new test dollars. The account this browser could not open is not moved into it.</p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(false)}>
+            Start a different account
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Back
+          </button>
+        </div>
+      </>
+    ),
     declined1: (
       <>
-        <h2>No account was made. Nothing was taken.</h2>
+        <h2>{why ?? (found ? "No account was found. Nothing was taken." : "No account was made. Nothing was taken.")}</h2>
         <div className="row">
           <button type="button" className="go" onClick={() => void openAccount(found)}>
             Try again
@@ -836,6 +908,7 @@ export function PlayScreen({
   setStake,
   landing,
   only,
+  openAccount,
   children,
 }: {
   house: House;
@@ -846,6 +919,8 @@ export function PlayScreen({
   landing: Landing;
   /** One market's page: its own card and the stake bar beside `children`, its panels. */
   only?: number;
+  /** Raises the account tray: a tap while this browser's account could not be opened says so there. */
+  openAccount?: () => void;
   children?: ReactNode;
 }) {
   const now = useTick(house);
@@ -854,6 +929,11 @@ export function PlayScreen({
   useSlide(openTime(now, house.step));
 
   const onTap = (market: number, side: Side, button: HTMLElement) => {
+    if (house.opening.kind === "unopened") {
+      bump(button, "no");
+      openAccount?.();
+      return;
+    }
     const amount = stake * DOLLAR;
     const refused = bets.tap(openTime(house.now(), house.step), market, side, amount);
     if (refused) {

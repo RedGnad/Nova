@@ -22,6 +22,7 @@ import {
 import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent } from "../lib/deliver.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
+import { afterOpening, type Held, type Lookup, lookupOf, type Opening } from "../lib/opening.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
 
 /** Seven days of five-second ledgers: the length of the kit's own stored session. */
@@ -92,6 +93,10 @@ export class PlayerAccount {
   private readonly storage: IndexedDBStorage;
   private afterFingerprint: () => void = () => undefined;
   address: string | null = null;
+  /** Where the page stands with the account this browser made: see lib/opening.ts. */
+  opening: Opening = { kind: "none" };
+  /** What the kit's indexer held for the last fingerprint, read before the kit looked for its account. */
+  private lookup: Lookup | null = null;
   private secondKey: SecondKey | null = null;
   private kept: Promise<number> | null = null;
 
@@ -110,6 +115,9 @@ export class PlayerAccount {
       accountWasmHash: network.accountWasmHash,
       webauthnVerifierAddress: network.webauthnVerifier,
       ed25519VerifierAddress: network.ed25519Verifier,
+      // Past the RPC's history the kit reads an account's creation from Horizon: named here, and in our server's
+      // content security policy, rather than left to the kit's default.
+      horizonUrl: network.horizonUrl ?? false,
       relayerUrl: `${location.origin}/api/relay`,
       rpName: "Nova",
       storage: this.storage,
@@ -130,17 +138,27 @@ export class PlayerAccount {
     return answer;
   }
 
-  /** Finds the account this browser already has, without asking anything. */
-  async restore(): Promise<boolean> {
-    let found = await this.kit.connectWallet();
-    if (!found) {
-      // The kit forgets its session after seven days, not the account itself.
-      const known = (await this.storage.getAll()).filter((saved) => saved.deploymentStatus === "deployed");
-      const latest = known.sort((left, right) => right.createdAt - left.createdAt)[0];
-      if (latest) found = await this.kit.connectWallet({ credentialId: latest.credentialId });
+  /**
+   * Opens the account this browser already has, without asking anything. Never throws: an account this browser made
+   * and could not open is said so (`unopened`), never taken for no account.
+   */
+  async restore(): Promise<Opening> {
+    // The kit forgets its session after seven days, not the account itself.
+    const known = (await this.storage.getAll().catch(() => [])).filter((saved) => saved.deploymentStatus === "deployed");
+    const latest = known.sort((left, right) => right.createdAt - left.createdAt)[0];
+    const held: Held | null = latest?.contractId ? { contractId: latest.contractId } : null;
+    let failure: unknown = null;
+    let found: { contractId: string } | null = null;
+    try {
+      found = await this.kit.connectWallet();
+      if (!found && latest) found = await this.kit.connectWallet({ credentialId: latest.credentialId });
+    } catch (reason) {
+      failure = reason;
+      console.error("Restore:", reason);
     }
     await this.connected(found?.contractId ?? null);
-    return this.address !== null;
+    this.opening = afterOpening(held, this.address, failure);
+    return this.opening;
   }
 
   /** One fingerprint: a new account. */
@@ -150,15 +168,27 @@ export class PlayerAccount {
     const created = await this.kit.createWallet("Nova", `Nova ${new Date().toISOString().slice(0, 10)}`, { autoSubmit: true });
     if (!created.submitResult?.success) throw created.submitResult?.error ?? new Error("The account was not created");
     await this.connected(created.contractId);
+    this.opening = { kind: "open", address: created.contractId };
   }
 
   /** One fingerprint: an account made on another device or before this browser was cleared. */
   async recover(report: Report): Promise<void> {
     report(FINGERPRINT);
     this.afterFingerprint = () => report("Looking for your account on Stellar");
-    const found = await this.kit.connectWallet({ prompt: true });
+    this.lookup = null;
+    let found: { contractId: string } | null;
+    try {
+      found = await this.kit.connectWallet({ prompt: true });
+    } catch (reason) {
+      // The kit only finds an account once the indexer has recorded its creation, which takes minutes.
+      if (this.lookup === "tooRecent") {
+        throw new Plain("This account was made too recently to be found from another browser. Try again in a few minutes.");
+      }
+      throw reason;
+    }
     if (!found) throw new Error("No account was found for this fingerprint");
     await this.connected(found.contractId);
+    this.opening = { kind: "open", address: found.contractId };
   }
 
   /**
@@ -172,6 +202,7 @@ export class PlayerAccount {
     if (!this.kit.indexer || (await this.storage.get(credentialId))) return;
     // The indexer's client takes the credential's id in hex, and the browser gives it in base64url.
     const { contracts } = await this.kit.indexer.lookupByCredentialId(hexOf(credentialId));
+    this.lookup = lookupOf(contracts);
     const record = contracts.find((contract) => contract.derived_address && !contract.collision && !contract.incomplete);
     if (!record?.creation_transaction_hash || !record.birth_wasm_hash || !record.creation_ledger) return;
     await this.storage.save({

@@ -31,6 +31,7 @@ import {
 } from "../lib/house.js";
 import { markRead, missingTimes } from "../lib/times.js";
 import type { Network } from "../lib/network.js";
+import type { Opening } from "../lib/opening.js";
 import { NotOpenYet, NotTaken, type Placed, Plain, PlayerAccount, type Signed, type Step, Unconfirmed } from "./player.js";
 import { keptCalls, settleKept } from "./kept.js";
 
@@ -93,6 +94,8 @@ export interface House {
   now: () => number;
   state: HouseState;
   address: string | null;
+  /** Whether this browser's account is open, absent, or made here and not opened now: see lib/opening.ts. */
+  opening: Opening;
   needsFingerprint: boolean;
   /** When the second key stops signing, in seconds, or null when there is none. */
   secondKeyUntil: number | null;
@@ -130,6 +133,8 @@ export interface House {
   recover: () => Promise<boolean>;
   /** The first bet's steps, without the sheet: they throw, and the tray says what happened. */
   open: (found: boolean, report: (step: string) => void) => Promise<void>;
+  /** Tries again to open the account this browser made, without a fingerprint. Never throws. */
+  reopen: () => Promise<Opening>;
   allow: (report: (step: string) => void) => Promise<void>;
   /** Signs and sends one bet; see PlayerAccount.signed for what each answer means. */
   signBet: (bet: Bet, hooks: { keep: (signed: Signed) => void; onHash: (hash: string) => void; onStep: (step: Step) => void }) => Promise<Placed>;
@@ -173,6 +178,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const [base, setBase] = useState<Base | null>(null);
   const [state, setState] = useState<HouseState | null>(null);
   const [address, setAddress] = useState<string | null>(null);
+  const [opening, setOpening] = useState<Opening>({ kind: "none" });
   const [needsFingerprint, setNeedsFingerprint] = useState(true);
   const [secondKeyUntil, setSecondKeyUntil] = useState<number | null>(null);
   const [me, setMe] = useState<AccountView | null>(null);
@@ -240,7 +246,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       if (!alive) return;
       setState(first);
       report("Looking for your account");
-      await account.restore().catch((reason: Error) => console.error("Restore:", reason));
+      await account.restore();
       if (!alive) return;
       setBase({ network: { ...network, house: network.house }, target, server, config: first.config, account, skew });
       setRunning(null);
@@ -267,6 +273,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     if (!base) return;
     const { account, server } = base;
     setAddress(account.address);
+    setOpening(account.opening);
     setNeedsFingerprint(await account.needsFingerprint().catch(() => true));
     const until = account.secondKeyUntil;
     if (until !== null && ledgerRef.current.sequence === 0) {
@@ -629,6 +636,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       now,
       state,
       address,
+      opening,
       needsFingerprint,
       secondKeyUntil,
       me,
@@ -655,6 +663,12 @@ export function useHouse(): { house: House | null; running: Running | null; erro
         await (found ? account.recover(tell) : account.create(tell));
         await syncAccount();
         await refresh().catch(() => undefined);
+      },
+      reopen: async () => {
+        const opened = await base.account.restore();
+        await syncAccount();
+        await refresh().catch(() => undefined);
+        return opened;
       },
       allow: async (tell) => {
         await base.account.allowSecondKey(tell);

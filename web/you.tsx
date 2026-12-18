@@ -61,8 +61,8 @@ export function YouHero({ house, bets }: { house: House; bets: Bets }) {
   const rows = inPlayOf(house, bets);
   const inPlay = rows.reduce((sum, row) => sum + row.stakes[0] + row.stakes[1], 0n);
   const own = ownRequest(bets);
-  // Not read yet: a figure waits rather than say $0.
-  const reading = house.address !== null && me === null;
+  // Not read yet, or an account made here and not opened: a figure waits rather than say $0.
+  const reading = (house.address !== null && me === null) || house.opening.kind === "unopened";
   const asked = own
     ? own.shares === undefined
       ? `+${shortDollars(own.amount)} waiting`
@@ -95,7 +95,20 @@ export function YouHero({ house, bets }: { house: House; bets: Bets }) {
  * `opening`: while an account is being opened, whether it is one already made; `findAccount` looks for one already
  * made, through the account tray.
  */
-export function YouScreen({ house, bets, opening, findAccount }: { house: House; bets: Bets; opening: boolean | null; findAccount: () => void }) {
+export function YouScreen({
+  house,
+  bets,
+  opening,
+  findAccount,
+  ask,
+}: {
+  house: House;
+  bets: Bets;
+  opening: boolean | null;
+  findAccount: () => void;
+  /** Opens the account tray: to try the account this browser made again, or to start a different one. */
+  ask: (wanted: "retry" | "fresh") => void;
+}) {
   if (!house.address) {
     return (
       <main className="two">
@@ -104,6 +117,20 @@ export function YouScreen({ house, bets, opening, findAccount }: { house: House;
             <>
               <h2>{opening ? "Finding your account" : "Opening your account on Stellar"}</h2>
               <p>It shows here once it is open.</p>
+            </>
+          ) : house.opening.kind === "unopened" ? (
+            <>
+              <h2>Your account could not be opened</h2>
+              <p>{house.opening.why}</p>
+              <p>
+                This browser made it: {shortAddress(house.opening.address)}.
+              </p>
+              <button type="button" className="main" onClick={() => ask("retry")}>
+                Try again
+              </button>
+              <button type="button" className="link" onClick={() => ask("fresh")}>
+                Start a different account
+              </button>
             </>
           ) : (
             <>

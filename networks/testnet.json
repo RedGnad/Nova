@@ -4,6 +4,7 @@
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "passphrase": "Test SDF Network ; September 2015",
   "friendbotUrl": "https://friendbot.stellar.org",
+  "horizonUrl": "https://horizon-testnet.stellar.org",
   "explorerUrl": "https://stellar.expert/explorer/testnet",
   "madeUpPrices": false,
   "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",

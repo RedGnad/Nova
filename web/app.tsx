@@ -5,7 +5,7 @@ import { BoardHero, BoardScreen } from "./board.js";
 import { clock, countdown, dollars, nameOf, price } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
-import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick } from "./play.js";
+import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick, type Wanted } from "./play.js";
 import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
@@ -61,7 +61,7 @@ export function App() {
   const [help, setHelp] = useState(false);
   // The account tray opened on purpose, with no bet behind it: from House at its first step, from You to find an
   // account already made. And, while an account is being opened, whether it is one already made.
-  const [opening, setOpening] = useState<"explain" | "found" | null>(null);
+  const [opening, setOpening] = useState<Wanted | null>(null);
   const [accountOpening, setAccountOpening] = useState<boolean | null>(null);
   // Decided when the page loads, never during a visit.
   const [returning] = useState(remembered);
@@ -88,7 +88,7 @@ export function App() {
   if (house) {
     if (market >= 0) {
       screen = (
-        <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market}>
+        <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market} openAccount={() => setOpening("explain")}>
           <MarketPanels house={house} market={market} />
         </PlayScreen>
       );
@@ -97,9 +97,9 @@ export function App() {
     } else if (tab === "Leaderboard") {
       screen = <BoardScreen house={house} />;
     } else if (tab === "You") {
-      screen = <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} />;
+      screen = <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} ask={setOpening} />;
     } else {
-      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} />;
+      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} openAccount={() => setOpening("explain")} />;
     }
   }
 

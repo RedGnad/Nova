@@ -26,19 +26,21 @@ const TYPES: Record<string, string> = {
 export const POLICY_ENFORCED = true;
 
 /**
- * The page loads its own files only, and calls our server, the network's RPC node and the account kit's indexer for
- * that network (the kit's own list): nothing inline, no eval, never inside another site's frame.
+ * The page loads its own files only, and calls our server, the network's RPC node, its Horizon where it has one (the
+ * kit reads an account's creation there once the RPC no longer keeps it) and the account kit's indexer for that
+ * network (the kit's own list): nothing inline, no eval, never inside another site's frame.
  */
-export function securityHeaders(network: Pick<Network, "rpcUrl" | "passphrase">, enforced = POLICY_ENFORCED) {
+export function securityHeaders(network: Pick<Network, "rpcUrl" | "passphrase" | "horizonUrl">, enforced = POLICY_ENFORCED) {
   const indexer = DEFAULT_INDEXER_URLS[network.passphrase];
-  const connect = ["'self'", new URL(network.rpcUrl).origin, ...(indexer ? [new URL(indexer).origin] : [])];
+  const connect = [network.rpcUrl, network.horizonUrl, indexer].filter((url): url is string => Boolean(url));
+  const origins = ["'self'", ...connect.map((url) => new URL(url).origin)];
   const policy = [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",
-    `connect-src ${connect.join(" ")}`,
+    `connect-src ${origins.join(" ")}`,
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

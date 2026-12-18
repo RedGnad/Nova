@@ -158,7 +158,8 @@ function Share({ house, bets, running, openAccount }: { house: House; bets: Bets
       <div className="row">
         <h2>Your share</h2>
         <p className="mine-now">
-          <Roll text={me ? dollars(mine) : "$0.00"} />
+          {/* A visitor has no share; an account not read yet, or made here and not opened, is not shown as $0. */}
+          <Roll text={me ? dollars(mine) : house.opening.kind === "none" ? "$0.00" : "$…"} />
           <small>{part}</small>
         </p>
       </div>

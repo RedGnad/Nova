@@ -122,11 +122,14 @@ export function useBets(house: House | null): Bets {
     setTimeout(() => setTell((now) => (now?.at === at ? null : now)), TELL_MS);
   }, []);
 
-  // A visitor's balance is the one its account will open with.
+  // A visitor's balance is the one its account will open with. An account this browser made and could not open is not
+  // read: nothing is shown for it, never the welcome.
   const reading: Reading | null = house
     ? house.address
       ? house.reading
-      : { ledger: 0, balance: house.config.terms.welcome, shares: 0n, seats: [] }
+      : house.opening.kind === "none"
+        ? { ledger: 0, balance: house.config.terms.welcome, shares: 0n, seats: [] }
+        : null
     : null;
   const readingRef = useRef(reading);
   readingRef.current = reading;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,7 +11,11 @@ import { createApi } from "./api.js";
 import { listener, POLICY_ENFORCED, securityHeaders } from "./http.js";
 import type { Payer } from "./payer.js";
 
-const TESTNET = { rpcUrl: "https://soroban-testnet.stellar.org", passphrase: "Test SDF Network ; September 2015" };
+const TESTNET = {
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  passphrase: "Test SDF Network ; September 2015",
+  horizonUrl: "https://horizon-testnet.stellar.org",
+};
 const POLICY = POLICY_ENFORCED ? "content-security-policy" : "content-security-policy-report-only";
 
 /** Our server on a free port, with a built page of one file and the real API, which reads nothing for these calls. */
@@ -56,11 +60,22 @@ test("every answer of our server carries the security headers: a page, an API an
   }
 });
 
-test("the policy names the network's RPC node, and the kit's indexer only where the kit has one", () => {
+test("the policy names the network's RPC node, its Horizon, and the kit's indexer, each only where there is one", () => {
   const testnet = Object.values(securityHeaders(TESTNET, true))[0]!;
-  assert.match(testnet, /connect-src 'self' https:\/\/soroban-testnet\.stellar\.org https:\/\/testnet\.mercurydata\.app;/);
-  const local = securityHeaders({ rpcUrl: "http://localhost:8010", passphrase: "Standalone Network ; February 2017" }, true);
+  assert.match(
+    testnet,
+    /connect-src 'self' https:\/\/soroban-testnet\.stellar\.org https:\/\/horizon-testnet\.stellar\.org https:\/\/testnet\.mercurydata\.app;/,
+  );
+  const local = securityHeaders({ rpcUrl: "http://localhost:8010/rpc", passphrase: "Standalone Network ; February 2017", horizonUrl: null }, true);
   assert.match(local["Content-Security-Policy"]!, /connect-src 'self' http:\/\/localhost:8010;/);
   assert.equal("Content-Security-Policy-Report-Only" in local, false);
   assert.ok("Content-Security-Policy-Report-Only" in securityHeaders(TESTNET, false));
+});
+
+test("the live network's policy lets the page call each address its network file names", () => {
+  const network = JSON.parse(readFileSync(new URL("../networks/testnet.json", import.meta.url), "utf8")) as Network;
+  assert.ok(network.horizonUrl, "testnet has a Horizon: the kit reads an account's creation there after 7 days");
+  const policy = securityHeaders(network, true)["Content-Security-Policy"]!;
+  const connect = policy.split("; ").find((part) => part.startsWith("connect-src "))!.split(" ");
+  for (const url of [network.rpcUrl, network.horizonUrl]) assert.ok(connect.includes(new URL(url).origin), url);
 });
