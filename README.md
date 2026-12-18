@@ -11,6 +11,17 @@ anyone can trigger the settlement.
 accept that the house can lose. Neither needs a wallet, a seed phrase or a fee. Whether holders of dollars on Stellar
 would use it is not established: nobody but us has played yet.
 
+**Why this form.** Short bets on a price are where this kind of market has its volume. On Kalshi, the bitcoin "up or
+down in 15 minutes" markets that closed between 13 and 15 Dec 2026 traded 980 million contracts, against 76 million
+for its hourly "above or below a level" ones. On Polymarket, the five-minute bitcoin market took 64 % of the money of
+its up-or-down family in August 2026. And pools that anyone can fund to take the other side of traders hold real
+money: about $500 million in Jupiter's, $136 million in Hyperliquid's, on 16 Dec 2026. The evidence against is as
+real. Of 100 people who played Polymarket's up-or-down markets in February, fewer than 4 still did in August. Azuro's
+betting pool, open to depositors, fell from $10.2 million in November 2024 to $0.05 million in December 2026. Overtime,
+whose speed markets are the nearest thing to Nova, has a draft proposal to end public deposits: outside depositors
+left when the pool most needed them and came back once it paid. None of these figures is on Stellar. Each has its
+source and date in [docs/facts.md](docs/facts.md), "The references".
+
 **What is staged.** It runs on Stellar testnet with test dollars: numbers inside the contract, worth nothing. Nova,
 the operator, seeded the house with 300,000 test dollars, as a depositor like any other. Three demo accounts run by
 Nova bet when nobody else plays, so that the house moves. Each is marked demo in the contract and on every screen,
