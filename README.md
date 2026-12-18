@@ -19,7 +19,7 @@ none is ranked in the leaderboard, and what the house wins from them or pays the
 **Play it: https://playnova.up.railway.app** One fingerprint makes an account with 100 test dollars. The first bet
 asks for the fingerprint once more. After that a bet is one tap, with no fee, for 7 days. The same fingerprint finds
 the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
-creation: more than 38 minutes after it, measured on 18 Dec 2026.
+creation: between 38 and 62 minutes after it, measured once on 18 Dec 2026.
 
 Five pages: **Play**, the three markets and their next round; **one market**, opened from a market's name, with its
 last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
@@ -139,7 +139,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 - Everything in the contract is public: anyone can read an account's bets, balance and shares by its address.
 - The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address.
 - An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
-- Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took more than 38 minutes for one made on 18 Dec 2026.
+- Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 38 and 62 minutes for one made on 18 Dec 2026.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.
 - What can go wrong, part by part, and what answers each threat, or that nothing does yet: [docs/threats.md](docs/threats.md).

@@ -158,7 +158,7 @@ its operator.
 | DoS.14 | The operator extends the code's life; each bet, deposit or withdrawal extends the contract's entry. `npm run verify` read 178 days for both on 18 Dec 2026 | **Guard** `scripts/extend.ts` |
 | DoS.15 | Everything is erased | **Limits** "If testnet is reset, everything is erased. `npm run local` does not depend on it." |
 | DoS.16 | The kit reads an old account's creation from Horizon, which the page names and our server's policy allows. An account this browser made and could not open is said so, with Try again, never taken for no account; starting a different one is a separate choice, asked twice | **Test** `an account this browser made and could not open is said so, never taken for no account` (`lib/opening.test.ts`) |
-| DoS.17 | The page tells a player to try again in a few minutes while the indexer knows the account but not its creation | **Limits** "Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took more than 38 minutes for one made on 18 Dec 2026." |
+| DoS.17 | The page tells a player to try again in a few minutes while the indexer knows the account but not its creation | **Limits** "Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 38 and 62 minutes for one made on 18 Dec 2026." |
 
 ### Elevation of privilege
 
