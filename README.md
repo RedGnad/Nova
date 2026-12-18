@@ -137,6 +137,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 - One person can open several accounts, so the leaderboard can be gamed.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.
+- What can go wrong, part by part, and what answers each threat, or that nothing does yet: [docs/threats.md](docs/threats.md).
 
 ## What is where
 
