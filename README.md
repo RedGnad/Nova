@@ -101,6 +101,33 @@ The first ran on the public contract. The next four ran on a separate proof cont
 count in the public house's results. The two refunds ran on the first version's contract. Details, and more proofs:
 [the notes](the notes).
 
+**Check it yourself.** One command reads the public contract on testnet and checks this README against the chain:
+the code it runs, its terms, that every test dollar and every share is accounted for, that the demo accounts are
+marked, that every round of the last 24 hours was settled and paid, and that the oracle is writing. It needs no key
+and makes none, signs nothing and sends nothing. Once the packages are installed (`npm ci`, or a first `npm start`):
+
+```
+npm run verify
+```
+
+Its output on 18 Dec 2026, abridged:
+
+```
+ok   Its code is contracts/wasm/house.wasm of this repository (sha256 49dd529da3a07571...)
+ok   Terms as the README says: a round every 300 s, bets from $1.00, to $50.00, a win pays 1.7 times the stake, the loss of one time capped at 0.5 % of the free money, a move past 10 % refunds, a new account gets $100.00
+ok   Every test dollar is somewhere: balances $29,971.50 + house $300,397.50 + stakes $31.00 + owed $0.00 + deposits waiting $0.00 + withdrawals unclaimed $0.00 = $330,400.00, all ever made $330,400.00
+ok   Every share is somewhere: held 300,000 + withdrawals waiting 0 + unclaimed 0 = 300,000 of 300,000
+ok   The 3 accounts the README calls demo are marked demo in the contract: CD2QC7...AASC, CARXIA...QR36, CB6KBI...GLNN
+ok   247 times with bets: 244 settled, 3 still in play, 0 waiting for a price; none late
+     Settled 34 to 49 s after the final price's time (median 39 s)
+ok   Every settled time is paid in full: 421 of 421 seats
+ok   BTC: last record $44,675.56, for 2026-12-18 04:40 UTC, 3 min 26 s ago
+
+16 checks passed, 0 failed.
+```
+
+It exits with 1 if a check fails, and says so of a figure it cannot read instead of showing a zero.
+
 ## Limits
 
 - One price source. A wrong record that moves the price by less than 10 % is not seen; the cap bounds what it costs.
@@ -120,7 +147,7 @@ count in the public house's results. The two refunds ran on the first version's 
 | `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet |
 | `server` | The relay that pays the fees, the keeper that settles each time and plays the demo accounts |
 | `web` | The page |
-| `scripts` | The start commands, and what the operator runs: deployment, keys, extending the contract's life |
+| `scripts` | The start commands, the check of the public contract (`verify.ts`), and what the operator runs: deployment, keys, extending the contract's life |
 | `bench`, `probe/results` | The readings that set the fee, and those of the technical test |
 | `lib` | What the page, the server and the scripts share |
 | `docs` | The design, the facts it rests on, and where the project stands |
