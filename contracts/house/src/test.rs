@@ -10,7 +10,9 @@
 extern crate std;
 
 use super::*;
-use soroban_sdk::testutils::{Address as _, EnvTestConfig, Ledger};
+use crate::types::{CarriedOut, Collected, Key};
+use soroban_sdk::testutils::storage::Persistent as _;
+use soroban_sdk::testutils::{Address as _, Deployer as _, EnvTestConfig, Events as _, Ledger};
 use soroban_sdk::{symbol_short, vec, Env};
 use std::vec::Vec as StdVec;
 
@@ -69,6 +71,10 @@ fn terms() -> Terms {
 
 impl Table<'_> {
     fn new() -> Self {
+        Table::with_terms(terms())
+    }
+
+    fn with_terms(terms: Terms) -> Self {
         let env = Env::new_with_config(EnvTestConfig { capture_snapshot_at_drop: false });
         env.mock_all_auths();
         env.ledger().set_timestamp(T0 - STEP);
@@ -76,7 +82,7 @@ impl Table<'_> {
         let operator = Address::generate(&env);
         let runner = Address::generate(&env);
         let markets = vec![&env, symbol_short!("BTC"), symbol_short!("SOL"), symbol_short!("XLM")];
-        let house = env.register(House, (operator.clone(), runner.clone(), oracle.clone(), markets, terms()));
+        let house = env.register(House, (operator.clone(), runner.clone(), oracle.clone(), markets, terms));
         Table {
             house: HouseClient::new(&env, &house),
             oracle: FakeOracleClient::new(&env, &oracle),
@@ -140,6 +146,11 @@ impl Table<'_> {
 /// The value of `shares` at a share value, as the contract counts it.
 fn worth(shares: i128, value: i128) -> i128 {
     shares * value / VALUE_ONE
+}
+
+/// Whether the last call to the house published `event`.
+fn published<E: soroban_sdk::Event>(t: &Table, event: E) -> bool {
+    t.env.events().all().events().contains(&event.to_xdr(&t.env, &t.house.address))
 }
 
 // ---- Bets on three markets ----
@@ -301,6 +312,74 @@ fn a_side_closes_at_its_share_of_the_cap_and_reopens_when_the_other_catches_up()
     t.house.bet(&players[14], &T0, &BTC, &Side::Higher, &(50 * DOLLAR));
 }
 
+#[test]
+fn a_side_may_cost_exactly_its_cap_and_no_more() {
+    let t = Table::seeded();
+    // 0.01 % of 300,000 split between three markets: 10 per market.
+    t.house.set_limits(&(50 * DOLLAR), &1);
+    let (a, b, c) = (t.player(), t.player(), t.player());
+    t.house.bet(&a, &T0, &BTC, &Side::Lower, &(4 * DOLLAR));
+    assert_eq!(t.house.time(&T0).unwrap().cap, 10 * DOLLAR);
+    // Higher winning would pay 34 for the 24 staked: exactly the cap.
+    t.house.bet(&b, &T0, &BTC, &Side::Higher, &(20 * DOLLAR));
+    // One more dollar on Higher would cost 10.70.
+    assert_eq!(t.house.try_bet(&c, &T0, &BTC, &Side::Higher, &DOLLAR), Err(Ok(Error::SideFull)));
+}
+
+#[test]
+fn a_bet_may_take_the_last_of_the_free_money_and_no_more() {
+    let t = Table::new();
+    t.house.seed(&(1_000 * DOLLAR));
+    let (a, b, c) = (t.player(), t.player(), t.player());
+    // A bet of 1 on Higher can cost the house 0.70.
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR);
+    // The operator takes out all but 1.40 while T0 still takes bets: 0.70 stays free.
+    t.house.withdraw(&t.operator, &(998 * DOLLAR + 60 * CENT));
+    assert_eq!(t.house.free_money(), 70 * CENT);
+    t.house.bet(&b, &T0, &SOL, &Side::Higher, &DOLLAR);
+    assert_eq!(t.house.free_money(), 0);
+    assert_eq!(t.house.try_bet(&c, &T0, &XLM, &Side::Higher, &DOLLAR), Err(Ok(Error::HouseTooSmall)));
+}
+
+#[test]
+fn a_bet_is_taken_from_the_first_second_of_its_five_minutes_to_the_last() {
+    let t = Table::seeded();
+    let a = t.player();
+    // One second before the five minutes of T0 begin.
+    t.at(T0 - STEP - 1);
+    assert_eq!(t.house.try_bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR), Err(Ok(Error::RoundNotOpen)));
+    t.at(T0 - STEP);
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR);
+    // A time that is not a multiple of the step, though this moment would be inside its five minutes.
+    assert_eq!(t.house.try_bet(&a, &(T0 - 1), &BTC, &Side::Higher, &DOLLAR), Err(Ok(Error::RoundNotOpen)));
+    t.at(T0 - 1);
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR);
+    // The close itself.
+    t.at(T0);
+    assert_eq!(t.house.try_bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR), Err(Ok(Error::RoundNotOpen)));
+    assert_eq!(t.house.time(&T0).unwrap().rounds.get(BTC).unwrap().higher, 2 * DOLLAR);
+}
+
+#[test]
+fn a_seat_counts_each_market_it_bet_on_by_what_came_back() {
+    let t = Table::seeded();
+    let a = t.player();
+    // Bitcoin: 2 on Higher and 1 on Lower. Solana: 1 on Higher. XLM: 1 on each side.
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &(2 * DOLLAR));
+    t.house.bet(&a, &T0, &BTC, &Side::Lower, &DOLLAR);
+    t.house.bet(&a, &T0, &SOL, &Side::Higher, &DOLLAR);
+    t.house.bet(&a, &T0, &XLM, &Side::Higher, &DOLLAR);
+    t.house.bet(&a, &T0, &XLM, &Side::Lower, &DOLLAR);
+    // Bitcoin and Solana fall, XLM rises: 1.70 back of 3, nothing of 1, 1.70 of 2. Three bets, three lost.
+    t.play_out(T0, [(100, 99), (100, 99), (100, 101)]);
+    t.house.settle(&T0);
+    let view = t.view(&a);
+    assert_eq!((view.bets, view.won, view.lost, view.back), (3, 0, 3, 0));
+    assert_eq!((view.staked, view.returned, view.balance), (6 * DOLLAR, 340 * CENT, 9_740 * CENT));
+    let totals = t.house.totals();
+    assert_eq!((totals.bets, totals.staked, totals.players_net), (3, 6 * DOLLAR, -260 * CENT));
+}
+
 // ---- Deposits and withdrawals ----
 
 #[test]
@@ -423,6 +502,128 @@ fn a_withdrawal_bigger_than_the_free_money_is_refused() {
     t.house.withdraw(&t.operator, &(998 * DOLLAR));
 }
 
+#[test]
+fn a_withdrawal_may_leave_the_free_money_at_zero_never_below() {
+    // The bet can cost the house 1.40: 998.60 of its 1,000 are free.
+    let free = 998 * DOLLAR + 60 * CENT;
+
+    // Carried out at once, while T0 still takes bets.
+    let t = Table::new();
+    t.house.seed(&(1_000 * DOLLAR));
+    t.house.bet(&t.player(), &T0, &BTC, &Side::Higher, &(2 * DOLLAR));
+    assert_eq!(t.house.free_money(), free);
+    assert_eq!(t.house.try_withdraw(&t.operator, &(free + 1)), Err(Ok(Error::HouseTooSmall)));
+    t.house.withdraw(&t.operator, &free);
+    assert_eq!(t.house.free_money(), 0);
+    assert!(t.view(&t.operator).requests.is_empty());
+
+    // Waiting for T0, closed.
+    let t = Table::new();
+    t.house.seed(&(1_000 * DOLLAR));
+    t.house.bet(&t.player(), &T0, &BTC, &Side::Higher, &(2 * DOLLAR));
+    t.at(T0 + 1);
+    assert_eq!(t.house.try_withdraw(&t.operator, &(free + 1)), Err(Ok(Error::HouseTooSmall)));
+    t.house.withdraw(&t.operator, &free);
+    assert_eq!(t.house.free_money(), 0);
+    assert_eq!(t.view(&t.operator).requests.len(), 1);
+}
+
+#[test]
+fn a_deposit_is_whole_cents_from_the_smallest_bet_up_to_the_whole_balance() {
+    let t = Table::seeded();
+    let p = t.player();
+    for amount in [DOLLAR - CENT, DOLLAR + 1] {
+        assert_eq!(t.house.try_deposit(&p, &amount), Err(Ok(Error::BadAmount)));
+    }
+    let first = t.now();
+    let time = first - first % STEP;
+    t.house.deposit(&p, &DOLLAR);
+    // Nothing in play: carried out at once, and the time's event and the account's say the same.
+    let carried =
+        CarriedOut { time, value: VALUE_ONE, dollars_in: DOLLAR, shares_made: DOLLAR, shares_out: 0, dollars_paid: 0 };
+    assert!(published(&t, carried));
+    assert!(published(&t, Collected { account: p.clone(), kind: Kind::Deposit, time, shares: DOLLAR, dollars: 0 }));
+    let view = t.view(&p);
+    assert_eq!((view.shares, view.deposited, view.first_deposit), (DOLLAR, DOLLAR, first));
+    // The operator, by the seed, and this account.
+    assert_eq!(t.house.totals().depositors, 2);
+
+    // The rest of the balance, later: the same depositor, counted once, first seen at the first deposit.
+    t.at(first + 10);
+    t.house.deposit(&p, &(99 * DOLLAR));
+    let view = t.view(&p);
+    assert_eq!((view.balance, view.shares, view.deposited, view.first_deposit), (0, 100 * DOLLAR, 100 * DOLLAR, first));
+    assert_eq!(t.house.totals().depositors, 2);
+
+    let out = 30 * DOLLAR;
+    t.house.withdraw(&p, &out);
+    let carried =
+        CarriedOut { time, value: VALUE_ONE, dollars_in: 0, shares_made: 0, shares_out: out, dollars_paid: out };
+    assert!(published(&t, carried));
+    assert!(published(&t, Collected { account: p.clone(), kind: Kind::Withdrawal, time, shares: out, dollars: out }));
+}
+
+#[test]
+fn a_deposit_waiting_on_a_time_that_empties_the_house_goes_back_to_its_owner() {
+    // A house that may lose all of its free money on one time: a third of it on each market.
+    let t = Table::with_terms(Terms { cap_bps: 10_000, ..terms() });
+    t.house.seed(&(3 * DOLLAR));
+    let (gambler, depositor, late) = (t.player(), t.player(), t.player());
+    for market in [BTC, SOL, XLM] {
+        // Higher winning pays 5.10 for 4.10 staked: exactly the cap of 1 beyond the stakes.
+        t.house.bet(&gambler, &T0, &market, &Side::Lower, &(110 * CENT));
+        t.house.bet(&gambler, &T0, &market, &Side::Higher, &(3 * DOLLAR));
+    }
+    assert_eq!(t.house.time(&T0).unwrap().cap, DOLLAR);
+    assert_eq!(t.house.free_money(), 0);
+    t.at(T0 + 1);
+    t.house.deposit(&depositor, &(10 * DOLLAR));
+
+    // Higher wins on the three markets: the house loses its 3 dollars and cannot price a share.
+    t.play_out(T0, [(100, 101), (100, 101), (100, 101)]);
+    t.house.settle(&T0);
+    let house = t.house.house();
+    assert_eq!((house.money, house.shares, house.pending_in, house.unclaimed_out), (0, 3 * DOLLAR, 0, 10 * DOLLAR));
+    let carried = t.house.requests(&T0).unwrap();
+    assert!(carried.done);
+    assert_eq!((carried.value, carried.shares_made), (0, 0));
+    // Nobody can put money in it until it has some again.
+    assert_eq!(t.house.try_deposit(&late, &(10 * DOLLAR)), Err(Ok(Error::HouseTooSmall)));
+
+    assert!(t.house.collect(&depositor));
+    let view = t.view(&depositor);
+    assert_eq!((view.balance, view.shares, view.deposited, view.requests.len()), (WELCOME, 0, 0, 0));
+    assert_eq!(t.house.house().unclaimed_out, 0);
+    check(&t);
+}
+
+#[test]
+fn a_deposit_waiting_on_a_house_without_shares_makes_one_share_per_dollar() {
+    let t = Table::new();
+    t.house.seed(&(1_000 * DOLLAR));
+    let (gambler, depositor) = (t.player(), t.player());
+    // Both sides of one market: nothing at risk.
+    t.house.bet(&gambler, &T0, &BTC, &Side::Higher, &DOLLAR);
+    t.house.bet(&gambler, &T0, &BTC, &Side::Lower, &DOLLAR);
+    assert_eq!(t.house.house().at_risk, 0);
+    // The operator takes everything out: no share is left.
+    t.house.withdraw(&t.operator, &(1_000 * DOLLAR));
+    let house = t.house.house();
+    assert_eq!((house.money, house.shares), (0, 0));
+    t.at(T0 + 1);
+    t.house.deposit(&depositor, &(10 * DOLLAR));
+
+    // Higher wins: the house keeps 0.30 of the 2 staked, then the deposit is carried out at one share per dollar.
+    t.play_out(T0, [(100, 101), (100, 100), (100, 100)]);
+    t.house.settle(&T0);
+    assert_eq!(t.house.requests(&T0).unwrap().shares_made, 10 * DOLLAR);
+    assert!(t.house.collect(&depositor));
+    assert_eq!(t.view(&depositor).shares, 10 * DOLLAR);
+    let house = t.house.house();
+    assert_eq!((house.money, house.shares), (10 * DOLLAR + 30 * CENT, 10 * DOLLAR));
+    check(&t);
+}
+
 // ---- Demo accounts and the operator ----
 
 #[test]
@@ -471,6 +672,96 @@ fn the_operator_can_lower_the_limits_but_never_pass_the_first_ones() {
     assert_eq!(t.house.try_bet(&player, &T0, &BTC, &Side::Higher, &(21 * DOLLAR)), Err(Ok(Error::BadAmount)));
     t.house.bet(&player, &T0, &BTC, &Side::Higher, &(20 * DOLLAR));
     assert_eq!(t.house.time(&T0).unwrap().cap, SEED * 10 / 10_000 / 3);
+}
+
+#[test]
+fn the_limits_can_be_set_to_their_bounds_and_no_further() {
+    let t = Table::seeded();
+    assert_eq!(t.house.try_set_limits(&(DOLLAR - CENT), &50), Err(Ok(Error::BadAmount)));
+    assert_eq!(t.house.try_set_limits(&(50 * DOLLAR), &-1), Err(Ok(Error::BadAmount)));
+    // The lowest: the smallest stake is also the largest, and nothing may be at risk.
+    t.house.set_limits(&DOLLAR, &0);
+    let config = t.house.config();
+    assert_eq!((config.max_bet, config.cap_bps), (DOLLAR, 0));
+    // Back to the values the contract was born with, exactly.
+    t.house.set_limits(&(50 * DOLLAR), &50);
+    let config = t.house.config();
+    assert_eq!((config.max_bet, config.cap_bps), (50 * DOLLAR, 50));
+}
+
+#[test]
+fn a_top_up_is_whole_cents_above_zero() {
+    let t = Table::seeded();
+    let demo = t.player();
+    t.house.open_demo(&demo);
+    for amount in [0, -DOLLAR, DOLLAR + 1] {
+        assert_eq!(t.house.try_top_up(&demo, &amount), Err(Ok(Error::BadAmount)));
+    }
+    t.house.top_up(&demo, &CENT);
+    assert_eq!(t.balance(&demo), WELCOME + CENT);
+    assert_eq!(t.house.totals().topped_up, CENT);
+}
+
+// ---- Figures for the screens ----
+
+#[test]
+fn the_share_value_keeps_its_peak_and_its_worst_fall() {
+    let t = Table::new();
+    t.house.seed(&(1_000 * DOLLAR));
+    let a = t.player();
+    let started = T0 - STEP;
+    // Four times in a row, a bet on Bitcoin in each while it takes bets: 2, 1, 2, then 1 on Higher.
+    let times = [T0, T0 + STEP, T0 + 2 * STEP, T0 + 3 * STEP];
+    for (n, time) in times.iter().enumerate() {
+        t.at(time - STEP);
+        t.house.bet(&a, time, &BTC, &Side::Higher, &(if n % 2 == 0 { 2 * DOLLAR } else { DOLLAR }));
+    }
+    let flat = [(100, 100), (100, 100), (100, 100)];
+
+    // Bitcoin rises: the house pays 1.40 of its 1,000, 1,400 millionths under its first value.
+    t.play_out(times[0], [(100, 101), (100, 100), (100, 100)]);
+    t.house.settle(&times[0]);
+    let totals = t.house.totals();
+    assert_eq!((totals.peak_value, totals.peak_at), (VALUE_ONE, started));
+    assert_eq!((totals.worst_drop_ppm, totals.worst_from, totals.worst_to), (1_400, started, T0 + 2 * STEP));
+
+    // Refunded: the value does not move, and a fall equal to the worst is not a new worst.
+    t.play_out(times[1], flat);
+    t.house.settle(&times[1]);
+    let totals = t.house.totals();
+    assert_eq!((totals.worst_drop_ppm, totals.worst_from, totals.worst_to), (1_400, started, T0 + 2 * STEP));
+
+    // Bitcoin falls: the house keeps 2, 1,000.60 in all, a new peak.
+    t.play_out(times[2], [(100, 99), (100, 100), (100, 100)]);
+    t.house.settle(&times[2]);
+    let peak_at = times[2] + 2 * STEP;
+    let totals = t.house.totals();
+    assert_eq!((totals.peak_value, totals.peak_at), (1_000_600_000, peak_at));
+
+    // Refunded again: a value equal to the peak leaves the peak where it was reached.
+    t.play_out(times[3], flat);
+    t.house.settle(&times[3]);
+    let totals = t.house.totals();
+    assert_eq!((totals.peak_value, totals.peak_at), (1_000_600_000, peak_at));
+    assert_eq!((totals.worst_drop_ppm, totals.worst_to), (1_400, T0 + 2 * STEP));
+}
+
+// ---- Storage ----
+
+#[test]
+fn each_call_of_an_account_keeps_the_contract_and_the_account_for_thirty_days() {
+    let t = Table::seeded();
+    let a = t.player();
+    let account_ttl =
+        || t.env.as_contract(&t.house.address, || t.env.storage().persistent().get_ttl(&Key::Account(a.clone())));
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR);
+    assert_eq!(t.env.deployer().get_contract_instance_ttl(&t.house.address), KEEP);
+    assert_eq!(account_ttl(), KEEP);
+    // Two days later, the account's next call brings both back to thirty days.
+    t.env.ledger().set_sequence_number(t.env.ledger().sequence() + 2 * DAY);
+    t.house.bet(&a, &T0, &BTC, &Side::Higher, &DOLLAR);
+    assert_eq!(t.env.deployer().get_contract_instance_ttl(&t.house.address), KEEP);
+    assert_eq!(account_ttl(), KEEP);
 }
 
 // ---- Random play ----

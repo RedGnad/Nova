@@ -3,3 +3,12 @@
 test_tool = "nextest"
 # The tests themselves are not mutated.
 exclude_globs = ["house/src/test.rs"]
+
+# Mutants left out, each with why no test can see it. The contract's code is frozen at its deployed build
+# (contracts/wasm/house.wasm), so a name with its line and column stays exact.
+exclude_re = [
+    # `seed` refuses an amount that is not positive whole cents, then deposits it through `ask`, which refuses every
+    # such amount too, with the same error, and a refused call keeps nothing: weakening the first check changes
+    # nothing a caller can see. Missed in run 50305961692.
+    '^house/src/lib\.rs:360:24: replace \|\| with && in House::seed$',
+]

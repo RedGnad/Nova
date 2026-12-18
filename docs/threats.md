@@ -151,7 +151,7 @@ its operator.
 | DoS.7 | One call pays 25 seats; anyone can call again | **Test** `a_full_time_is_paid_over_several_calls_each_seat_once` |
 | DoS.8 | One person can open many accounts, each with 100 welcome dollars, and stake them on one side until it is full | **Limits** "One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open." |
 | DoS.9 | A pause stops new bets and deposits only | **Limits** "The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal." |
-| DoS.10 | A bet is refused when the house could not pay the worst of every open time and every waiting withdrawal | **Test** `the_rules_hold_over_random_play` (rule 3) |
+| DoS.10 | A bet is refused when the house could not pay the worst of every open time and every waiting withdrawal | **Test** `the_rules_hold_over_random_play` (rule 3); at the exact boundary, `a_bet_may_take_the_last_of_the_free_money_and_no_more` and `a_withdrawal_may_leave_the_free_money_at_zero_never_below` |
 | DoS.11 | An account can wait for at most 12 times at once | **Guard** `contracts/house/src/lib.rs`, `House::bet` (`TooManyOpenBets`) |
 | DoS.12 | A body larger than 256 KB is refused, a relay call larger than 64 KB too | **Guard** `server/main.ts`, `toRequest`, with `server/api.ts`, `handle` |
 | DoS.13 | Each of an account's calls gives its entries 30 days | **Limits** "An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played." |
@@ -196,6 +196,11 @@ README's Limits.
 - **Did the treatments address the issues?** Every issue above points at a guard, a test, a proof or a line of the
   README, or says "open". Nothing here has been reviewed by anyone outside the project, and the contract is not
   audited.
-- **Have additional issues been found after the threat model?** Not yet. The mutation run on the contract (block 8b)
-  may show rules that no test holds; this file is to be read again after it, and after any change to the parts above.
+- **Have additional issues been found after the threat model?** The mutation run on the contract (block 8b, run
+  50305961692) found 67 changes no test noticed. Some break money rules this file leans on: a bet or a withdrawal
+  carried out at once that leaves the free money below zero (rule 3), a deposit sent back from a house a time emptied
+  (rule 2); the random play never reached those cases. The others are boundaries tested on one side only, the
+  figures kept for the screens and the thirty days kept at each call. Each now has a test, but one left out with its
+  reason in `contracts/.cargo/mutants.toml`. This file is to be read again after the check of those tests, and after
+  any change to the parts above.
 - **What would improve it next time?** A second reader who did not write the code.
