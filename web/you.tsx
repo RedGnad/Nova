@@ -28,7 +28,7 @@ function inPlayOf(house: House, bets: Bets): InPlay[] {
   const reading = bets.reading;
   if (!reading) return [];
   const times = new Set(reading.seats.map((seat) => seat.time));
-  for (const bet of bets.bets) if (bet.market >= 0 && unseen(bet, reading.ledger)) times.add(bet.time);
+  for (const bet of bets.bets) if (bet.market >= 0 && unseen(bet, reading)) times.add(bet.time);
   const rows: InPlay[] = [];
   for (const time of [...times].sort((left, right) => left - right)) {
     house.config.markets.forEach((_, market) => {
@@ -42,7 +42,7 @@ function inPlayOf(house: House, bets: Bets): InPlay[] {
 /** A request of this page on its way, until a reading shows it: the same entry House shows. */
 function ownRequest(bets: Bets) {
   const reading = bets.reading;
-  return reading ? bets.bets.find((bet) => bet.market === -1 && bet.mine && unseen(bet, reading.ledger)) : undefined;
+  return reading ? bets.bets.find((bet) => bet.market === -1 && bet.mine && unseen(bet, reading)) : undefined;
 }
 
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;

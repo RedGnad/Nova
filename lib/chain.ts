@@ -215,16 +215,36 @@ export async function nonceSpent(
   account: string,
   nonce: string,
 ): Promise<{ spent: boolean; ledger: number; usedAt?: number }> {
-  const key = xdr.LedgerKey.contractData(
+  const { ledger, used } = await noncesSpent(server, account, [nonce]);
+  return { spent: used.has(nonce), ledger, usedAt: used.get(nonce) };
+}
+
+const nonceKey = (account: string, nonce: string) =>
+  xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
       contract: Address.fromString(account).toScAddress(),
       key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce: xdr.Int64.fromString(nonce) })),
       durability: xdr.ContractDataDurability.temporary,
     }),
   );
-  const { entries, latestLedger } = await server.getLedgerEntries(key);
-  // Written once, when the call went through: its ledger is the call's.
-  return { spent: entries.length > 0, ledger: latestLedger, usedAt: entries[0]?.lastModifiedLedgerSeq };
+
+/**
+ * Several nonces of one account in one request, so at one ledger: those used, with the ledger each call went through
+ * at, and the ledger of the reading. At most 200, the network's limit per request.
+ */
+export async function noncesSpent(
+  server: rpc.Server,
+  account: string,
+  nonces: string[],
+): Promise<{ ledger: number; used: Map<string, number> }> {
+  const { entries, latestLedger } = await server.getLedgerEntries(...nonces.map((nonce) => nonceKey(account, nonce)));
+  const used = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.key.type !== "contractData" || entry.key.contractData.key.type !== "scvLedgerKeyNonce") continue;
+    // Written once, when the call went through: its ledger is the call's.
+    used.set(entry.key.contractData.key.nonceKey.nonce.toString(), entry.lastModifiedLedgerSeq ?? latestLedger);
+  }
+  return { ledger: latestLedger, used };
 }
 
 export function entrySpent(server: rpc.Server, entry: xdr.SorobanAuthorizationEntry) {

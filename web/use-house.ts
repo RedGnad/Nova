@@ -1,8 +1,8 @@
 /** Everything the page knows about the second contract, kept up to date from the chain. */
 import { Config as SdkConfig, rpc } from "@stellar/stellar-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Bet, fresh, type Kept, type Reading, type Stamp } from "../lib/bets.js";
-import { ChainError, nonceSpent } from "../lib/chain.js";
+import { type Bet, fresh, type Kept, type Reading, type Stamp, wentFrom } from "../lib/bets.js";
+import { ChainError, nonceSpent, noncesSpent } from "../lib/chain.js";
 import {
   type Account,
   type AccountView,
@@ -50,6 +50,10 @@ const EVENTS_MS = 60_000;
 /** How often the page looks for a record due and not read yet. */
 const RECORDS_MS = 5_000;
 const LEDGER_SECONDS = 5;
+/** Reads of the nonces on their way that answer from an earlier ledger than the reading, before it waits for the next. */
+const FATE_READS = 3;
+/** The most nonces one request of the network takes. */
+const FATES_PER_READ = 200;
 
 export interface Running {
   step: string;
@@ -97,6 +101,11 @@ export interface House {
   reading: Reading | null;
   /** False while the tab is hidden: nothing is read then, except bets on their way. */
   visible: boolean;
+  /**
+   * True once the chain and the oracle have both been read since the tab was last shown. Until then, what hangs on a
+   * record or a settlement read since (a price late, a count to a payment) is not said.
+   */
+  caughtUp: boolean;
   times: Map<number, Time>;
   /** The times the last read asked for: one of them absent from `times` has no bet yet. Until then, nothing is known. */
   timesRead: Set<number>;
@@ -126,6 +135,8 @@ export interface House {
   signBet: (bet: Bet, hooks: { keep: (signed: Signed) => void; onHash: (hash: string) => void; onStep: (step: Step) => void }) => Promise<Placed>;
   /** Reads the chain now, as after a bet went in. */
   readNow: () => void;
+  /** The nonces of this page's calls whose fate is open: each reading comes with their fates (lib/bets.ts, rule 7). */
+  follow: (nonces: string[]) => void;
   /** Whether a signed call's nonce is used, read on the chain: see lib/bets.ts `judge`. */
   readNonce: (account: string, nonce: string) => ReturnType<typeof nonceSpent>;
   /** `track` hears the request's nonce and its fate, for the page's bets to hold it back (lib/bets.ts, rule 6). */
@@ -167,6 +178,10 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const [me, setMe] = useState<AccountView | null>(null);
   const [reading, setReading] = useState<Reading | null>(null);
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
+  // When the tab was last shown, and what has been read since: the chain's entries, the oracle's records.
+  const shownAt = useRef(Date.now());
+  const [readSince, setReadSince] = useState({ chain: false, oracle: false });
+  const followRef = useRef<string[]>([]);
   const stateRef = useRef<HouseState | null>(null);
   const meRef = useRef<AccountView | null>(null);
   const [times, setTimes] = useState<Map<number, Time>>(new Map());
@@ -197,9 +212,14 @@ export function useHouse(): { house: House | null; running: Running | null; erro
 
   const report = useCallback((step: string) => setRunning({ step, since: Date.now() }), []);
 
-  // A hidden tab reads nothing, except for bets on their way; it reads once on its return.
+  // A hidden tab reads nothing, except for bets on their way; it reads once on its return. Hidden or shown again, what
+  // it read before is not taken as read since: the first frame on its return claims nothing from it.
   useEffect(() => {
-    const changed = () => setVisible(document.visibilityState !== "hidden");
+    const changed = () => {
+      shownAt.current = Date.now();
+      setReadSince({ chain: false, oracle: false });
+      setVisible(document.visibilityState !== "hidden");
+    };
     document.addEventListener("visibilitychange", changed);
     return () => document.removeEventListener("visibilitychange", changed);
   }, []);
@@ -264,6 +284,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const refresh = useCallback(async () => {
     if (!base) return;
     const { server, target, account } = base;
+    const started = Date.now();
     const current = now();
     const open = (Math.floor(current / step) + 1) * step;
     const player = account.address;
@@ -280,6 +301,22 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       player ? readAccountLedger(server, target, player) : Promise.resolve(null),
     ]);
     const view = mine?.value ?? null;
+    // Rule 7 (lib/bets.ts): the fates of the calls on their way, those kept in the browser by any tab and this page's
+    // own, read at a ledger at or after both readings. Read at an earlier one, they decide nothing: the reading waits,
+    // and the one on screen stays.
+    let went: Map<string, number> | undefined;
+    if (player && mine) {
+      const kept = keptCalls(base.network, player).all();
+      const nonces = [...new Set([...kept.map((one) => one.nonce), ...followRef.current])].slice(0, FATES_PER_READ);
+      if (nonces.length > 0) {
+        const need = Math.max(mine.ledger, nextState.ledger);
+        for (let attempt = 0; attempt < FATE_READS && went === undefined; attempt += 1) {
+          if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1_000));
+          went = wentFrom(await noncesSpent(server, player, nonces), need, kept) ?? undefined;
+        }
+        if (went === undefined) return;
+      }
+    }
     // Reads overlap (the loop, readNow) and nodes lag: an answer older than the one applied is dropped whole.
     const stamp = { account: player, state: nextState.ledger, reading: mine?.ledger ?? 0 };
     if (!fresh(appliedRef.current, stamp, account.address)) return;
@@ -328,9 +365,11 @@ export function useHouse(): { house: House | null; running: Running | null; erro
             balance: view.account.balance,
             shares: view.account.shares,
             seats: view.bets_open.map((seat) => ({ time: Number(seat.time), higher: seat.higher, lower: seat.lower })),
+            ...(went ? { went } : {}),
           }
         : null,
     );
+    if (started >= shownAt.current) setReadSince((read) => (read.chain ? read : { ...read, chain: true }));
   }, [base, now, step]);
 
   // Two days of times: read at the start, then every gap a hidden tab or a failed read left, with the next refresh.
@@ -374,19 +413,25 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   // ---- The oracle: read again only when a newer record is due ----
   const refreshRecords = useCallback(async () => {
     if (!base) return;
+    const started = Date.now();
+    // Every way out but an error leaves the records as new as the oracle's.
+    const done = () => {
+      if (started >= shownAt.current) setReadSince((read) => (read.oracle ? read : { ...read, oracle: true }));
+    };
     const due = Math.floor(now() / step) * step;
     const markets = base.config.markets.filter((market) => (recordsRef.current.get(market)?.at(-1)?.timestamp ?? 0) < due);
-    if (markets.length === 0) return;
+    if (markets.length === 0) return done();
     // While a record is due and not written, one call asks for the newest one's time; the markets are read once it moved.
     // The local network's stand-in oracle has no such call: there the markets are read each time.
     const newest = Math.min(...markets.map((market) => recordsRef.current.get(market)?.at(-1)?.timestamp ?? 0));
     const last = newest > 0 ? await readOracleLast(base.server, base.target).catch(() => null) : null;
-    if (last !== null && last <= newest) return;
+    if (last !== null && last <= newest) return done();
     const read = await Promise.all(markets.map((market) => readRecords(base.server, base.target, market, RECORDS_READ)));
     const grown = new Map(recordsRef.current);
     markets.forEach((market, index) => grown.set(market, read[index]!));
     recordsRef.current = grown;
     setRecords(grown);
+    done();
   }, [base, now, step]);
 
   useEffect(() => {
@@ -589,6 +634,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       me,
       reading,
       visible,
+      caughtUp: visible && readSince.chain && readSince.oracle,
       times,
       timesRead,
       pastRead,
@@ -623,6 +669,9 @@ export function useHouse(): { house: House | null; running: Running | null; erro
           onStep,
         }),
       readNow: () => void refresh().catch((reason: Error) => console.warn(reason.message)),
+      follow: (nonces) => {
+        followRef.current = nonces;
+      },
       readNonce: (account, nonce) => nonceSpent(base.server, account, nonce),
       deposit: (amount, track) =>
         signed(

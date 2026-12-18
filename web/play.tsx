@@ -218,10 +218,14 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing, a
   const records = house.records.get(name);
   const last = records?.at(-1);
 
-  // Stakes: the chain's, with the player's own on their way; the demo part from our server, when it agrees.
+  // Stakes: the chain's, with the player's own on their way; the demo part from our server, when it agrees. The
+  // round's totals stand on the contract's entry, read at its own ledger: a bet is added only if that entry lacks it.
   const comingOn = (side: Side) => coming(bets.bets, reading, open, market, side);
   const chain: [bigint, bigint] = [round?.higher ?? 0n, round?.lower ?? 0n];
-  const extra = SIDES.map((side) => comingOn(side).reduce((sum, bet) => sum + bet.amount, 0n)) as [bigint, bigint];
+  const inEntry = { ledger: house.state.ledger, went: reading.went };
+  const extra = SIDES.map((side) =>
+    coming(bets.bets, inEntry, open, market, side).reduce((sum, bet) => sum + bet.amount, 0n),
+  ) as [bigint, bigint];
   const totals: [bigint, bigint] = [chain[0] + extra[0], chain[1] + extra[1]];
   const read = feed?.rounds.find((one) => one.time === open);
   const key = `${open}-${market}`;
@@ -486,7 +490,14 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
   }
 
   const left = finalAt - now;
-  const late = left <= -PRICE_LATE && (recordAt(finalAt) === undefined || recordAt(startAt) === undefined) && !(entry && entry.settled_at !== 0n);
+  // Past its final price's time, what the strip says hangs on records and a settlement: in a tab just shown again,
+  // not read since, it says "Checking" until they are, never "late" nor a count from what it read before.
+  const unread = left <= 0 && !house.caughtUp;
+  const late =
+    !unread &&
+    left <= -PRICE_LATE &&
+    (recordAt(finalAt) === undefined || recordAt(startAt) === undefined) &&
+    !(entry && entry.settled_at !== 0n);
   const paying = left <= 0;
   const tens = Math.ceil((PAYING + left) / 10) * 10;
   return (
@@ -500,6 +511,8 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
       <span className="moves">
         {strip.unsure ? (
           strip.unsure
+        ) : unread ? (
+          "Checking"
         ) : late ? (
           <>
             Price late<i>, 30 min at most</i>

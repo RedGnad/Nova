@@ -16,10 +16,12 @@ import {
   type Kept,
   type Ledger,
   onItsWay,
+  openFates,
   prune,
   type Reading,
   type Refusal,
   resume,
+  type Seen,
   tap as tapBet,
   undo as undoBet,
   unseen,
@@ -279,6 +281,12 @@ export function useBets(house: House | null): Bets {
     if (checking) watchNow.current();
   }, [checking]);
 
+  // ---- Every reading comes with the fates of this page's calls on their way (lib/bets.ts, rule 7) ----
+  const fates = openFates(bets).join(",");
+  useEffect(() => {
+    house?.follow(fates ? fates.split(",") : []);
+  }, [house, fates]);
+
   // ---- Bets whose story is over for the screen: given back, or shown by the chain's reading ----
   useEffect(() => {
     if (!reading) return;
@@ -403,11 +411,14 @@ export function useBets(house: House | null): Bets {
     cancelWaiting,
     reading,
     shares: reading ? availableShares(reading, bets) : null,
-    going: reading ? onItsWay(bets, reading.ledger) : false,
+    going: reading ? onItsWay(bets, reading) : false,
     request,
   };
 }
 
-/** The bets of one side of one round that the chain's reading does not show yet, newest last. */
-export const coming = (bets: Bet[], reading: Reading, time: number, market: number, side: Side) =>
-  bets.filter((bet) => bet.time === time && bet.market === market && bet.side === side && unseen(bet, reading.ledger));
+/**
+ * The bets of one side of one round that a reading does not show yet, newest last. `seen` is the reading the figure
+ * stands on: the account's, or for a round's totals the contract's entry, read at its own ledger with the same fates.
+ */
+export const coming = (bets: Bet[], seen: Seen, time: number, market: number, side: Side) =>
+  bets.filter((bet) => bet.time === time && bet.market === market && bet.side === side && unseen(bet, seen));

@@ -15,6 +15,8 @@ import {
   judge,
   type Kept,
   Ledger,
+  onItsWay,
+  openFates,
   prune,
   type Reading,
   resume,
@@ -24,7 +26,9 @@ import {
   tap,
   UNDO_MS,
   undo,
+  unseen,
   update,
+  wentFrom,
 } from "./bets.js";
 import { DOLLAR, Side } from "./house.js";
 
@@ -438,4 +442,74 @@ test("a reload at each step, then a new tap: the first bet is shown before a sec
       assert.equal(signedBefore, step === "held" ? 0 : 1);
     }
   }
+});
+
+/**
+ * Rule 7, the two windows of 18 Dec 2026: one window sends a $10 bet, the other finds it in the browser and watches it.
+ * A reading that already holds the stake came before the bet's fate: the other window showed $94 and "$20, checking"
+ * for 1.3 s. With the fate read after the reading, at a ledger at or after its own, the stake is counted once.
+ */
+test("a reading that holds a bet on its way counts it once, in the window that sent it and in the other", () => {
+  const seats = (dollars: number) => [{ time: TIME, higher: [usd(dollars), 0n, 0n], lower: [0n, 0n, 0n] }];
+  const before = reading(114, 20);
+  // The sender: signed, its nonce known, on its way. The other window: found in the browser, watched.
+  const sender = update(due(press([], before, 0, Side.Higher, 10, T0).bets, T0 + UNDO_MS, true).bets, "t" + ids, { id: "501" });
+  const other = resume([], [kept("501", 10)], T0);
+  assert.deepEqual(openFates(sender), ["501"]);
+  assert.deepEqual(openFates(other), ["501"]);
+  for (const page of [sender, other]) {
+    // Before it goes in: the chain's $114, less the $10 on its way.
+    assert.equal(available(before, page), usd(104));
+    // It went in at ledger 22. A reading at 23 holds it; its fate read at 23 says so: counted once.
+    const holds: Reading = { ...reading(104, 23, seats(10)), went: wentFrom({ ledger: 23, used: new Map([["501", 22]]) }, 23, [])! };
+    assert.equal(available(holds, page), usd(104));
+    assert.equal(stakeOn(holds, page, TIME, 0, Side.Higher), usd(10));
+    // The same reading without its fates: the double count this rule removes.
+    assert.equal(available(reading(104, 23, seats(10)), page), usd(94));
+    assert.equal(stakeOn(reading(104, 23, seats(10)), page, TIME, 0, Side.Higher), usd(20));
+    // A reading made before it went in, its fate read later: the reading does not hold it, held back once.
+    const early: Reading = { ...reading(114, 21), went: wentFrom({ ledger: 23, used: new Map([["501", 22]]) }, 21, [])! };
+    assert.equal(available(early, page), usd(104));
+    assert.equal(stakeOn(early, page, TIME, 0, Side.Higher), usd(10));
+    // Once a reading shows it, its story is over for the screen, and nothing blocks a new tap any more.
+    assert.equal(prune(page, holds).length, 0);
+  }
+});
+
+test("a fate read at an earlier ledger than the reading decides nothing; absent, the call is not in the reading", () => {
+  assert.equal(wentFrom({ ledger: 22, used: new Map([["501", 20]]) }, 23, []), null);
+  const page = resume([], [kept("501", 10)], T0);
+  // Read at 25, absent: not in yet (its signature runs to 124). Held back, once.
+  const absent: Reading = { ...reading(114, 25), went: wentFrom({ ledger: 25, used: new Map() }, 25, [kept("501", 10)])! };
+  assert.equal(available(absent, page), usd(104));
+  // Read past the time a used nonce is surely kept, absent: it cannot be told, and from its expiration the chain's
+  // balance tells, as `judge` says. Not held back on top of a reading made after its expiration.
+  const late = wentFrom({ ledger: 820, used: new Map() }, 820, [kept("501", 10)])!;
+  assert.equal(late.get("501"), 124);
+  assert.equal(available({ ...reading(104, 820), went: late }, page), usd(104));
+});
+
+test("two bets of one side on their way, one in the reading and one not: each counted once", () => {
+  let page = resume([], [kept("601", 10), kept("602", 10)], T0);
+  const seats = [{ time: TIME, higher: [usd(10), 0n, 0n], lower: [0n, 0n, 0n] }];
+  const went = wentFrom({ ledger: 31, used: new Map([["601", 28], ["602", 31]]) }, 30, [])!;
+  const read: Reading = { ...reading(90, 30, seats), went };
+  assert.equal(available(read, page), usd(80));
+  assert.equal(stakeOn(read, page, TIME, 0, Side.Higher), usd(20));
+  // The round's total, read at another ledger (31) than the account (30): it already holds both.
+  assert.equal(unseen(page.find((bet) => bet.id === "602")!, { ledger: 31, went }), false);
+  assert.equal(unseen(page.find((bet) => bet.id === "602")!, read), true);
+  page = prune(page, read);
+  assert.deepEqual(page.map((bet) => bet.id), ["602"]);
+});
+
+test("a deposit on its way is held back once, and a reading that holds it ends its wait", () => {
+  const before = reading(100, 40);
+  let page = ask([], before, { id: "ask-1", kind: "deposit", amount: usd(30), now: T0 }).bets;
+  page = update(page, "ask-1", { id: "701" });
+  assert.equal(available(before, page), usd(70));
+  assert.equal(onItsWay(page, before), true);
+  const holds: Reading = { ...reading(70, 42), went: wentFrom({ ledger: 42, used: new Map([["701", 41]]) }, 42, [])! };
+  assert.equal(available(holds, page), usd(70));
+  assert.equal(onItsWay(page, holds), false);
 });

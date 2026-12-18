@@ -16,6 +16,10 @@
  * 6. A deposit or a withdrawal of this page holds back what it asks for from its confirming tap, before anything is
  *    signed, until a reading shows it taken or it is known not taken: dollars for a deposit, shares for a withdrawal.
  *    It asks only for what is available, and only when no bet or request of this page is on its way.
+ * 7. A reading reaches the screen with the fates of the calls on their way, read on the chain at a ledger at or after
+ *    the reading's own. A call that went in at or before the reading's ledger is in the reading, and is not held back
+ *    on top of it: no figure counts a stake twice, in the tab that sent it or in another. Nothing is guessed: a fate
+ *    read at an earlier ledger than the reading decides nothing.
  */
 import { DOLLAR, type Side } from "./house.js";
 
@@ -85,7 +89,16 @@ export interface Reading {
   shares: bigint;
   /** Per open time, the account's stakes per market. */
   seats: { time: number; higher: bigint[]; lower: bigint[] }[];
+  /**
+   * The calls on their way whose fate was read with this reading, at a ledger at or after its own (rule 7), by nonce:
+   * the ledger from which a reading shows each. One that went in, the ledger it went in at; one whose signature expired
+   * unread, its expiration, after which the chain's balance tells. A call absent is not known to be in this reading.
+   */
+  went?: Map<string, number>;
 }
+
+/** What tells whether a reading shows a call: its ledger and the fates read with it. */
+export type Seen = Pick<Reading, "ledger" | "went">;
 
 /** What one read of the chain was: for which account, at which ledgers (the contract's entry, the account's view). */
 export interface Stamp {
@@ -111,21 +124,24 @@ export interface Limits {
   maxBet: bigint;
 }
 
-/** True while the bet holds money that the chain's reading at `ledger` does not show taken yet. */
-export function unseen(bet: Bet, ledger: number): boolean {
+/** True while the bet holds money that the chain's reading does not show taken yet. */
+export function unseen(bet: Bet, reading: Seen): boolean {
   if (bet.phase === "back") return false;
-  if (bet.phase === "in" || bet.phase === "unread") return bet.inLedger === undefined || bet.inLedger > ledger;
+  // Its fate read with the reading (rule 7): it decides, whatever this page has heard so far.
+  const went = reading.went?.get(bet.id);
+  if (went !== undefined) return went > reading.ledger;
+  if (bet.phase === "in" || bet.phase === "unread") return bet.inLedger === undefined || bet.inLedger > reading.ledger;
   return true;
 }
 
 /** What the player can still bet: the chain's balance less every amount it has not taken yet. */
 export function available(reading: Reading, bets: Bet[]): bigint {
-  return bets.reduce((left, bet) => (unseen(bet, reading.ledger) ? left - bet.amount : left), reading.balance);
+  return bets.reduce((left, bet) => (unseen(bet, reading) ? left - bet.amount : left), reading.balance);
 }
 
 /** The shares the player can still withdraw: the chain's, less those a withdrawal on its way has asked for. */
 export function availableShares(reading: Reading, bets: Bet[]): bigint {
-  return bets.reduce((left, bet) => (unseen(bet, reading.ledger) ? left - (bet.shares ?? 0n) : left), reading.shares);
+  return bets.reduce((left, bet) => (unseen(bet, reading) ? left - (bet.shares ?? 0n) : left), reading.shares);
 }
 
 /** The player's stake on one side of one market in a round: the chain's, and what is on its way. */
@@ -133,7 +149,7 @@ export function stakeOn(reading: Reading, bets: Bet[], time: number, market: num
   const seat = reading.seats.find((one) => one.time === time);
   const onChain = (side === 0 ? seat?.higher : seat?.lower)?.[market] ?? 0n;
   const coming = bets
-    .filter((bet) => bet.time === time && bet.market === market && bet.side === side && unseen(bet, reading.ledger))
+    .filter((bet) => bet.time === time && bet.market === market && bet.side === side && unseen(bet, reading))
     .reduce((sum, bet) => sum + bet.amount, 0n);
   return onChain + coming;
 }
@@ -159,8 +175,8 @@ const GOING: Phase[] = ["held", "waiting", "sending", "again", "opening", "check
  * True while a bet of this page is not yet taken, or a request of this page not yet in a reading: a new request waits.
  * A bet taken but not yet read only holds its dollars back; a request is one at a time on the contract.
  */
-export const onItsWay = (bets: Bet[], ledger: number) =>
-  bets.some((bet) => bet.mine && (bet.market === -1 ? unseen(bet, ledger) : GOING.includes(bet.phase)));
+export const onItsWay = (bets: Bet[], reading: Seen) =>
+  bets.some((bet) => bet.mine && (bet.market === -1 ? unseen(bet, reading) : GOING.includes(bet.phase)));
 
 export type Asked = "wait" | "busy" | "notEnough";
 
@@ -176,7 +192,7 @@ export function ask(
   asked: { id: string; kind: "deposit" | "withdraw"; amount: bigint; now: number },
 ): { bets: Bet[]; refused?: Asked } {
   if (blocked(bets)) return { bets, refused: "wait" };
-  if (onItsWay(bets, reading.ledger)) return { bets, refused: "busy" };
+  if (onItsWay(bets, reading)) return { bets, refused: "busy" };
   const deposit = asked.kind === "deposit";
   const left = deposit ? available(reading, bets) : availableShares(reading, bets);
   if (asked.amount <= 0n || asked.amount > left) return { bets, refused: "notEnough" };
@@ -248,7 +264,7 @@ export function update(bets: Bet[], id: string, change: Partial<Bet>): Bet[] {
 
 /** Forgets the bets whose story is over for the screen: back, or in and shown by the chain's reading. */
 export function prune(bets: Bet[], reading: Reading, keep: (bet: Bet) => boolean = () => false): Bet[] {
-  return bets.filter((bet) => keep(bet) || (bet.phase !== "back" && unseen(bet, reading.ledger)));
+  return bets.filter((bet) => keep(bet) || (bet.phase !== "back" && unseen(bet, reading)));
 }
 
 /**
@@ -404,6 +420,34 @@ export function resume(bets: Bet[], kept: Kept[], now: number): Bet[] {
       }),
     );
   return [...bets, ...found];
+}
+
+/** A signature's nonce, as the chain writes it: a whole number. A tap's own id before signing is not one. */
+const NONCE = /^-?\d{1,19}$/;
+
+/** The nonces of this page's calls whose fate is open: those a reading must be told about (rule 7). */
+export const openFates = (bets: Bet[]): string[] =>
+  bets.filter((bet) => NONCE.test(bet.id) && (GOING.includes(bet.phase) || bet.phase === "unread")).map((bet) => bet.id);
+
+/**
+ * The fates a read of nonces gives a reading made at ledger `need` (rule 7). Null when the nonces were read at an
+ * earlier ledger: a lagging node decides nothing, the reading waits. A nonce on record: the ledger its call went in at.
+ * A kept call absent once its signature can no longer be told (`judge` says "unread"): its expiration, after which the
+ * chain's balance tells. Absent otherwise: nothing, the call is not in the reading.
+ */
+export function wentFrom(
+  read: { ledger: number; used: Map<string, number> },
+  need: number,
+  kept: Kept[],
+): Map<string, number> | null {
+  if (read.ledger < need) return null;
+  const went = new Map(read.used);
+  for (const one of kept) {
+    if (went.has(one.nonce)) continue;
+    const fate = judge(one, { spent: false, ledger: read.ledger });
+    if (fate.fate === "unread") went.set(one.nonce, fate.ledger);
+  }
+  return went;
 }
 
 /** What a reading of a kept bet's nonce says of its fate. */

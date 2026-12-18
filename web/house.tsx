@@ -104,7 +104,7 @@ function Share({ house, bets, running, openAccount }: { house: House; bets: Bets
   const ceiling = deposit ? most : nearest(most);
   const withdrawn = whole ? shares : (amount * VALUE_ONE) / value;
   // A request of this page until a reading shows it: then the contract's own record of it takes over, or its share.
-  const own = bets.reading ? bets.bets.find((bet) => bet.market === -1 && bet.mine && unseen(bet, bets.reading!.ledger)) : undefined;
+  const own = bets.reading ? bets.bets.find((bet) => bet.market === -1 && bet.mine && unseen(bet, bets.reading!)) : undefined;
 
   const reason = !house.address
     ? null
@@ -231,7 +231,10 @@ function Asked({ house, now, own }: { house: House; now: number; own: Bets["bets
   // As on Play: PRICE_LATE past its final price's time, its time unsettled and a price not read yet, a price is late.
   const last = blocking.length === 0 ? null : Math.max(...blocking);
   const priced = (at: number) => house.config.markets.every((market) => house.records.get(market)?.some((record) => record.timestamp === at));
+  // In a tab just shown again, past its count: nothing said from what it read before, until it reads again.
+  const unread = left <= 0 && !house.caughtUp;
   const late =
+    !unread &&
     last !== null &&
     now >= last + 2 * house.step + PRICE_LATE &&
     house.times.get(last)?.settled_at === 0n &&
@@ -240,7 +243,9 @@ function Asked({ house, now, own }: { house: House; now: number; own: Bets["bets
     <div className="ride num" style={{ "--done": at === null ? 1 : Math.min(1, Math.max(0, (now - from) / Math.max(1, at - from))).toFixed(3) } as CSSProperties}>
       <span className="what">{what}</span>
       <span className="moves">
-        {late ? (
+        {unread ? (
+          "checking"
+        ) : late ? (
           <>
             Price late<i>, 30 min at most</i>
           </>

@@ -199,7 +199,8 @@ function MarketHero({ house, market }: { house: House; market: number }) {
   const open = openTime(now, house.step);
   const closing = now >= open - 5;
   const left = closing ? open - now : open - 5 - now;
-  const late = last !== undefined && now - (last.timestamp + house.step) >= PRICE_LATE;
+  // Not said in a tab just shown again until the oracle is read again: its last record may be old news.
+  const late = house.caughtUp && last !== undefined && now - (last.timestamp + house.step) >= PRICE_LATE;
   return (
     <section className="hero one">
       <a className="back" href="#/">
