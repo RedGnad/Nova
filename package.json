@@ -13,6 +13,9 @@
     "extend": "tsx scripts/extend.ts",
     "live-keys": "tsx scripts/live-keys.ts",
     "typecheck": "tsc --noEmit",
+    "format:check": "cargo fmt --manifest-path contracts/Cargo.toml --all --check",
+    "lint": "oxlint --report-unused-disable-directives-severity error lib server scripts web vite.config.ts",
+    "clippy": "cargo clippy --manifest-path contracts/Cargo.toml --workspace --all-targets -- -D warnings",
     "verify": "tsx scripts/verify.ts",
     "test": "cargo test --manifest-path contracts/Cargo.toml -p house && node --import tsx --test lib/deliver.test.ts lib/bets.test.ts lib/times.test.ts lib/chain.test.ts server/payer.test.ts server/events.test.ts",
     "start": "node scripts/start.mjs",
@@ -31,6 +34,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "~7.0.2009",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"

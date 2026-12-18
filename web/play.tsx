@@ -6,7 +6,7 @@
 import { type CSSProperties, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
 import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
-import { backOf, openTime, type RideBet } from "./blocks.js";
+import { openTime, type RideBet } from "./blocks.js";
 import { capOf, paidBets, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
 import { type Bets, coming, refusalWord } from "./use-bets.js";
@@ -444,7 +444,7 @@ function Way({
 }
 
 export function Ride({ house, market, name, strip, now, stage }: { house: House; market: number; name: string; strip: Strip; now: number; stage?: Stage }) {
-  const { step, config } = house;
+  const { step } = house;
   const entry = house.times.get(strip.time);
   const round = entry?.rounds[market];
   const startAt = strip.time + step;
@@ -529,7 +529,6 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
       </span>
     </div>
   );
-  void config;
 }
 
 export function refundWhy(from: bigint | undefined, to: bigint | undefined, house: House): string {
@@ -985,4 +984,3 @@ function useKeys(house: House, bets: Bets, setStake: (stake: bigint) => void, on
 
 /** The bets shown on a strip or a button never include one that came back. */
 export const live = (bets: Bet[], reading: Reading | null) => (reading ? bets.filter((bet) => bet.phase !== "back") : []);
-void backOf;

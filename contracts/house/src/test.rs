@@ -56,7 +56,15 @@ struct Table<'a> {
 }
 
 fn terms() -> Terms {
-    Terms { step: STEP, payout_bps: 17_000, min_bet: DOLLAR, max_bet: 50 * DOLLAR, cap_bps: 50, welcome: WELCOME, max_move_bps: 1_000 }
+    Terms {
+        step: STEP,
+        payout_bps: 17_000,
+        min_bet: DOLLAR,
+        max_bet: 50 * DOLLAR,
+        cap_bps: 50,
+        welcome: WELCOME,
+        max_move_bps: 1_000,
+    }
 }
 
 impl Table<'_> {
@@ -69,7 +77,13 @@ impl Table<'_> {
         let runner = Address::generate(&env);
         let markets = vec![&env, symbol_short!("BTC"), symbol_short!("SOL"), symbol_short!("XLM")];
         let house = env.register(House, (operator.clone(), runner.clone(), oracle.clone(), markets, terms()));
-        Table { house: HouseClient::new(&env, &house), oracle: FakeOracleClient::new(&env, &oracle), operator, runner, env }
+        Table {
+            house: HouseClient::new(&env, &house),
+            oracle: FakeOracleClient::new(&env, &oracle),
+            operator,
+            runner,
+            env,
+        }
     }
 
     fn seeded() -> Self {
@@ -650,9 +664,14 @@ fn check(t: &Table) {
         balances += view.balance;
         shares += view.shares;
     }
-    assert_eq!(balances + house.money + house.stakes + house.owed + house.pending_in + house.unclaimed_out, house.created);
+    assert_eq!(
+        balances + house.money + house.stakes + house.owed + house.pending_in + house.unclaimed_out,
+        house.created
+    );
     assert_eq!(shares + house.pending_out + house.unclaimed_shares, house.shares);
-    for part in [house.stakes, house.owed, house.pending_in, house.pending_out, house.unclaimed_out, house.unclaimed_shares] {
+    for part in
+        [house.stakes, house.owed, house.pending_in, house.pending_out, house.unclaimed_out, house.unclaimed_shares]
+    {
         assert!(part >= 0);
     }
 

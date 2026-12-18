@@ -18,6 +18,7 @@ export const buzz = (ms: number) => {
 export function bump(node: Element | null | undefined, name = "bump"): void {
   if (!node) return;
   node.classList.remove(name);
+  // oxlint-disable-next-line typescript/no-meaningless-void-operator -- reading the width makes the browser lay out, which restarts the animation
   void (node as HTMLElement).offsetWidth;
   node.classList.add(name);
   const ended = (event: Event) => {

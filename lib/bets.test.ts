@@ -405,12 +405,11 @@ test("a reload at each step, then a new tap: the first bet is shown before a sec
       // The first page: a tap, and as far as `step`.
       let page = press([], read, 0, Side.Higher, 10, T0).bets;
       if (step !== "held") {
-        const { sign } = due(page, T0 + UNDO_MS, true);
+        due(page, T0 + UNDO_MS, true);
         // Kept before the first sending.
         new Ledger(store, prefix).keep(kept("n1", 10, 0, { hash: step === "sentWithHash" ? "h1" : null, expiration: 124 }));
         // The bet goes in later, or never: after the reload, out of the first page's sight.
         if (lands && step !== "failed") chain.used.set("n1", step === "expired" ? 120 : 103);
-        void sign;
       }
       if (step === "expired") chain.ledger = 130;
 

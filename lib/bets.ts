@@ -324,6 +324,7 @@ export class Ledger {
   }
 
   private changed(): void {
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: a listener that subscribes while the others are told waits for the next change
     for (const listener of [...this.listeners]) listener();
   }
 

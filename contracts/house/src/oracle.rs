@@ -16,6 +16,7 @@ pub struct PriceData {
     pub timestamp: u64,
 }
 
+// Allowed: the trait only describes the oracle's call for the client the macro writes; nothing implements it here.
 #[allow(dead_code)]
 #[contractclient(name = "OracleClient")]
 pub trait Oracle {

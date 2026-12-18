@@ -60,7 +60,7 @@ export function useFeed(visible: boolean): Feed | null {
         console.warn((reason as Error).message);
         if (alive) setFeed(null);
       }
-      if (alive) timer = setTimeout(look, FEED_MS);
+      if (alive) timer = setTimeout(() => void look(), FEED_MS);
     };
     void look();
     return () => {

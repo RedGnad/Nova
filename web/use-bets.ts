@@ -292,6 +292,7 @@ export function useBets(house: House | null): Bets {
     if (!reading) return;
     const kept = prune(betsRef.current, reading, (bet) => bet.phase === "held" || bet.phase === "waiting");
     if (kept.length !== betsRef.current.length) set(kept);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a visitor's reading is rebuilt at each render; pruning is idempotent and sets bets only when it drops one
   }, [reading, set, bets]);
 
   // A visitor's bets belong to the account it opens; another account's do not.

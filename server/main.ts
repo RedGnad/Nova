@@ -43,6 +43,7 @@ const payer = await choosePayer();
 let feed: EventFeed | null = null;
 const handle = createApi(server, network, payer, () => feed?.view() ?? null);
 
+// oxlint-disable-next-line typescript/no-misused-promises -- Node does not wait for a request's handler: this one answers its own errors with a 500
 createServer(async (incoming, outgoing) => {
   try {
     const response = (await handle(await toRequest(incoming), visitorOf(incoming))) ?? (await page(incoming.url ?? "/"));

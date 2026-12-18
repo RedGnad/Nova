@@ -1,0 +1,4 @@
+# The width the code was written at, as the TypeScript: lines up to 120 characters, and a call or a struct kept on one
+# line while it fits.
+max_width = 120
+use_small_heuristics = "Max"

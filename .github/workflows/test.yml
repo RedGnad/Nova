@@ -1,5 +1,6 @@
-# The checks a commit must pass, on every push: the types, then `npm test` (the contract's tests and the page's money
-# rules). No secret, no deployment.
+# The checks a commit must pass, on every push: the format of the contracts, the linters (clippy for the contracts,
+# oxlint for the TypeScript), the types, then `npm test` (the contract's tests and the page's money rules). No secret,
+# no deployment.
 name: Tests
 
 on:
@@ -21,10 +22,13 @@ jobs:
           node-version: 22
           cache: npm
       # The toolchain the tests pass with on our machines (rustc 1.92.0, 18 Dec 2026).
-      - run: rustup toolchain install 1.92.0 --profile minimal && rustup default 1.92.0
+      - run: rustup toolchain install 1.92.0 --profile minimal --component rustfmt,clippy && rustup default 1.92.0
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: contracts -> target
       - run: npm ci --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run clippy
       - run: npm run typecheck
       - run: npm test

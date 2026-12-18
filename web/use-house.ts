@@ -723,7 +723,7 @@ function repeat(on: boolean, task: () => Promise<void>, ms: number): () => void 
   let timer: ReturnType<typeof setTimeout>;
   const loop = async () => {
     await task().catch((reason: Error) => console.warn(reason.message));
-    if (alive) timer = setTimeout(loop, ms);
+    if (alive) timer = setTimeout(() => void loop(), ms);
   };
   void loop();
   return () => {

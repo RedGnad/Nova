@@ -1,0 +1,26 @@
+{
+  // Rules that point at mistakes, not at style: oxlint's "correctness" set, the rules of hooks, and the promises that
+  // nobody waits for or that go where a plain function is expected. Run by `npm run lint` and on every push.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "options": { "typeAware": true },
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    // The React Compiler's rules: Nova does not use the compiler, and they ask for the hooks to be rewritten, not for
+    // a mistake to be fixed.
+    "react/refs": "off",
+    "react/purity": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "typescript/no-floating-promises": [
+      "error",
+      // node:test runs a top-level test without anybody waiting for it, as its documentation does.
+      { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["test", "describe", "it"] }] }
+    ],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-base-to-string": "error"
+  }
+}

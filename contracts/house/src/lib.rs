@@ -22,8 +22,8 @@ use soroban_sdk::{contract, contractimpl, Address, Env, Executable, Symbol, Vec}
 use types::*;
 
 pub use types::{
-    Account, AccountView, Bet, BetView, Config, Error, HouseBook, Kind, OpenBet, Outcome, Request, Requests,
-    Round, Side, Terms, Time, Totals,
+    Account, AccountView, Bet, BetView, Config, Error, HouseBook, Kind, OpenBet, Outcome, Request, Requests, Round,
+    Side, Terms, Time, Totals,
 };
 
 /// One test dollar. Stellar's usual seven decimals. A share has the same unit: one share is worth one dollar at the
@@ -298,8 +298,15 @@ impl House {
         entry.house_total = totals.house_result;
         entry.value = value;
         totals.watch(value, now, house.shares);
-        Settled { time, outcomes: outcomes.clone(), start_prices: starts, final_prices: finals, house_result: result, value }
-            .publish(&env);
+        Settled {
+            time,
+            outcomes: outcomes.clone(),
+            start_prices: starts,
+            final_prices: finals,
+            house_result: result,
+            value,
+        }
+        .publish(&env);
 
         carry_out_due(&env, &mut house);
         pay_next(&env, &config, time, &mut entry, &mut house, &mut totals);
@@ -638,6 +645,7 @@ impl Account {
 /// settled, and that time's bets were still open when the request was made. Otherwise it joins the requests of the
 /// last closed time, carried out together when their turn comes. A second waiting request of the same kind in the
 /// same time adds to the first; any other waits until the first is collected.
+// Allowed: the account, the house's book and the totals are separate entries that the caller saves after the call.
 #[allow(clippy::too_many_arguments)]
 fn ask(
     env: &Env,

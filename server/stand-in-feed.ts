@@ -41,7 +41,7 @@ export function startFeed(network: Network, payer: Payer, step: number): void {
         await new Promise((resolve) => setTimeout(resolve, 2000));
       }
     }
-    setTimeout(write, Math.max(0, next * 1000 - Date.now()));
+    setTimeout(() => void write(), Math.max(0, next * 1000 - Date.now()));
   };
-  setTimeout(write, next * 1000 - Date.now());
+  setTimeout(() => void write(), next * 1000 - Date.now());
 }
