@@ -175,7 +175,7 @@ its operator.
 
 ### Left open on purpose (18 Dec 2026)
 
-the review's choice with the operator, on 18 Dec 2026: the others of the ten first found open became lines of the
+the review's choice, reported to the operator on 18 Dec 2026, who can reverse it: the others of the ten first found open became lines of the
 README's Limits.
 
 1. **Spoof.8**: an account's address can be taken by a copy of its creation sent ahead of it. It locks a new account
