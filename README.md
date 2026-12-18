@@ -32,6 +32,10 @@ asks for the fingerprint once more. After that a bet is one tap, with no fee, fo
 the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
 creation: between 38 and 62 minutes after it, measured once on 18 Dec 2026.
 
+**Where it was tried.** This version was played on the live link in Chrome on a Mac, with a passkey; on a local
+network and a test contract in a headless Chrome with a virtual passkey; never yet in Safari nor on a phone (the first
+version was played once on an Android phone, in Chrome).
+
 Five pages: **Play**, the three markets and their next round; **one market**, opened from a market's name, with its
 last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
 round; **Leaderboard**, players ranked by what their settled bets made, the house on its own row; **You**, your
