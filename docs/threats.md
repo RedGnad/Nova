@@ -166,7 +166,7 @@ its operator.
 | Elevation.2 | The rule the page asks the passkey to sign allows calls to our contract only | **Guard** `web/player.ts`, `allowSecondKey` |
 | Elevation.3 | The rule ends 7 days of ledgers after it is made or extended | **Guard** `web/player.ts`, `allowSecondKey` (`SECOND_KEY_LEDGERS`) |
 | Elevation.4 | No call credits another account than the one it names: a payment goes to the bet's own account, a request's dollars or shares to the requester's; there is no transfer. A stolen second key can bet, deposit and withdraw the player's own dollars, within the house | **Guard** `contracts/house/src/lib.rs`, `pay_next` and `collect_request` |
-| Elevation.5 | A script in the page can sign with the second key while the page is open, and ask for a fingerprint without the player seeing what it signs. Our server's content security policy lets the page run its own files only, nothing inline and no eval; it is only reported, not yet enforced, until it is read on the live link (block 8d) | **Open** |
+| Elevation.5 | Our server's content security policy, enforced, lets the page run only its own files: no script from another address, nothing inline, no eval, and calls only to our server, the network's RPC node and the kit's indexer. A script our own server sends is not caught: "The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address." | **Guard** `server/http.ts`, `securityHeaders` |
 | Elevation.6 | Limits can only go down, or back up to those of the contract's birth | **Test** `the_operator_can_lower_the_limits_but_never_pass_the_first_ones` |
 | Elevation.7 | No call replaces the code, the oracle or the operator; `npm run verify` checks that the code running is `contracts/wasm/house.wasm` | **Guard** `contracts/house/src/lib.rs`, `House::__constructor` (the only place they are set) |
 | Elevation.8 | A demo account can only bet | **Test** `demo_accounts_bet_by_the_runner_only_are_topped_up_in_public_and_kept_apart` |
@@ -183,8 +183,6 @@ README's Limits.
 2. **Repudiate.3**: a pause or a lowered limit leaves no event. An event would need a new contract, and the public one
    keeps its history.
 3. **DoS.2**: many visitors together are not limited. The fees are test XLM, from the hosted relay and a spare account.
-4. **Elevation.5**, until our server enforces its content security policy: today the browser only reports what
-   it would block (block 8d).
 
 ## 4. Did we do a good job?
 

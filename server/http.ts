@@ -20,10 +20,10 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * While false, the browser only reports what the policy would block, in its console: a wrong policy would stop the
- * bets, so it is read on the live link before it is enforced.
+ * The browser blocks what the policy does not name. It was first only reported, and read on the live link with
+ * nothing to report, because a wrong policy would stop the bets.
  */
-export const POLICY_ENFORCED = false;
+export const POLICY_ENFORCED = true;
 
 /**
  * The page loads its own files only, and calls our server, the network's RPC node and the account kit's indexer for
