@@ -5,7 +5,7 @@ import { BoardHero, BoardScreen } from "./board.js";
 import { clock, countdown, dollars, nameOf, price } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
-import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, Roll, useTick } from "./play.js";
+import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick } from "./play.js";
 import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
@@ -192,14 +192,6 @@ export function App() {
 }
 
 /** One market's band: back to the three, its last average, the clock. */
-/**
- * Seconds past its time before an unread next record is said late on a market's band, which every visitor sees. On
- * testnet the oracle's records were readable 29.8 and 30.9 s after their time and the page
- * reads every 5 s, so it sees them 31 to 37 s after: at a bet strip's 40 s, a record or a read a few seconds slow
- * would show "late" for nothing. A wrong "late" is worse than none.
- */
-const NEXT_PRICE_LATE = 60;
-
 function MarketHero({ house, market }: { house: House; market: number }) {
   const now = useTick(house);
   const name = house.config.markets[market]!;
@@ -207,7 +199,7 @@ function MarketHero({ house, market }: { house: House; market: number }) {
   const open = openTime(now, house.step);
   const closing = now >= open - 5;
   const left = closing ? open - now : open - 5 - now;
-  const late = last !== undefined && now - (last.timestamp + house.step) >= NEXT_PRICE_LATE;
+  const late = last !== undefined && now - (last.timestamp + house.step) >= PRICE_LATE;
   return (
     <section className="hero one">
       <a className="back" href="#/">

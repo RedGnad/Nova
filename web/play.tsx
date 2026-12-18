@@ -22,8 +22,15 @@ const LOGOS: Record<string, string> = { BTC: "bitcoin", SOL: "solana", XLM: "ste
 /** The bar holds at least this much, so that one small stake never looks like the whole market. */
 const BAR_FLOOR = 40n * DOLLAR;
 const CLOSING = 5;
-/** Measured on the live page: 34 to 39 s from the final price's time to the payment. Past it a missing price is late. */
+/** Measured on the live page: 34 to 39 s from the final price's time to the payment. Only the "Paying" count uses it. */
 export const PAYING = 40;
+/**
+ * Seconds past its time before a record still unread is said late: on a bet's strip, a request's strip and a market's
+ * band. On testnet the oracle's records were readable 29.8 and 30.9 s after their time and
+ * the page reads every 5 s, so it sees them 31 to 37 s after: at 40 s, a record or a read a few seconds slow would show
+ * "late" for nothing. A wrong "late" is worse than none. Wording only: no amount and no call depend on it.
+ */
+export const PRICE_LATE = 60;
 export const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
 const sideName = (side: Side) => (side === 0 ? "Higher" : "Lower");
 
@@ -479,7 +486,7 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
   }
 
   const left = finalAt - now;
-  const late = left <= -PAYING && (recordAt(finalAt) === undefined || recordAt(startAt) === undefined) && !(entry && entry.settled_at !== 0n);
+  const late = left <= -PRICE_LATE && (recordAt(finalAt) === undefined || recordAt(startAt) === undefined) && !(entry && entry.settled_at !== 0n);
   const paying = left <= 0;
   const tens = Math.ceil((PAYING + left) / 10) * 10;
   return (

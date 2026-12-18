@@ -8,7 +8,7 @@ import { unseen } from "../lib/bets.js";
 import { DOLLAR, Kind, VALUE_ONE, valueOf, worth } from "../lib/house.js";
 import { pricedAt, resultParts, resultsPerRound } from "./derive.js";
 import { countdown, day, dollars, net, percent, shortDollars } from "./format.js";
-import { PAYING, Roll, useTick } from "./play.js";
+import { PRICE_LATE, Roll, useTick } from "./play.js";
 import { FINGERPRINT } from "./player.js";
 import type { Bets } from "./use-bets.js";
 import type { House } from "./use-house.js";
@@ -228,12 +228,12 @@ function Asked({ house, now, own }: { house: House; now: number; own: Bets["bets
   const blocking = house.state.openTimes.filter((time) => time <= from);
   const at = blocking.length === 0 ? null : Math.max(...blocking) + 2 * house.step + SETTLING;
   const left = at === null ? 0 : at - now;
-  // As on Play: 40 s past its final price's time, its time unsettled and a price not written yet, a price is late.
+  // As on Play: PRICE_LATE past its final price's time, its time unsettled and a price not read yet, a price is late.
   const last = blocking.length === 0 ? null : Math.max(...blocking);
   const priced = (at: number) => house.config.markets.every((market) => house.records.get(market)?.some((record) => record.timestamp === at));
   const late =
     last !== null &&
-    now >= last + 2 * house.step + PAYING &&
+    now >= last + 2 * house.step + PRICE_LATE &&
     house.times.get(last)?.settled_at === 0n &&
     !(priced(last + house.step) && priced(last + 2 * house.step));
   return (
