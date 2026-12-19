@@ -811,9 +811,12 @@ export function FirstBet({
             {waiting ? "Take my bet back" : "Not now"}
           </button>
         </div>
-        <button type="button" className="link" onClick={() => setStep("fresh")}>
-          Start a different account
-        </button>
+        {/* Only once the chain was read: while Stellar cannot be reached, whether the account exists is not known. */}
+        {house.opening.kind === "unopened" && house.opening.another ? (
+          <button type="button" className="link" onClick={() => setStep("fresh")}>
+            Start a different account
+          </button>
+        ) : null}
       </>
     ),
     fresh: house.address ? (

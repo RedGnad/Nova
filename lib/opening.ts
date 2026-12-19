@@ -9,25 +9,79 @@ export type Opening =
   | { kind: "open"; address: string }
   /** This browser holds no account it made: the first bet opens one. */
   | { kind: "none" }
-  /** This browser made `address` and could not open it now. */
-  | { kind: "unopened"; address: string; why: string };
+  /**
+   * This browser made `address` and could not open it now. `another`: whether a different account may be offered,
+   * through its two taps and their confirmation. Only when the chain was read: never while Stellar cannot be reached.
+   */
+  | { kind: "unopened"; address: string; why: string; another: boolean };
 
-/** The account this browser made, as the kit keeps it: a credential whose account was seen on the chain. */
-export interface Held {
-  contractId: string;
+/** One record of the kit in the browser, as much of it as the page decides on. */
+export interface KitRecord {
+  credentialId: string;
+  contractId?: string;
+  createdAt: number;
+  deploymentStatus?: string;
+  /** The ledger of its creation: written by the kit only once it confirmed the account on the chain, never removed. */
+  creationLedger?: number;
 }
 
-/** Where the page stands after trying to open the account: `opened` is the address it opened, if any. */
-export function afterOpening(held: Held | null, opened: string | null, failure: unknown): Opening {
+/**
+ * The account this browser made, as the kit keeps it. `seen`: the kit confirmed it on the chain once. Its status
+ * cannot say so: the kit marks a record "pending" after any failed read of the account, a network error included, and
+ * leaves its creation ledger as it was (docs/facts.md).
+ */
+export interface Held {
+  credentialId: string;
+  contractId: string;
+  seen: boolean;
+}
+
+/**
+ * This browser's account among the kit's records: the newest with an address, "deployed" or "pending". A "failed"
+ * one never reached the network, an "occupied" one is written by a call the page never makes, and one without an
+ * address is made by calls the page never makes either.
+ */
+export function heldOf(records: readonly KitRecord[]): Held | null {
+  const usable = records
+    .filter((record) => record.contractId && (record.deploymentStatus === "deployed" || record.deploymentStatus === "pending"))
+    .sort((left, right) => right.createdAt - left.createdAt);
+  const newest = usable[0];
+  if (!newest?.contractId) return null;
+  return { credentialId: newest.credentialId, contractId: newest.contractId, seen: typeof newest.creationLedger === "number" };
+}
+
+/** What a read of the account's own entry on the chain answered: there, not there, or no answer. */
+export type Entry = "exists" | "absent" | "unread";
+
+/** Said for an account that is not on the chain now. Neither becomes "no account": the page does not guess why. */
+export const NOT_FOUND = "It could not be found on Stellar.";
+export const NOT_CONFIRMED = "Its creation is not confirmed yet.";
+export const UNREACHABLE = "Stellar could not be reached.";
+
+/**
+ * Where the page stands after trying to open the account: `opened` is the address it opened, if any; `entry`, read
+ * only when it could not open one, what the chain says of the held account's entry. "No account" comes from no usable
+ * record only: an account seen once and now absent may be archived or on a reset network, and a creation not
+ * confirmed may still land (the kit's record does not carry the ledger its signature expires at).
+ */
+export function afterOpening(held: Held | null, opened: string | null, failure: unknown, entry: Entry | null): Opening {
   if (opened) return { kind: "open", address: opened };
   if (!held) return { kind: "none" };
-  return { kind: "unopened", address: held.contractId, why: whyNotOpened(failure) };
+  const address = held.contractId;
+  if (entry === "absent") return { kind: "unopened", address, why: held.seen ? NOT_FOUND : NOT_CONFIRMED, another: true };
+  if (entry === "exists") {
+    // The kit says "not found on-chain" after any failed read of the entry: with the entry there, its read did not
+    // reach it. Never a different account beside "Stellar could not be reached.": trying again is the answer.
+    const why = /not found on-chain/i.test(failure instanceof Error ? failure.message : "") ? UNREACHABLE : whyNotOpened(failure);
+    return { kind: "unopened", address, why, another: why !== UNREACHABLE };
+  }
+  return { kind: "unopened", address, why: UNREACHABLE, another: false };
 }
 
 /** A short reason for the player, from the kit's or the network's error. */
 export function whyNotOpened(failure: unknown): string {
   const message = failure instanceof Error ? failure.message : "";
-  if (/Failed to fetch|NetworkError|Load failed|network|ECONN|timed? ?out/i.test(message)) return "Stellar could not be reached.";
+  if (/Failed to fetch|NetworkError|Load failed|network|ECONN|timed? ?out/i.test(message)) return UNREACHABLE;
   if (/birth|provenance|outside RPC retention|history/i.test(message)) return "Its creation could not be checked on Stellar.";
   return "Stellar did not confirm it.";
 }

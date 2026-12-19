@@ -1,6 +1,6 @@
 /** The player's account: created by a fingerprint, then used through the browser's second key. */
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import { Address, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import {
   createCallContractContext,
   IndexedDBStorage,
@@ -22,7 +22,7 @@ import {
 import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent } from "../lib/deliver.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
-import { afterOpening, type Held, type Lookup, lookupOf, type Opening } from "../lib/opening.js";
+import { afterOpening, type Entry, heldOf, type Lookup, lookupOf, type Opening } from "../lib/opening.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
 
 /** Seven days of five-second ledgers: the length of the kit's own stored session. */
@@ -143,22 +143,41 @@ export class PlayerAccount {
    * and could not open is said so (`unopened`), never taken for no account.
    */
   async restore(): Promise<Opening> {
-    // The kit forgets its session after seven days, not the account itself.
-    const known = (await this.storage.getAll().catch(() => [])).filter((saved) => saved.deploymentStatus === "deployed");
-    const latest = known.sort((left, right) => right.createdAt - left.createdAt)[0];
-    const held: Held | null = latest?.contractId ? { contractId: latest.contractId } : null;
+    // The kit forgets its session after seven days, not the account itself. A record it marked "pending" after a
+    // failed read is still this browser's account (lib/opening.ts).
+    const held = heldOf(await this.storage.getAll().catch(() => []));
     let failure: unknown = null;
     let found: { contractId: string } | null = null;
     try {
       found = await this.kit.connectWallet();
-      if (!found && latest) found = await this.kit.connectWallet({ credentialId: latest.credentialId });
+      if (!found && held) found = await this.kit.connectWallet({ credentialId: held.credentialId });
     } catch (reason) {
       failure = reason;
       console.error("Restore:", reason);
     }
     await this.connected(found?.contractId ?? null);
-    this.opening = afterOpening(held, this.address, failure);
+    // The kit says "not found on-chain" whether the account's entry is absent or could not be read: read it here.
+    const entry = !this.address && held ? await this.entryOf(held.contractId) : null;
+    this.opening = afterOpening(held, this.address, failure, entry);
     return this.opening;
+  }
+
+  /** The account's own entry on the chain, the one the kit reads to open it: there, not there, or no answer. */
+  private async entryOf(contractId: string): Promise<Entry> {
+    const key = xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: new Address(contractId).toScAddress(),
+        key: xdr.ScVal.scvLedgerKeyContractInstance(),
+        durability: xdr.ContractDataDurability.persistent,
+      }),
+    );
+    try {
+      const { entries } = await this.server.getLedgerEntries(key);
+      return entries.length > 0 ? "exists" : "absent";
+    } catch (reason) {
+      console.warn("Account entry:", (reason as Error).message);
+      return "unread";
+    }
   }
 
   /** One fingerprint: a new account. */

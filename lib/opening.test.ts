@@ -1,35 +1,108 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterOpening, firstView, lookupOf, whyNotOpened } from "./opening.js";
+import {
+  afterOpening,
+  type Entry,
+  firstView,
+  heldOf,
+  type KitRecord,
+  lookupOf,
+  NOT_CONFIRMED,
+  NOT_FOUND,
+  UNREACHABLE,
+  whyNotOpened,
+} from "./opening.js";
 
-const MADE = { contractId: "CDJYCQHML6GPNF7QI45NIDYX7RR24V7XXGI7CCXTWSGGQ7S23FLA5FIG" };
+const ADDRESS = "CDJYCQHML6GPNF7QI45NIDYX7RR24V7XXGI7CCXTWSGGQ7S23FLA5FIG";
+// An account the kit confirmed on the chain once, and one whose creation it never confirmed.
+const MADE = { credentialId: "IfiZNtg_RIUiUDMovZjKCUppS9TZnsMnm-Zm_dslqEU", contractId: ADDRESS, seen: true };
+const UNSEEN = { ...MADE, seen: false };
+// What the kit says whether the account's entry is absent or could not be read.
+const KIT_FAILURE = new Error("Smart account contract not found on-chain for credential x. The wallet may not have been deployed yet.");
 
 test("an account this browser made and could not open is said so, never taken for no account", () => {
   const failures = [
     new Error("Wallet C… has unverified birth provenance. Birth verification failed: the creation transaction is outside RPC retention and no history source is configured"),
     new TypeError("Failed to fetch"),
-    new Error("Smart account contract not found on-chain for credential x. The wallet may not have been deployed yet."),
+    KIT_FAILURE,
     null,
   ];
-  for (const failure of failures) {
-    const opening = afterOpening(MADE, null, failure);
-    assert.equal(opening.kind, "unopened");
-    assert.equal(opening.kind === "unopened" && opening.address, MADE.contractId);
-    // Its tray offers to try again: a new account is never what a tap on a bet or on "Open my account" leads to.
-    assert.equal(firstView(opening), "unopened");
+  for (const held of [MADE, UNSEEN]) {
+    for (const entry of ["exists", "unread", "absent", null] as (Entry | null)[]) {
+      for (const failure of failures) {
+        const opening = afterOpening(held, null, failure, entry);
+        assert.equal(opening.kind, "unopened", `${held.seen}, ${entry}`);
+        assert.equal(opening.kind === "unopened" && opening.address, ADDRESS);
+        // Its tray offers to try again: a new account is never what a tap on a bet or on "Open my account" leads to.
+        assert.equal(firstView(opening), "unopened");
+      }
+    }
   }
 });
 
+test("while Stellar cannot be reached, a different account is not offered; once the chain was read, it may be", () => {
+  // Read, and there: it exists and the kit refused it (its birth, its code, its fingerprint).
+  const BIRTH = new Error("Wallet C… has unverified birth provenance. Birth verification failed: the creation transaction is outside RPC retention");
+  assert.deepEqual(afterOpening(MADE, null, BIRTH, "exists"), { kind: "unopened", address: ADDRESS, why: "Its creation could not be checked on Stellar.", another: true });
+  assert.deepEqual(afterOpening(MADE, null, new Error("code not accepted"), "exists"), { kind: "unopened", address: ADDRESS, why: "Stellar did not confirm it.", another: true });
+  // Read, and there, but the kit's own read of it or of its creation did not get through: never beside a new account.
+  for (const failure of [KIT_FAILURE, new TypeError("Failed to fetch")]) {
+    assert.deepEqual(afterOpening(MADE, null, failure, "exists"), { kind: "unopened", address: ADDRESS, why: UNREACHABLE, another: false });
+  }
+  // No answer: whether it exists is not known.
+  for (const held of [MADE, UNSEEN]) {
+    assert.deepEqual(afterOpening(held, null, KIT_FAILURE, "unread"), { kind: "unopened", address: ADDRESS, why: UNREACHABLE, another: false });
+  }
+});
+
+test("an account read as absent stays this browser's: seen once, or a creation that may still land", () => {
+  // The kit once saw it: archived, or a reset network. The page does not guess which.
+  assert.deepEqual(afterOpening(MADE, null, KIT_FAILURE, "absent"), { kind: "unopened", address: ADDRESS, why: NOT_FOUND, another: true });
+  // A creation not confirmed: the record does not carry the ledger its deployer's signature expires at, so it is
+  // never taken for no account.
+  assert.deepEqual(afterOpening(UNSEEN, null, KIT_FAILURE, "absent"), { kind: "unopened", address: ADDRESS, why: NOT_CONFIRMED, another: true });
+});
+
 test("only a browser with no account it made is a visitor, whose first bet opens one", () => {
-  assert.deepEqual(afterOpening(null, null, null), { kind: "none" });
-  assert.deepEqual(afterOpening(null, null, new TypeError("Failed to fetch")), { kind: "none" });
+  assert.deepEqual(afterOpening(null, null, null, null), { kind: "none" });
+  assert.deepEqual(afterOpening(null, null, new TypeError("Failed to fetch"), null), { kind: "none" });
+  assert.equal(heldOf([]), null);
   assert.equal(firstView({ kind: "none" }), "explain");
 });
 
+test("a record the kit marked pending after a failed read is still this browser's account; a failed one is not", () => {
+  const record = (status: string, createdAt: number, contractId = ADDRESS, credentialId = MADE.credentialId, creationLedger?: number): KitRecord => ({
+    credentialId,
+    contractId,
+    createdAt,
+    deploymentStatus: status,
+    ...(creationLedger === undefined ? {} : { creationLedger }),
+  });
+  assert.deepEqual(heldOf([record("deployed", 1, ADDRESS, MADE.credentialId, 6312345)]), MADE);
+  // Marked "pending" by the kit after a failed read: its creation ledger stays, so it is still an account seen once.
+  assert.deepEqual(heldOf([record("pending", 1, ADDRESS, MADE.credentialId, 6312345)]), MADE);
+  // A creation the kit never confirmed, or a record our own recovery noted from the indexer.
+  assert.deepEqual(heldOf([record("pending", 1)]), UNSEEN);
+  // The relay never took its creation; the kit's own check of an address taken by another; made by calls the page never makes.
+  assert.equal(heldOf([record("failed", 1)]), null);
+  assert.equal(heldOf([record("occupied", 1)]), null);
+  assert.equal(heldOf([record("pending", 1, "")]), null);
+  assert.equal(heldOf([{ credentialId: MADE.credentialId, createdAt: 1, deploymentStatus: "pending" }]), null);
+  // The newest usable one: a different account started after the first.
+  const other = "CBSHGPGZ3MXKX6HPR6SL3AMZJ2Y6V6RRZF4JZQNRYOHRB3N6CGSSBTQD";
+  assert.deepEqual(heldOf([record("deployed", 1), record("pending", 2, other, "second"), record("failed", 3, other, "third")]), {
+    credentialId: "second",
+    contractId: other,
+    seen: false,
+  });
+});
+
 test("an account opened is open, whatever failed before it", () => {
-  assert.deepEqual(afterOpening(MADE, MADE.contractId, null), { kind: "open", address: MADE.contractId });
-  assert.deepEqual(afterOpening(null, MADE.contractId, new Error("session")), { kind: "open", address: MADE.contractId });
-  assert.equal(firstView({ kind: "open", address: MADE.contractId }), null);
+  assert.deepEqual(afterOpening(MADE, ADDRESS, null, null), { kind: "open", address: ADDRESS });
+  // The record the kit marked after a failed load, opened at the next: the kit marks it "deployed" again.
+  assert.deepEqual(afterOpening(UNSEEN, ADDRESS, null, null), { kind: "open", address: ADDRESS });
+  assert.deepEqual(afterOpening(null, ADDRESS, new Error("session"), null), { kind: "open", address: ADDRESS });
+  assert.equal(firstView({ kind: "open", address: ADDRESS }), null);
 });
 
 test("the reason given to the player follows the failure, in a few words", () => {

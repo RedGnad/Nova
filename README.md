@@ -156,7 +156,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
-**The tests, measured.** 30 tests of the contract and 76 of what the page and the server share run on every push,
+**The tests, measured.** 30 tests of the contract and 79 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order and checks the money rules
 throughout. Mutation testing (cargo-mutants 27.1.0, started by hand): of 515 single changes to the contract's code,
@@ -177,6 +177,7 @@ these changes, not that the contract is right: it is not audited.
 - The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address.
 - An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
 - Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 23 and 62 minutes for the two accounts measured, on 18 and 19 Dec 2026.
+- An account whose creation was never confirmed stays "not opened" in the browser that made it, never "no account": the account kit keeps no ledger after which that creation could no longer land. Starting a different one is the player's choice.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.
 - What can go wrong, part by part, and what answers each threat, or that nothing does yet: [docs/threats.md](docs/threats.md).

@@ -128,9 +128,11 @@ export function YouScreen({
               <button type="button" className="main" onClick={() => ask("retry")}>
                 Try again
               </button>
-              <button type="button" className="link" onClick={() => ask("fresh")}>
-                Start a different account
-              </button>
+              {house.opening.another ? (
+                <button type="button" className="link" onClick={() => ask("fresh")}>
+                  Start a different account
+                </button>
+              ) : null}
             </>
           ) : (
             <>
