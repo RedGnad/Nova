@@ -622,6 +622,8 @@ export function FirstBet({
   const [found, setFound] = useState(false);
   // Why the last try to open or find an account failed, when it is a sentence for the player.
   const [why, setWhy] = useState<string | null>(null);
+  // A different account being started while one is open: the sheet stays up until the new one has its second key.
+  const [switching, setSwitching] = useState(false);
   // An account made here and not opened raises the tray once by itself; after "Not now", only a tap raises it.
   const told = useRef(false);
   const latest = useRef(house);
@@ -633,7 +635,9 @@ export function FirstBet({
   const open = openTime(now, house.step);
 
   useEffect(() => {
-    if (bets.ready) {
+    // An open account with nothing left asks for a different one: its sheet is not closed by the account being ready.
+    const startingOver = switching || (wanted === "fresh" && bets.nothingLeft);
+    if (bets.ready && !startingOver) {
       if (step !== null && step !== "closed") setStep(bets.missed.length ? "closed" : null);
       else if (step === null && bets.missed.length) setStep("closed");
       if (wanted) done?.();
@@ -647,7 +651,7 @@ export function FirstBet({
       void reopen();
       return;
     }
-    if (step === null && wanted === "fresh" && !house.address) {
+    if (step === null && wanted === "fresh" && (!house.address || bets.nothingLeft)) {
       setStep("fresh");
       return;
     }
@@ -662,7 +666,7 @@ export function FirstBet({
     // fingerprint, the account that could not be opened, a different account), which stays until answered.
     const asking = step === "opening" || step === "allowing" || step === "closed" || step === "unopened" || step === "fresh";
     if (step !== null && !asking && !pending && !wanted && !bets.missed.length) setStep(null);
-  }, [bets.ready, waiting, pending, wanted, done, step, house.address, house.opening, bets.missed.length]);
+  }, [bets.ready, waiting, pending, wanted, done, step, house.address, house.opening, bets.missed.length, bets.nothingLeft, switching]);
 
   const accountOpening = step === "opening" && !house.address;
   useEffect(() => opening?.(accountOpening ? found : null), [opening, accountOpening, found]);
@@ -679,19 +683,23 @@ export function FirstBet({
     }
   };
   const openAccount = async (existing: boolean) => {
+    setSwitching(Boolean(latest.current.address));
     setFound(existing);
     setWhy(null);
     setStep("opening");
+    let needs: boolean;
     try {
-      await latest.current.open(existing, () => undefined);
+      needs = await latest.current.open(existing, () => undefined);
     } catch (reason) {
       console.warn("Account:", (reason as Error).message);
       setWhy(reason instanceof Plain ? reason.message : null);
       setStep("declined1");
+      setSwitching(false);
       return;
     }
-    if (latest.current.needsFingerprint) await allow(false);
+    if (needs) await allow(false);
     else setStep(null);
+    setSwitching(false);
   };
   /** Opens again the account this browser made, with no fingerprint and never a new account. */
   const reopen = async () => {
@@ -748,7 +756,15 @@ export function FirstBet({
     opening: (
       <>
         <h2>{found ? "Finding your account" : "Opening your account on Stellar"}</h2>
-        {gone ?? <p>{found ? "Then one last touch." : "About 20 seconds, then one last touch. You can keep betting."}</p>}
+        {gone ?? (
+          <p>
+            {found
+              ? "Then one last touch."
+              : switching
+                ? "About 20 seconds, then one last touch."
+                : "About 20 seconds, then one last touch. You can keep betting."}
+          </p>
+        )}
         {found ? null : (
           <div className="bar">
             <i style={{ animationDuration: "18000ms" }} />
@@ -800,7 +816,23 @@ export function FirstBet({
         </button>
       </>
     ),
-    fresh: (
+    fresh: house.address ? (
+      <>
+        <h2>This account has no test dollars left.</h2>
+        <p>
+          A different account starts with {String(house.config.terms.welcome / DOLLAR)} new ones. This one stays on
+          Stellar with its results.
+        </p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(false)}>
+            Start a different account
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Back
+          </button>
+        </div>
+      </>
+    ) : (
       <>
         <h2>Start a different account?</h2>
         <p>It opens with 100 new test dollars. The account this browser could not open is not moved into it.</p>
@@ -909,6 +941,7 @@ export function PlayScreen({
   landing,
   only,
   openAccount,
+  startOver,
   children,
 }: {
   house: House;
@@ -921,6 +954,8 @@ export function PlayScreen({
   only?: number;
   /** Raises the account tray: a tap while this browser's account could not be opened says so there. */
   openAccount?: () => void;
+  /** Offers a different account: a tap refused on an account that has nothing left says so there. */
+  startOver?: () => void;
   children?: ReactNode;
 }) {
   const now = useTick(house);
@@ -939,6 +974,7 @@ export function PlayScreen({
     if (refused) {
       bets.noteNow(market, side, refusalWord(refused, house));
       bump(button, "no");
+      if (refused === "notEnough" && bets.nothingLeft) startOver?.();
       return;
     }
     buzz(8);

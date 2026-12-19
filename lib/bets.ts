@@ -20,6 +20,9 @@
  *    the reading's own. A call that went in at or before the reading's ledger is in the reading, and is not held back
  *    on top of it: no figure counts a stake twice, in the tab that sent it or in another. Nothing is guessed: a fate
  *    read at an earlier ledger than the reading decides nothing.
+ * 8. An account is said to have nothing left only when all of it was read and nothing can come back to it: less than
+ *    the smallest bet to bet, no seat open, no shares, no deposit or withdrawal waiting, no call of any page on its
+ *    way. The contract gives test dollars at an account's birth only, so such an account can never bet again.
  */
 import { DOLLAR, type Side } from "./house.js";
 
@@ -137,6 +140,18 @@ export function unseen(bet: Bet, reading: Seen): boolean {
 /** What the player can still bet: the chain's balance less every amount it has not taken yet. */
 export function available(reading: Reading, bets: Bet[]): bigint {
   return bets.reduce((left, bet) => (unseen(bet, reading) ? left - bet.amount : left), reading.balance);
+}
+
+/**
+ * Whether the account can never bet again (rule 8). `requests` is how many deposits or withdrawals the contract holds
+ * for it, read with `reading`; null, or no reading, and the answer is no: never said on a figure that was not read.
+ */
+export function nothingLeft(reading: Reading | null, requests: number | null, bets: Bet[], minBet: bigint): boolean {
+  if (!reading || requests === null) return false;
+  if (requests > 0 || reading.shares > 0n || reading.seats.length > 0) return false;
+  // A bet held, waiting, on its way or of unknown fate, in this tab or found from another: its amount may come back.
+  if (bets.some((bet) => unseen(bet, reading))) return false;
+  return reading.balance < minBet;
 }
 
 /** The shares the player can still withdraw: the chain's, less those a withdrawal on its way has asked for. */

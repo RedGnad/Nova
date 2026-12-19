@@ -88,7 +88,7 @@ export function App() {
   if (house) {
     if (market >= 0) {
       screen = (
-        <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market} openAccount={() => setOpening("explain")}>
+        <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} only={market} openAccount={() => setOpening("explain")} startOver={() => setOpening("fresh")}>
           <MarketPanels house={house} market={market} />
         </PlayScreen>
       );
@@ -99,7 +99,7 @@ export function App() {
     } else if (tab === "You") {
       screen = <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} ask={setOpening} />;
     } else {
-      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} openAccount={() => setOpening("explain")} />;
+      screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} openAccount={() => setOpening("explain")} startOver={() => setOpening("fresh")} />;
     }
   }
 

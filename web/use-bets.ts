@@ -15,6 +15,7 @@ import {
   judge,
   type Kept,
   type Ledger,
+  nothingLeft,
   onItsWay,
   openFates,
   prune,
@@ -57,6 +58,8 @@ export interface Bets {
   blocked: boolean;
   /** True once bets can be signed: an account and its second key. */
   ready: boolean;
+  /** True when the account, all of it read, can never bet again: no dollar to bet and nothing to come back. */
+  nothingLeft: boolean;
   notes: Note[];
   /** Puts a word on a button for a moment: a tap refused before anything was called. */
   noteNow: (market: number, side: Side, text: string) => void;
@@ -123,10 +126,13 @@ export function useBets(house: House | null): Bets {
   }, []);
 
   // A visitor's balance is the one its account will open with. An account this browser made and could not open is not
-  // read: nothing is shown for it, never the welcome.
+  // read: nothing is shown for it, never the welcome. A reading of another account (the one this page had just before
+  // it started a different one) is not this account's: nothing is shown until its own is read.
   const reading: Reading | null = house
     ? house.address
-      ? house.reading
+      ? house.me?.address === house.address
+        ? house.reading
+        : null
       : house.opening.kind === "none"
         ? { ledger: 0, balance: house.config.terms.welcome, shares: 0n, seats: [] }
         : null
@@ -400,11 +406,13 @@ export function useBets(house: House | null): Bets {
   );
 
   const shown = reading ? available(reading, bets) : null;
+  const requests = house?.address && house.me?.address === house.address ? house.me.account.requests.length : null;
   return {
     bets,
     balance: shown,
     blocked: blocked(bets),
     ready,
+    nothingLeft: Boolean(house?.address) && nothingLeft(reading, requests, bets, house?.config.terms.min_bet ?? 0n),
     notes,
     noteNow: (market, side, text) => note({ market, side }, text),
     tell,

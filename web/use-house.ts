@@ -131,8 +131,12 @@ export interface House {
   loadBoard: () => void;
   create: () => Promise<boolean>;
   recover: () => Promise<boolean>;
-  /** The first bet's steps, without the sheet: they throw, and the tray says what happened. */
-  open: (found: boolean, report: (step: string) => void) => Promise<void>;
+  /**
+   * The first bet's steps, without the sheet: they throw, and the tray says what happened. Answers whether the account
+   * now open still needs its second fingerprint, read from the account itself rather than from a figure on screen,
+   * which may still be the one of the account open before.
+   */
+  open: (found: boolean, report: (step: string) => void) => Promise<boolean>;
   /** Tries again to open the account this browser made, without a fingerprint. Never throws. */
   reopen: () => Promise<Opening>;
   allow: (report: (step: string) => void) => Promise<void>;
@@ -663,6 +667,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
         await (found ? account.recover(tell) : account.create(tell));
         await syncAccount();
         await refresh().catch(() => undefined);
+        return account.needsFingerprint().catch(() => true);
       },
       reopen: async () => {
         const opened = await base.account.restore();

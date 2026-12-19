@@ -15,6 +15,7 @@ import {
   judge,
   type Kept,
   Ledger,
+  nothingLeft,
   onItsWay,
   openFates,
   prune,
@@ -511,4 +512,45 @@ test("a deposit on its way is held back once, and a reading that holds it ends i
   const holds: Reading = { ...reading(70, 42), went: wentFrom({ ledger: 42, used: new Map([["701", 41]]) }, 42, [])! };
   assert.equal(available(holds, page), usd(70));
   assert.equal(onItsWay(page, holds), false);
+});
+
+test("an account has nothing left only when all of it was read and nothing can come back", () => {
+  const none = (read: Reading | null, requests: number | null = 0, page: Bet[] = []) => nothingLeft(read, requests, page, LIMITS.minBet);
+  const seat = [{ time: TIME, higher: [usd(10), 0n, 0n], lower: [0n, 0n, 0n] }];
+  assert.equal(none(reading(0)), true);
+  // Below the smallest bet is as stuck as nothing; the smallest bet itself is not.
+  assert.equal(none({ ...reading(0), balance: LIMITS.minBet - DOLLAR / 100n }), true);
+  assert.equal(none({ ...reading(0), balance: LIMITS.minBet }), false);
+  // Not read: the account's view, or its requests.
+  assert.equal(none(null), false);
+  assert.equal(none(reading(0), null), false);
+  // Something can come back: a seat open, shares in the house, a deposit or a withdrawal waiting.
+  assert.equal(none(reading(0, 10, seat)), false);
+  assert.equal(none(reading(0, 10, [], 1n)), false);
+  assert.equal(none(reading(0), 1), false);
+
+  // A whole balance bet: held, then on its way, then in the reading as a seat, then paid nothing back.
+  let page = press([], reading(10), 0, Side.Higher, 10, T0).bets;
+  assert.equal(none(reading(0), 0, page), false);
+  page = due(page, T0 + UNDO_MS, true).bets;
+  const id = page[0]!.id;
+  assert.equal(page[0]!.phase, "sending");
+  assert.equal(none(reading(0), 0, page), false);
+  page = update(page, id, { phase: "in", inLedger: 12 });
+  // Taken at ledger 12, not yet in a reading of ledger 11: its stake may still show as a seat.
+  assert.equal(none(reading(0, 11), 0, page), false);
+  assert.equal(none(reading(0, 12, seat), 0, page), false);
+  assert.equal(none(reading(0, 20), 0, page), true);
+  // A bet that came back gives its amount back: the reading then shows it, and a bet back holds nothing.
+  assert.equal(none(reading(0, 20), 0, [{ ...page[0]!, phase: "back", back: "notTaken" }]), true);
+  // A call found from another tab, of unknown fate: it may come back.
+  const found = resume([], [kept("801", 5)], T0);
+  assert.equal(none(reading(0, 20), 0, found), false);
+});
+
+test("eight dollars and a ten dollar stake: the tap is refused, but the account is not out of dollars", () => {
+  const read = reading(8);
+  assert.equal(press([], read, 0, Side.Higher, 10, T0).refused, "notEnough");
+  assert.equal(nothingLeft(read, 0, [], LIMITS.minBet), false);
+  assert.equal(press([], read, 0, Side.Higher, 8, T0).refused, undefined);
 });
