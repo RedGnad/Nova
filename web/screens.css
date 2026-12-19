@@ -92,12 +92,14 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
   .two .board .house { grid-template-columns: minmax(0, 1fr) 130px; }
   .market .dock { grid-template-columns: repeat(3, 1fr); } .market .dock p { grid-column: 1 / -1; margin: 0; text-align: center; }
 }
-/* Beside the side column, the main one is narrow until 1280 px: the rounds tighten rather than run into each other
-   (the design's values, tried at 900 to 1279 px). After the block above, which they override. */
-@media (min-width: 900px) and (max-width: 1099px) { .two .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 24px; column-gap: 8px; font-size: 14px; } }
-@media (min-width: 1100px) and (max-width: 1279px) { .two .list.rounds li { grid-template-columns: 50px minmax(0, 1fr) auto 32px; font-size: 15px; } }
-/* Below 1100 px the ranked rows leave out "staked" rather than run the name into it (the design's values). */
-@media (min-width: 900px) and (max-width: 1099px) { .two .board li { grid-template-columns: 30px minmax(0, 1fr) auto; } .two .board .house { grid-template-columns: minmax(0, 1fr) auto; } .two .board .staked { display: none; } }
+/* Beside the rail the page is narrow until 1187 px: the side column narrows, the three figures close up, the rounds
+   tighten and the ranking leaves out what was staked, rather than spill out (design/app/screens.css, 19 Dec 2026).
+   After the block above, which they override. */
+@media (min-width: 900px) and (max-width: 1187px) {
+  main.two { grid-template-columns: minmax(0, 1fr) 360px; padding-inline: 24px; } .hero.three { gap: 48px; }
+  .two .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 24px; column-gap: 8px; font-size: 14px; }
+  .two .board li { grid-template-columns: 30px minmax(0, 1fr) auto; } .two .board .house { grid-template-columns: minmax(0, 1fr) auto; } .two .board .staked { display: none; }
+}
 
 /* A wait the page cannot show in place (a request started on House, followed from another page), and an error */
 .running-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .55); }
@@ -106,3 +108,5 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .running h2 { font-size: 22px; font-weight: 750; font-stretch: 108%; line-height: 1.2; }
 .toast { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--proto) + var(--nav) + 12px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; gap: 16px; align-items: center; justify-content: space-between; width: min(560px, calc(100vw - 24px)); padding: 10px 10px 10px 16px; border-radius: var(--r-control); background: var(--ink); color: #fff; animation: rise .4s var(--spring); }
 .toast p { font-size: 14px; line-height: 1.35; } .toast button { flex: none; min-height: 44px; padding: 0 16px; border-radius: calc(var(--r-control) - 4px); background: rgb(255 255 255 / .16); color: #fff; font-weight: 700; }
+/* From 900 px an error comes out of the side bar, bottom left, as the first bet's tray does. */
+@media (min-width: 900px) { .toast { left: calc(var(--side) + 16px); bottom: calc(var(--proto) + 16px + env(safe-area-inset-bottom)); translate: none; width: min(560px, calc(100vw - var(--side) - 32px)); } }

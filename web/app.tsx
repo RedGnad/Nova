@@ -2,7 +2,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { openTime } from "./blocks.js";
 import { BoardHero, BoardScreen } from "./board.js";
-import { clock, countdown, dollars, nameOf, price } from "./format.js";
+import { clock, countdown, dollars, nameOf, price, shortAddress } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
 import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick, type Wanted } from "./play.js";
@@ -123,15 +123,20 @@ export function App() {
               </a>
             ))}
           </nav>
+          {/* Before the balance in the page's order, as in the side bar; a phone draws it after the balance. */}
+          {tab === "Play" && market < 0 ? (
+            <button type="button" className="help" aria-label="How a round works" onClick={() => setHelp(true)}>
+              <i aria-hidden="true">?</i>
+              <span aria-hidden="true">How a round works</span>
+            </button>
+          ) : null}
           <p className="purse">
             <Roll text={bets.balance === null ? "$…" : dollars(bets.balance - landing.held)} />
             <span>Test dollars</span>
+            <a className="who" href="#/you">
+              {accountLine(house, accountOpening)}
+            </a>
           </p>
-          {tab === "Play" && market < 0 ? (
-            <button type="button" className="help" aria-label="How a round works" onClick={() => setHelp(true)}>
-              ?
-            </button>
-          ) : null}
         </header>
         {house && tab === "Play" && market < 0 ? <PlayHero house={house} held={landing.houseHeld} /> : null}
         {house && tab === "House" ? <HouseHero house={house} /> : null}
@@ -189,6 +194,19 @@ export function App() {
       ) : null}
     </div>
   );
+}
+
+/**
+ * The account's state under the balance, in the side bar from 1440 px. Read as the balance is: "No account yet" only
+ * once this browser was read and holds none, an account it made and could not open is never shown as none, and
+ * nothing is said before the reading. `opening`: while an account is being opened, whether it is one already made.
+ */
+function accountLine(house: House | null, opening: boolean | null): string {
+  if (opening !== null) return opening ? "Finding your account" : "Opening your account";
+  if (!house) return "Reading your account";
+  if (house.address) return shortAddress(house.address);
+  if (house.opening.kind === "unopened") return "Account not opened";
+  return "No account yet";
 }
 
 /** One market's band: back to the three, its last average, the clock. */
