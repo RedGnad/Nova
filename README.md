@@ -30,7 +30,7 @@ none is ranked in the leaderboard, and what the house wins from them or pays the
 **Play it: https://playnova.up.railway.app** Making an account asks for the fingerprint twice in a row: once to
 make it, with 100 test dollars, and once, by itself, to let this browser bet for it for 7 days. After that a bet is
 one tap, with no fingerprint and no fee. The same fingerprint finds the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
-creation: between 38 and 62 minutes after it, measured once on 18 Dec 2026.
+creation: between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026.
 
 **Where it was tried.** This version was played on the live link in Chrome on a Mac and in Safari 17.6 on a Mac,
 each with a passkey; on a local network and a test contract in a headless Chrome with a virtual passkey; never yet on
@@ -156,7 +156,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
-**The tests, measured.** 30 tests of the contract and 74 of what the page and the server share run on every push,
+**The tests, measured.** 30 tests of the contract and 76 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order and checks the money rules
 throughout. Mutation testing (cargo-mutants 27.1.0, started by hand): of 515 single changes to the contract's code,
@@ -171,11 +171,12 @@ these changes, not that the contract is right: it is not audited.
 - The refund of a move past 10 % is shown by the tests and played on the local network, with a stand-in record
   rewritten 15 % higher; not on testnet: the real oracle has not produced one.
 - The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal.
+- An account that has lost its test dollars gets no more: the contract gives them at an account's birth only. The page then offers a different account, which starts with 100.
 - One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open.
 - Everything in the contract is public: anyone can read an account's bets, balance and shares by its address.
 - The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address.
 - An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
-- Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 38 and 62 minutes for one made on 18 Dec 2026.
+- Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 23 and 62 minutes for the two accounts measured, on 18 and 19 Dec 2026.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.
 - What can go wrong, part by part, and what answers each threat, or that nothing does yet: [docs/threats.md](docs/threats.md).
