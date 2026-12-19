@@ -27,14 +27,17 @@ the operator, seeded the house with 300,000 test dollars, as a depositor like an
 Nova bet when nobody else plays, so that the house moves. Each is marked demo in the contract and on every screen,
 none is ranked in the leaderboard, and what the house wins from them or pays them is shown apart from everyone else.
 
-**Play it: https://playnova.up.railway.app** One fingerprint makes an account with 100 test dollars. The first bet
-asks for the fingerprint once more. After that a bet is one tap, with no fee, for 7 days. The same fingerprint finds
-the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
+**Play it: https://playnova.up.railway.app** Making an account asks for the fingerprint twice in a row: once to
+make it, with 100 test dollars, and once, by itself, to let this browser bet for it for 7 days. After that a bet is
+one tap, with no fingerprint and no fee. The same fingerprint finds the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
 creation: between 38 and 62 minutes after it, measured once on 18 Dec 2026.
 
-**Where it was tried.** This version was played on the live link in Chrome on a Mac, with a passkey; on a local
-network and a test contract in a headless Chrome with a virtual passkey; never yet in Safari nor on a phone (the first
-version was played once on an Android phone, in Chrome).
+**Where it was tried.** This version was played on the live link in Chrome on a Mac and in Safari 17.6 on a Mac,
+each with a passkey; on a local network and a test contract in a headless Chrome with a virtual passkey; never yet on
+a phone (the first version was played once on an Android phone, in Chrome). In Safari, on 19 Dec 2026, by the operator:
+the account made, this browser's key allowed without a second tap, five bets placed with no fingerprint, the round
+settled and paid 35 seconds after its final price was due
+([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
 
 Five pages: **Play**, the three markets and their next round; **one market**, opened from a market's name, with its
 last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
