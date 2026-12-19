@@ -119,6 +119,8 @@ body { font-family: var(--font); font-size: var(--t-body); background: var(--gro
 .purse b { display: block; font-size: 18px; font-weight: var(--heavy); font-stretch: 106%; }
 .purse > span { font-size: 12px; font-weight: 560; }
 .help { width: 44px; height: 44px; margin-right: -8px; border-radius: var(--r-control); font-weight: 760; font-size: 18px; transition: transform .4s var(--spring); }
+/* In the page's order "?" comes before the balance, as in the side bar; on a phone it is drawn after it, and the balance holds nothing to focus. */
+.help { order: 1; } .help i { font-style: normal; } .help span, .who { display: none; }
 .help:active { transform: scale(.86); }
 .paid { animation: paid 1.2s ease-out; }
 @keyframes paid { 0% { transform: scale(1.18); } 0%, 55% { background: #fff; color: var(--brand); } }
@@ -243,13 +245,8 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
 
 @media (min-width: 900px) {
   body { padding-bottom: calc(var(--proto) + env(safe-area-inset-bottom)); }
-  .band > .bar, .hero { padding-inline: 40px; } .band > .bar { padding-block: 16px 0; gap: 16px; }
-  .logo { font-size: 30px; } .logo svg { width: 34px; height: 34px; }
-  .nav { position: static; display: flex; gap: 4px; height: auto; margin-left: 28px; background: none; color: inherit; box-shadow: none; }
-  .nav button { height: 44px; padding: 0 16px; border-radius: var(--r-pill); font-size: 16px; } .nav svg { display: none; }
-  .nav button:hover { background: rgb(255 255 255 / .12); } .nav .on, .nav .on:hover { background: #fff; color: var(--brand); }
-  .purse { padding: 8px 16px 9px; } .purse b { font-size: 22px; } .purse > span { font-size: 13px; }
-  .hero { grid-template-columns: 1fr auto auto; gap: 56px; align-items: end; padding-block: 34px 92px; }
+  .hero { padding-inline: 40px; }
+  .hero { grid-template-columns: 1fr auto auto; gap: 56px; align-items: end; padding-block: 40px 92px; }
   h1 { grid-column: auto; font-size: 30px; font-stretch: 108%; line-height: 1.2; letter-spacing: -.02em; }
   .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; transition: transform .4s var(--spring); } .them:hover > i { transform: scale(1.06); }
   .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; border-radius: 3px; }
@@ -268,13 +265,51 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
   .dock p { font-size: 16px; margin-left: 12px; } .dock p b { font-size: 20px; } .key { display: inline; margin-left: 18px; }
   footer { font-size: 13px; text-align: center; padding: 20px 40px; }
 }
-@media (min-width: 900px) and (max-width: 1023px) { .card { padding-inline: 16px; } .top { gap: 10px; } .top .mark { --m: 32px; } .top h2 { font-size: 20px; } .top .price { font-size: 16px; } .cards { gap: 14px; } }
-/* Too narrow for the sentence beside the figures: it goes above them, on one line. */
-@media (min-width: 900px) and (max-width: 1279px) {
-  .hero[data-on]:has(> h1) { grid-template-columns: 1fr auto; gap: 8px 32px; padding-top: 8px; }
+/* ---- From 900 px the navigation stands on the left, blue like the band it meets: a rail of icons, then from 1440 px
+   a bar with words. It holds the logo, the four places, "?" on Play, the balance and the account's state. ---- */
+@media (min-width: 900px) {
+  :root { --side: 88px; }
+  body { padding-left: var(--side); }
+  .band > .bar { position: fixed; z-index: 30; inset: 0 auto calc(var(--proto) + env(safe-area-inset-bottom)) 0; width: var(--side); max-width: none; margin: 0; flex-direction: column; align-items: stretch; gap: 6px; padding: 20px 8px 12px; background: var(--brand); overflow-y: auto; scrollbar-width: none; }
+  .logo { justify-content: center; min-height: 48px; margin-bottom: 18px; font-size: 30px; } .logo svg { width: 34px; height: 34px; } .logo span { display: none; }
+  .nav { position: static; flex: 1; display: flex; flex-direction: column; gap: 6px; height: auto; background: none; color: inherit; box-shadow: none; }
+  .nav button { flex: none; height: 62px; gap: 4px; border-radius: var(--r-control); font-size: 11px; letter-spacing: -.01em; }
+  .nav button:hover { background: rgb(255 255 255 / .12); } .nav .on, .nav .on:hover { background: #fff; color: var(--brand); }
+  .help { order: 0; display: flex; align-items: center; justify-content: center; gap: 10px; width: auto; height: 48px; margin: 0; font-size: 15px; font-weight: 640; white-space: nowrap; }
+  .help:hover { background: rgb(255 255 255 / .12); }
+  .help i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .5); font-size: 16px; font-weight: 760; }
+  .purse { margin: 0; padding: 10px 2px; text-align: center; } .purse b { font-size: 15px; } .purse > span { font-size: 11px; white-space: nowrap; }
+  /* What rises from the bottom on a phone comes out of the bar on a computer, level with the balance: wide and low, so
+     that it stays under the cards' buttons and their Undo in a window 680 px high. Words above, buttons on one line. */
+  .tray, .later { left: calc(var(--side) + 16px); bottom: calc(var(--proto) + 16px + env(safe-area-inset-bottom)); translate: none; }
+  .tray { width: min(640px, calc(100vw - var(--side) - 32px)); display: grid; grid-template-columns: auto auto 1fr; column-gap: 8px; padding: 18px 20px; }
+  .tray > * { grid-column: 1 / -1; } .tray > .row { grid-column: 1 / 3; } .tray > .row > * { flex: none; padding-inline: 22px; }
+  .tray > .link { grid-column: 3; justify-self: start; align-self: end; margin: 0 0 3px 12px; }
+  .later { width: max-content; max-width: 520px; text-align: left; }
+}
+/* Beside the bar the page is narrower: until 1187 px (1100 px of page) the cards and the edges tighten. */
+@media (min-width: 900px) and (max-width: 1187px) {
+  .hero, main, footer { padding-inline: 24px; }
+  .card { padding-inline: 16px; } .top { gap: 10px; } .top .mark { --m: 32px; } .top h2 { font-size: 20px; } .top .price { font-size: 16px; } .cards { gap: 14px; }
+  .pair { gap: 10px; } .btn b { font-size: 19px; }
+}
+/* The sentence goes above the figures, on one line: beside them it would wrap and push the cards down. */
+@media (min-width: 900px) {
+  .hero[data-on]:has(> h1) { grid-template-columns: 1fr auto; gap: 8px 32px; padding-top: 24px; }
   .hero > h1 { grid-column: 1 / -1; font-size: 22px; white-space: nowrap; } .hero > h1 b { display: inline; }
 }
-@media (min-width: 900px) and (max-height: 820px) { .hero { padding-block: 18px 84px; } .chart { height: 52px; } .btn { height: 72px; } .card { gap: 14px; padding: 18px; } }
+@media (min-width: 1440px) {
+  :root { --side: 224px; }
+  .band > .bar { gap: 4px; padding: 24px 16px 16px; }
+  .hero > h1 { font-size: 26px; }
+  .logo { justify-content: start; padding-left: 12px; margin-bottom: 26px; } .logo span { display: inline; }
+  .nav { gap: 4px; } .nav button { grid-auto-flow: column; justify-content: start; height: 50px; gap: 14px; padding: 0 14px; font-size: 16px; letter-spacing: 0; }
+  .help { justify-content: start; padding: 0 10px; margin-bottom: 8px; } .help span { display: inline; }
+  .purse { padding: 14px 16px 12px; text-align: left; } .purse b { font-size: 24px; } .purse > span { font-size: 13px; }
+  .who { display: block; width: 100%; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .22); font-size: 14px; font-weight: 600; text-align: left; }
+  .who:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (min-width: 900px) and (max-height: 820px) { .hero, .hero[data-on]:has(> h1) { padding-block: 18px 84px; } .chart { height: 52px; } .btn { height: 72px; } .card { gap: 14px; padding: 18px; } }
 @media (max-width: 899px) {
   .checking-note { bottom: calc(var(--proto) + var(--nav) + 8px + env(safe-area-inset-bottom)); } /* the other screens stay within reach */
   .card:has(.undo) .price, .rides .chart { visibility: hidden; }
@@ -373,11 +408,13 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
   #market-card .dock { grid-template-columns: repeat(3, 1fr); } #market-card .dock p { grid-column: 1 / -1; margin: 0; text-align: center; }
 }
 
-/* Beside the side column, the main one is narrow until 1280 px: the rounds tighten rather than spill out. After the rule above, or it never applies. */
-@media (min-width: 900px) and (max-width: 1099px) { .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 24px; column-gap: 8px; font-size: 14px; } }
-/* The ranking, there, leaves out what was staked: beside it a name has no room. */
-@media (min-width: 900px) and (max-width: 1099px) { .board li { grid-template-columns: 30px minmax(0, 1fr) auto; } .board .house { grid-template-columns: minmax(0, 1fr) auto; } .board .staked { display: none; } }
-@media (min-width: 1100px) and (max-width: 1279px) { .list.rounds li { grid-template-columns: 50px minmax(0, 1fr) auto 32px; font-size: 15px; } }
+/* Beside the rail the page is narrow until 1187 px: the side column narrows, the three figures close up, the rounds
+   tighten and the ranking leaves out what was staked, rather than spill out. After the rules above, or they never apply. */
+@media (min-width: 900px) and (max-width: 1187px) {
+  main.two { grid-template-columns: minmax(0, 1fr) 360px; } .hero.three { gap: 48px; }
+  .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 24px; column-gap: 8px; font-size: 14px; }
+  .board li { grid-template-columns: 30px minmax(0, 1fr) auto; } .board .house { grid-template-columns: minmax(0, 1fr) auto; } .board .staked { display: none; }
+}
 
 .start { display: none; } .empty-you > .col { display: none; } .empty-you > .start { display: grid; }
 @media (max-width: 389px) { .list.rounds li { grid-template-columns: 38px minmax(0, 1fr) auto 24px; column-gap: 6px; font-size: 13px; } }
@@ -1032,8 +1069,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 36V13l9-9 14 16V4h9v23l-9 9-14-16v16z"/></svg><span>nova</span>
     </a>
     <nav class="nav" id="nav" aria-label="Screens"></nav>
-    <p class="purse"><b class="num" data-figure="balance"></b><span>Test dollars</span></p>
-    <button class="help" data-open="help" data-on="play" aria-label="How a round works">?</button>
+    <button class="help" data-open="help" data-on="play" aria-label="How a round works"><i aria-hidden="true">?</i><span aria-hidden="true">How a round works</span></button>
+    <p class="purse"><b class="num" data-figure="balance"></b><span>Test dollars</span><button class="who" data-go="You" data-read="who">No account yet</button></p>
   </header>
   <section class="hero" data-on="play">
     <h1>Everyone bets against the house. <b>Here, you can be the house.</b></h1>
@@ -1333,8 +1370,12 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const VISITED = "nova-prototype-played";
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
+  // The account's state, under the balance in the side bar: the build reads the address from the chain.
+  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
+  const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
   S.start("", (type, detail) => {
     S.refresh?.(type, detail);
+    drawWho();
     if (type === "reset") { run += 1; document.body.classList.toggle("returning", !started && Boolean(memory.get())); if (started) memory.set(false); started = true; }
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();

@@ -260,8 +260,12 @@
   const VISITED = "nova-prototype-played";
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
+  // The account's state, under the balance in the side bar: the build reads the address from the chain.
+  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
+  const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
   S.start("", (type, detail) => {
     S.refresh?.(type, detail);
+    drawWho();
     if (type === "reset") { run += 1; document.body.classList.toggle("returning", !started && Boolean(memory.get())); if (started) memory.set(false); started = true; }
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();
