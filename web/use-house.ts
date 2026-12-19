@@ -252,6 +252,10 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       report("Looking for your account");
       await account.restore();
       if (!alive) return;
+      // In the same render as the page itself: its first frame never shows a browser that holds an account as one
+      // that holds none. syncAccount sets them again, with what it reads.
+      setAddress(account.address);
+      setOpening(account.opening);
       setBase({ network: { ...network, house: network.house }, target, server, config: first.config, account, skew });
       setRunning(null);
     })().catch((reason: Error) => {
