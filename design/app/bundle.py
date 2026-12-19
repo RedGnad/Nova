@@ -19,6 +19,7 @@ page = read("index.html")
 page = re.sub(r'<link rel="stylesheet" href="([^"]+)">', lambda m: f"<style>{read(m.group(1))}</style>", page)
 page = re.sub(r'<script src="([^"]+)"></script>', lambda m: f"<script>{read(m.group(1))}</script>", page)
 page = page.replace("../mockups/fonts/mona-sans.woff2", data(FONT, "font/woff2"))
+page = page.replace('href="icon.svg"', f'href="{data(HERE / "icon.svg", "image/svg+xml")}"')
 logos = {name: data(HERE / "logos" / f"{name}.svg", "image/svg+xml") for name in ("bitcoin", "solana", "stellar")}
 page = page.replace("logos/${LOGOS[market]}.svg", "${LOGO_DATA[LOGOS[market]]}")
 page = page.replace("<body>", f"<body><script>const LOGO_DATA = {logos!r};</script>", 1)

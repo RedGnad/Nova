@@ -11,10 +11,10 @@
 
 /* Deposit and withdraw */
 .choice { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: var(--r-control); background: var(--well); }
-.choice button { min-height: 44px; border-radius: calc(var(--r-control) - 4px); font-weight: 700; color: var(--soft); }
+.choice button { min-height: 44px; border-radius: var(--r-small); font-weight: 700; color: var(--soft); }
 .choice .on { background: var(--surface); color: var(--ink); box-shadow: var(--lift); }
 .amount { display: flex; align-items: baseline; justify-content: center; font-size: 44px; font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; line-height: 1.1; }
-.amount input { font: inherit; letter-spacing: inherit; color: inherit; width: 3.4ch; padding: 0; border: 0; border-radius: 6px; background: none; }
+.amount input { font: inherit; letter-spacing: inherit; color: inherit; width: 3.4ch; padding: 0; border: 0; border-radius: var(--r-small); background: none; }
 .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 4px; }
 .chips .coin { background: var(--ground); } .chips .coin.on { background: var(--ink); }
 .risk { font-size: var(--t-body); } .risk b { display: block; font-size: 18px; font-weight: var(--heavy); }
@@ -26,11 +26,12 @@
 
 /* The house, round by round: up in blue when it won, down in grey when it lost */
 .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 96px; }
-.bars span { position: relative; } .bars i { position: absolute; left: 0; right: 0; min-height: 2px; border-radius: 2px; }
-.bars .up { bottom: 50%; background: var(--brand); } .bars .down { top: 50%; background: #98a0b8; }
+.bars span { position: relative; } .bars i { position: absolute; left: 0; right: 0; min-height: 2px; }
+/* A bar is cut flat by the zero line and round at its free end */
+.bars .up { bottom: 50%; background: var(--brand); border-radius: var(--r-pill) var(--r-pill) 0 0; } .bars .down { top: 50%; background: #98a0b8; border-radius: 0 0 var(--r-pill) var(--r-pill); }
 .bars span:last-child i { animation: grow .6s var(--spring); transform-origin: 50% 100%; }
 @keyframes grow { 0% { transform: scaleY(0); } }
-.legend { display: flex; gap: 16px; font-size: 13px; color: var(--soft); } .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--brand); } .legend .lost { background: #98a0b8; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--soft); } .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--brand); } .legend .lost { background: #98a0b8; }
 .lines { display: grid; gap: 10px; margin: 0; } .lines div { display: flex; justify-content: space-between; gap: 12px; } .lines dt { color: var(--soft); } .lines dd { margin: 0; font-weight: 700; }
 .lines .sub { font-size: 13px; padding-left: 12px; margin-top: -6px; } .lines .sub dd { font-weight: 600; color: var(--soft); }
 .money { color: var(--brand); }
@@ -63,9 +64,9 @@
 /* One market: the card of Play without its small chart, whose place says when the prices come */
 .back { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-bottom: -8px; font-size: 15px; font-weight: 640; }
 #market-card .chart, #market-card .price { display: none; } #market-card h2 i { display: none; } #market-card h2 button { pointer-events: none; }
-#market-card .card:not(.rides) .times { display: flex; align-items: center; justify-content: center; height: 100%; border-radius: var(--r-small); background: var(--ground); font-size: 13px; font-weight: 640; color: var(--soft); }
+#market-card .card:not(.rides) .times { display: flex; align-items: center; justify-content: center; height: 100%; border-radius: var(--r-control); background: var(--ground); font-size: 13px; font-weight: 640; color: var(--soft); }
 .hour { position: relative; height: 150px; } .hour svg { width: 100%; height: 100%; } .hour .line { stroke: var(--brand); stroke-width: 2.5; }
-.hour .high, .hour .low { position: absolute; left: 0; padding: 0 6px; border-radius: 6px; background: var(--surface); font-size: 12px; color: var(--soft); } .hour .high { top: 0; } .hour .low { bottom: 2px; }
+.hour .high, .hour .low { position: absolute; left: 0; padding: 0 6px; border-radius: var(--r-small); background: var(--surface); font-size: 12px; color: var(--soft); } .hour .high { top: 0; } .hour .low { bottom: 2px; }
 .hours { position: relative; height: 1lh; font-size: 12px; color: var(--soft); margin-top: -8px; }
 .hours span { position: absolute; top: 0; translate: -50% 0; } .hours span:last-child { translate: -100% 0; }
 .list.rounds li { grid-template-columns: 44px 1fr auto 32px; padding: 4px 0; font-size: 14px; } .rounds button { min-height: 40px; text-align: right; }
