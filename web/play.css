@@ -286,6 +286,25 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 @media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .them > i { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
 @container (max-width: 135px) { .ride .moves i { display: none; } .ride { font-size: 13px; padding: 0 8px; gap: 4px; } }
 @container (max-width: 180px) { .ride.paying .moves i { display: none; } }
+/* ---- A strip in a narrow place, from design/app/app.css (20 Dec 2026): its words are never cut. A strip's two parts
+   share one line when they fit, and the second goes under the first when they do not. When two lines are still too
+   narrow, these give way in this order: a refund's figure, a result's start price, a refund's reason, a result's
+   prices; the amount and the stake always stay. Beside a result, a strip keeps at least 62 px. After the strip rules
+   above: the order matters, and these unnamed queries read the strip's `.place`. ---- */
+.ride { flex-wrap: wrap; align-content: center; row-gap: 1px; line-height: 1.05; }
+.way:has(.wide) .place:not(.wide) { flex: 0 0 max(24%, 62px); }
+@media (min-width: 900px) { @container (max-width: 229px) { .ride.over { padding: 0 10px; } } }
+@container (max-width: 229px) { .ride.over .moves { font-size: 12px; } .ride.refund .moves { display: none; } .ride.refund .what { white-space: normal; font-size: 13px; } .ride.refund .what > span { white-space: nowrap; } }
+@container (max-width: 179px) { .ride .from { display: none; } }
+@container (max-width: 129px) { .ride .why { display: none; } }
+@container (max-width: 119px) { .ride.won:not(.refund) .what, .ride.lost:not(.refund) .what { font-size: 17px; } }
+@container (max-width: 95px) { .ride.over { padding: 0 4px; } .ride.over .moves { display: none; } .ride.won:not(.refund) .what, .ride.lost:not(.refund) .what { font-size: 14px; } .ride.refund .what { font-size: 12px; } }
+@container (max-width: 89px) { .ride { padding: 0 6px; } .ride:not(.over) .what, .ride:not(.over) .moves { font-size: 12px; } }
+@container (max-width: 79px) { .ride { padding: 0 4px; } .ride:not(.over) .what, .ride:not(.over) .moves { font-size: 11px; } }
+@container (max-width: 69px) { .ride .what { white-space: normal; } .ride .what b { white-space: nowrap; } } /* a stake on both sides, one side a line */
+/* "Price late, 30 min at most" takes 210 px at a computer's 15 px: alone on a card 241 px wide (900 px, a window under
+   1060 px high) its strip is 205, so there it says "Price late" as it does under 180 px on a phone. */
+@container (max-width: 209px) { .ride.late .moves i { display: none; } }
 
 /* ---- What the page adds to the prototype ---- */
 .them { color: inherit; text-decoration: none; }
@@ -365,3 +384,7 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 .pick .name { display: none; } .pick.on { background: #fff; color: var(--ink); } .pick:active { transform: scale(.94); }
 @media (max-width: 389px) { .markets .back { min-width: 44px; } .markets .back .words { display: none; } }
 @media (min-width: 900px) { .markets { gap: 6px; } .markets .back { margin-right: 6px; } .pick { padding-right: 16px; } .pick .name { display: inline; } .pick:hover:not(.on) { background: rgb(255 255 255 / .24); } }
+
+/* The checking note, in the sixth place's column from 900 px in a window under 720 px high, would cut "A win pays" in
+   half for up to two minutes. No bet can be made until the check ends, so that line steps aside meanwhile. */
+@media (min-width: 900px) and (max-height: 719px) { .five-play.checking .five > .dock > p { visibility: hidden; } }

@@ -509,10 +509,16 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
     const result = strip.paid.back - stake;
     const outcome = round?.outcome ?? Outcome.Refunded;
     const refunded = outcome !== Outcome.Higher && outcome !== Outcome.Lower;
+    // In parts, so that a narrow strip can let its start price go and keep the final one (play.css, "A strip in a
+    // narrow place"); the amount never gives way.
     const moves =
-      from !== undefined && to !== undefined && from > 0n && to > 0n
-        ? `${price(from, name)} → ${price(to, name)} ${to > from ? "↑" : to < from ? "↓" : "="}`
-        : "";
+      from !== undefined && to !== undefined && from > 0n && to > 0n ? (
+        <>
+          <span className="from">{price(from, name)} → </span>
+          <span className="to">{price(to, name)} </span>
+          {to > from ? "↑" : to < from ? "↓" : "="}
+        </>
+      ) : null;
     if (stage === "prices") {
       return (
         <div className="ride over" data-result={key} data-key={key}>
@@ -524,7 +530,16 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
     const ending = refunded ? "refund lost" : result > 0n ? "won" : "lost";
     return (
       <div className={`ride over ${ending}`} data-result={key} data-key={key}>
-        <span className="what">{refunded ? `${refundWhy(from, to, house)}, ${shortDollars(strip.paid.back)} back` : net(result)}</span>
+        {/* A refund in two parts: its reason gives way in a narrow strip, "$10 back" always stays whole. */}
+        <span className="what">
+          {refunded ? (
+            <>
+              <span className="why">{refundWhy(from, to, house)},</span> <span>{shortDollars(strip.paid.back)} back</span>
+            </>
+          ) : (
+            net(result)
+          )}
+        </span>
         <span className="moves">{refunded ? refundMoves(from, to, name) : moves}</span>
       </div>
     );
@@ -543,7 +558,7 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
   const tens = Math.ceil((PAYING + left) / 10) * 10;
   return (
     <div
-      className={`ride${paying ? " paying" : ""}`}
+      className={`ride${paying ? " paying" : ""}${late ? " late" : ""}`}
       data-key={key}
       style={{ "--done": Math.min(1, Math.max(0, 1 - left / (2 * step))).toFixed(3) } as CSSProperties}
       title={from ? `Start price ${price(from, name)}` : "Waiting for its start price"}
