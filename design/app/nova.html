@@ -160,7 +160,8 @@ h1 b { font-weight: var(--heavy); display: block; }
 .no-solana .mark.solana img { display: none; } .no-solana .mark.solana i { display: grid; }
 
 /* ---- Latest events ---- */
-main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* No footer: the page ends at the same distance from the bottom as from the sides. */
+main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .feed { display: flex; gap: 8px; height: 28px; margin: 0 -12px; padding: 0 12px; overflow: hidden; list-style: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
 .feed li { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 560; }
 .feed .mark { --m: 16px; } .feed span:not(.mark) { color: var(--soft); }
@@ -243,7 +244,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: grid; gr
 .key { display: block; } .key i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: var(--r-pill); background: repeating-linear-gradient(115deg, var(--soft) 0 2px, transparent 2px 5px); }
 .token { padding: 6px 12px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-weight: 760; }
 .token.win { background: #fff; color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
-footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft); padding: 6px 16px 14px; }
+.sheet .notice { font-size: 13px; color: var(--soft); }
 .tray, .sheet { box-shadow: 0 12px 48px rgb(16 19 43 / .28); }
 /* The shared frame's radii, brought onto the scale */
 .tray, .sheet { border-radius: var(--r-card); } .go, .quiet { border-radius: var(--r-control); } .tray .bar { border-radius: var(--r-pill); } kbd { border-radius: var(--r-small); }
@@ -255,7 +256,7 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
   h1 { grid-column: auto; font-size: 30px; font-stretch: 108%; line-height: 1.2; letter-spacing: -.02em; }
   .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; transition: transform .4s var(--spring); } .them:hover > i { transform: scale(1.06); }
   .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; }
-  main { padding: 0 40px; gap: 20px; margin-top: -68px; }
+  main { padding: 0 40px 40px; gap: 20px; margin-top: -68px; }
   .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 12px; gap: 7px; } .feed .mark { --m: 20px; }
   .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .card { padding: 22px; gap: 18px; }
@@ -268,7 +269,6 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
 .ride.lost .moves { font-size: 13px; }
   .dock { order: 0; position: static; grid-template-columns: repeat(3, 110px) auto; justify-content: center; gap: 12px; margin: 0; padding: 4px 0 8px; } .coin { height: 54px; font-size: 20px; }
   .dock p { font-size: 16px; margin-left: 12px; } .dock p b { font-size: 20px; } .key { display: inline; margin-left: 18px; }
-  footer { font-size: 13px; text-align: center; padding: 20px 40px; }
 }
 /* ---- From 900 px the navigation stands on the left, blue like the band it meets: a rail of icons, then from 1440 px
    a bar with words. It holds the logo, the four places, "?" on Play, the balance and the account's state. ---- */
@@ -298,7 +298,7 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
 }
 /* Beside the bar the page is narrower: until 1187 px (1100 px of page) the cards and the edges tighten. */
 @media (min-width: 900px) and (max-width: 1187px) {
-  .hero, main, footer { padding-inline: 24px; }
+  .hero, main { padding-inline: 24px; } main { padding-bottom: 24px; }
   .card { padding-inline: 16px; } .top { gap: 10px; } .top .mark { --m: 32px; } .top h2 { font-size: 20px; } .top .price { font-size: 16px; } .cards { gap: 14px; }
   .pair { gap: 10px; } .btn b { font-size: 19px; }
 }
@@ -378,6 +378,8 @@ footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft);
 .empty { color: var(--soft); }
 
 @media (max-width: 899px) { .two .panel.how { order: 5; } }
+/* On a phone the three figures wrap the third to a second row when they do not fit, rather than run past the edge. */
+@media (max-width: 899px) { .hero.three { display: flex; flex-wrap: wrap; } }
 @media (min-width: 900px) {
   .hero[data-on=house] { grid-template-columns: 1fr auto auto; }
   .hero.three { grid-template-columns: repeat(3, auto) 1fr; gap: 88px; padding-top: 34px; } .fact b { font-size: 40px; } .fact small { font-size: 14px; }
@@ -1118,7 +1120,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
 <main class="two" data-on="market" hidden id="screen-market"></main>
 <main class="two" data-on="leaderboard" hidden id="screen-leaderboard"></main>
 <main class="two" data-on="you" hidden id="screen-you"></main>
-<footer>This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation. Solana is a mark of the Solana Foundation, which is not affiliated with Nova and does not endorse it.</footer>
 <script>// Nova, the Play screen: three markets, one tap, the bar that answers, the wait and the result in place.
 // The simulated game and the first bet's steps come from ../prototypes (engine.js, shell.js).
 (function () {
@@ -1409,6 +1410,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       S.fly(chip(detail.amount), from.getBoundingClientRect(), $(".purse b").getBoundingClientRect(), { ms: 480 }).then(() => S.bump($(".purse b")));
     }
   });
+  // No footer. The Stellar Development Foundation's brand policy asks this sentence for the Stellar logo on a card: once, last in this sheet.
+  $("#help").append(Object.assign(document.createElement("p"), { className: "notice", textContent: "This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation." }));
 })();
 </script>
 <script>// Nova, the House, You, one market and Leaderboard screens. Every figure has a source in the contract; the comments name it.

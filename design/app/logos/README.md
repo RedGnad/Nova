@@ -17,7 +17,8 @@ knowing this, to keep the mark, unchanged, with its sentence in the footer. One 
 on the page puts the letter S in the same place, beside the word "Solana".
 
 **Stellar.** Allowed for software built on Stellar, with this sentence shown as it is: "This is independent software,
-not affiliated with, sponsored or endorsed by the Stellar Development Foundation." Not inside a product name.
+not affiliated with, sponsored or endorsed by the Stellar Development Foundation." Not inside a product name. The
+policy allows its notices on a credits page; the operator chose, on 20 Dec 2026, the foot of "How a round works", once.
 
-**Footer of every screen:** that sentence, then ours for Solana: "Solana is a mark of the Solana Foundation, which is
-not affiliated with Nova and does not endorse it."
+**No footer.** The Solana guidelines, read again on 20 Dec 2026, require no notice; the operator chose then to show
+none rather than our former sentence for Solana.

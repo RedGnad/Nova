@@ -48,6 +48,8 @@
 .empty { color: var(--soft); }
 
 @media (max-width: 899px) { .two .panel.how { order: 5; } }
+/* On a phone the three figures wrap the third to a second row when they do not fit, rather than run past the edge. */
+@media (max-width: 899px) { .hero.three { display: flex; flex-wrap: wrap; } }
 @media (min-width: 900px) {
   .hero[data-on=house] { grid-template-columns: 1fr auto auto; }
   .hero.three { grid-template-columns: repeat(3, auto) 1fr; gap: 88px; padding-top: 34px; } .fact b { font-size: 40px; } .fact small { font-size: 14px; }

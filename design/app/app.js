@@ -288,4 +288,6 @@
       S.fly(chip(detail.amount), from.getBoundingClientRect(), $(".purse b").getBoundingClientRect(), { ms: 480 }).then(() => S.bump($(".purse b")));
     }
   });
+  // No footer. The Stellar Development Foundation's brand policy asks this sentence for the Stellar logo on a card: once, last in this sheet.
+  $("#help").append(Object.assign(document.createElement("p"), { className: "notice", textContent: "This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation." }));
 })();
