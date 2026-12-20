@@ -15,29 +15,29 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Not tabular: in Mona Sans that feature also slashes every zero. */
 [data-clock] { display: inline-block; min-width: 2.35em; }
 
-.tray { position: fixed; z-index: 40; left: 50%; bottom: calc(var(--proto) + 12px + env(safe-area-inset-bottom)); width: min(460px, calc(100vw - 20px)); translate: -50% 0; padding: 18px; border-radius: 22px; background: var(--tray); color: var(--tray-ink); box-shadow: 0 12px 40px rgb(0 0 0 / .35); animation: rise .45s var(--spring); }
+.tray { position: fixed; z-index: 40; left: 50%; bottom: calc(var(--proto) + 12px + env(safe-area-inset-bottom)); width: min(460px, calc(100vw - 20px)); translate: -50% 0; padding: 18px; border-radius: var(--r-card); background: var(--tray); color: var(--tray-ink); box-shadow: 0 12px 40px rgb(0 0 0 / .35); animation: rise .45s var(--spring); }
 .tray h2, .sheet h2 { font-size: 20px; font-weight: 750; font-stretch: 108%; line-height: 1.2; }
 .tray p { margin-top: 4px; opacity: .8; }
 .tray .row { display: flex; gap: 8px; margin-top: 14px; }
 .tray .row > * { flex: 1; }
-.go { min-height: 50px; padding: 0 18px; border-radius: 15px; background: var(--go); color: var(--go-ink); font-weight: 720; box-shadow: 0 5px 0 var(--go-edge); transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
+.go { min-height: 50px; padding: 0 18px; border-radius: var(--r-control); background: var(--go); color: var(--go-ink); font-weight: 720; box-shadow: 0 5px 0 var(--go-edge); transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
 .go:active { transform: translateY(5px); box-shadow: 0 0 0 var(--go-edge); transition-duration: .05s; }
-.quiet { min-height: 50px; border-radius: 15px; font-weight: 620; box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent); }
+.quiet { min-height: 50px; border-radius: var(--r-control); font-weight: 620; box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent); }
 .quiet:active { transform: scale(.96); }
 .link { display: block; min-height: 44px; margin: 6px auto -8px; font-weight: 620; text-decoration: underline; text-underline-offset: 3px; }
-.tray .bar { height: 8px; margin-top: 14px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, currentColor 15%, transparent); }
+.tray .bar { height: 8px; margin-top: 14px; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in srgb, currentColor 15%, transparent); }
 .tray .bar i { display: block; height: 100%; background: var(--go); transform-origin: left; animation: fill linear both; }
 @keyframes fill { from { transform: scaleX(0); } }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 
-.sheet { margin: auto; width: min(460px, calc(100vw - 24px)); padding: 24px; border: 0; border-radius: 24px; background: var(--tray); color: var(--tray-ink); }
+.sheet { margin: auto; width: min(460px, calc(100vw - 24px)); padding: 24px; border: 0; border-radius: var(--r-card); background: var(--tray); color: var(--tray-ink); }
 .sheet::backdrop { background: rgb(0 0 0 / .55); }
 .sheet[open] { animation: rise .45s var(--spring); }
 .sheet > * + * { margin-top: 12px; }
 .sheet .big { font-size: 34px; font-weight: 780; font-stretch: 112%; }
 .sheet ol { padding-left: 20px; } .sheet li + li { margin-top: 4px; }
 .sheet .go { width: 100%; margin-top: 4px; }
-kbd { display: inline-block; min-width: 24px; padding: 2px 6px; margin-right: 3px; border-radius: 6px; text-align: center; font: 600 13px/1.4 system-ui; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 35%, transparent); }
+kbd { display: inline-block; min-width: 24px; padding: 2px 6px; margin-right: 3px; border-radius: var(--r-small); text-align: center; font: 600 13px/1.4 system-ui; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 35%, transparent); }
 @media (hover: none) { .keys-help { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -90,7 +90,7 @@ h1 b { font-weight: var(--heavy); display: block; }
 .time > span::first-letter { text-transform: uppercase; }
 .time .digit > span { transition-duration: .16s; }
 .time b { font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; min-width: 0; }
-.left { display: block; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .25); overflow: hidden; }
+.left { display: block; height: 4px; border-radius: var(--r-pill); background: rgb(255 255 255 / .25); overflow: hidden; }
 .left i { display: block; height: 100%; background: #fff; transform: scaleX(var(--left, 1)); transform-origin: right; transition: transform .2s linear; }
 .bump { animation: bump .5s var(--spring); }
 @keyframes bump { 0% { transform: scale(1.18); } }
@@ -113,7 +113,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .feed { display: flex; gap: 8px; height: 28px; margin: 0 -12px; padding: 0 12px; overflow: hidden; list-style: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
 .feed li { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 560; }
 .feed .mark { --m: 16px; } .feed span:not(.mark) { color: var(--soft); }
-.feed em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: 6px; color: var(--soft); background: var(--well); }
+.feed em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: var(--r-small); color: var(--soft); background: var(--well); }
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
 
 /* ---- Market cards ---- */
@@ -126,14 +126,17 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .top { grid-area: top; } .stakes { grid-area: stakes; } .pair { grid-area: pair; } .chart, .way { grid-area: foot; }
 .card { grid-template-areas: "top" "stakes" "pair" "foot"; }
 .chart { width: 100%; height: 34px; }
-.line { fill: none; stroke: var(--soft); stroke-width: 1.75; } .area { fill: var(--well); opacity: .6; }
+/* Drawn with a round pen. The price does not start at zero, so the area under it fades out instead of drawing a floor. */
+.line { fill: none; stroke: var(--soft); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; } .area { fill: url(#fade); }
+#fade stop { stop-color: var(--well); stop-opacity: .85; } #fade stop + stop { stop-opacity: 0; }
+.defs { position: absolute; }
 .top h2 a { display: inline-flex; align-items: center; min-height: 44px; margin: -7px 0; color: inherit; text-decoration: none; } .top h2 i { margin-left: 6px; font-style: normal; color: var(--soft); }
 .times { display: none; }
 .top .price { margin-left: auto; font-size: 15px; font-weight: 640; }
 
 .stakes { display: grid; grid-template-columns: 30px 1fr 30px; gap: 8px; align-items: center; font-size: 13px; font-weight: 720; }
 .stakes .h { color: var(--higher); } .stakes .r { color: var(--lower); text-align: right; }
-.meter { height: 12px; border-radius: 6px; background: var(--well); overflow: hidden; display: flex; }
+.meter { height: 12px; border-radius: var(--r-pill); background: var(--well); overflow: hidden; display: flex; }
 .meter i { display: block; height: 100%; width: 0; transition: width .55s var(--spring); }
 .meter .gap { flex: 1; }
 .meter .mh { background: var(--higher); } .meter .ml { background: var(--lower); }
@@ -168,7 +171,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .way > div { display: flex; gap: 6px; }
 .place { flex: 1 1 0; min-width: 0; container-type: inline-size; transition: flex-basis .4s var(--spring), flex-grow .4s var(--spring); } .place:not(.has) { display: none; }
 .way:has(.wide) .place:not(.wide) { flex: 0 0 24%; }
-.ride { height: 34px; border-radius: var(--r-small); background: linear-gradient(90deg, var(--brand-soft) calc(var(--done, 0) * 100%), var(--ground) 0); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; font-size: 13px; font-weight: 720; white-space: nowrap; overflow: hidden; }
+.ride { height: 34px; border-radius: var(--r-control); background: linear-gradient(90deg, var(--brand-soft) calc(var(--done, 0) * 100%), var(--ground) 0); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; font-size: 13px; font-weight: 720; white-space: nowrap; overflow: hidden; }
 .ride .moves { font-weight: 640; } .ride.over { background: var(--ground); }
 .ride .moves i { font-style: normal; font-weight: 500; }
 /* From the final price to the payment, 34 to 39 s on the live page: full, and visibly at work. */
@@ -187,7 +190,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .coin:active { transform: translateY(4px) scale(1.04, .9); box-shadow: none; transition-duration: .05s; }
 .coin.on { transform: translateY(4px); box-shadow: none; background: var(--ink); color: #fff; }
 .dock p { font-size: 13px; color: var(--soft); line-height: 1.3; } .dock p b { color: var(--ink); font-size: 15px; }
-.key { display: block; } .key i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: 3px; background: repeating-linear-gradient(115deg, var(--soft) 0 2px, transparent 2px 5px); }
+.key { display: block; } .key i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: var(--r-pill); background: repeating-linear-gradient(115deg, var(--soft) 0 2px, transparent 2px 5px); }
 .token { padding: 6px 12px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-weight: 760; }
 .token.win { background: #fff; color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
 footer { max-width: 1280px; margin: 0 auto; font-size: 12px; color: var(--soft); padding: 6px 16px 14px; }
@@ -200,14 +203,14 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .hero { grid-template-columns: 1fr auto auto; gap: 56px; align-items: end; padding-block: 40px 92px; }
   h1 { grid-column: auto; font-size: 30px; font-stretch: 108%; line-height: 1.2; letter-spacing: -.02em; }
   .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; transition: transform .4s var(--spring); } .them:hover > i { transform: scale(1.06); }
-  .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; border-radius: 3px; }
+  .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; }
   main.play { padding: 0 40px; gap: 20px; margin-top: -68px; }
   .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 12px; gap: 7px; } .feed .mark { --m: 20px; }
   .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .card { padding: 22px; gap: 18px; }
   .card { grid-template-areas: "top" "chart" "stakes" "pair" "foot"; } .chart { grid-area: chart; height: 88px; } .line { stroke-width: 2.5; }
   .top { height: 44px; gap: 14px; } .top .mark { --m: 44px; } .top .price { font-size: 18px; }
-  .stakes { font-size: 16px; grid-template-columns: 38px 1fr 38px; } .meter { height: 20px; border-radius: 10px; }
+  .stakes { font-size: 16px; grid-template-columns: 38px 1fr 38px; } .meter { height: 20px; }
   .pair { gap: 14px; } .btn { height: 92px; } .btn span { font-size: 15px; }
   .side { position: relative; } .undo { right: 50%; top: calc(100% + 14px); translate: 50% 0; height: 42px; padding: 0 24px; }
   .way, .ride { height: 48px; } .ride { font-size: 15px; padding: 0 14px; } .ride.won .what, .ride.lost .what { font-size: 22px; } .ride.refund .what { font-size: 17px; } .ride.won .moves, .ride.refund .what { font-size: 15px; }
@@ -222,6 +225,11 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 @media (min-width: 900px) {
   :root { --side: 88px; }
   body { padding-left: var(--side); }
+  /* Where the bar, the band and the page meet, the page's corner is round, as a card's: the light page sits in the blue frame.
+     In the flow and hanging below the band, never positioned: a positioned band would paint over House's panels. While
+     the page loads there is no band, and the window's edge cuts that corner. */
+  .band { display: flow-root; }
+  .band:has(> .hero)::after { content: ""; display: block; width: var(--r-card); height: var(--r-card); margin-bottom: calc(-1 * var(--r-card)); background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-card) - .5px), var(--brand) var(--r-card)); pointer-events: none; }
   .band > .bar { position: fixed; z-index: 30; inset: 0 auto calc(var(--proto) + env(safe-area-inset-bottom)) 0; width: var(--side); max-width: none; margin: 0; flex-direction: column; align-items: stretch; gap: 6px; padding: 20px 8px 12px; background: var(--brand); overflow-y: auto; scrollbar-width: none; }
   .logo { justify-content: center; min-height: 48px; margin-bottom: 18px; font-size: 30px; } .logo svg { width: 34px; height: 34px; } .logo span { display: none; }
   .nav { position: static; flex: 1; display: flex; flex-direction: column; gap: 6px; height: auto; background: none; color: inherit; box-shadow: none; }

@@ -109,7 +109,7 @@ export function App() {
         <header className="bar">
           <a className="logo" href="#/" aria-label="Nova">
             <svg viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M4 36V13l9-9 14 16V4h9v23l-9 9-14-16v16z" />
+              <path d="M6 36A2 2 0 0 1 4 34L4 13.83A2 2 0 0 1 4.59 12.41L11.49 5.51A2 2 0 0 1 14.41 5.61L25.25 18A1 1 0 0 0 27 17.34L27 6A2 2 0 0 1 29 4L34 4A2 2 0 0 1 36 6L36 26.17A2 2 0 0 1 35.41 27.59L28.51 34.49A2 2 0 0 1 25.59 34.39L14.75 22A1 1 0 0 0 13 22.66L13 34A2 2 0 0 1 11 36Z" />
             </svg>
             <span>nova</span>
           </a>
