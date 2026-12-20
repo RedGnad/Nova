@@ -5,7 +5,7 @@ import { BoardHero, BoardScreen } from "./board.js";
 import { clock, countdown, dollars, nameOf, price, shortAddress } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
-import { CheckingNote, FirstBet, Help, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick, type Wanted } from "./play.js";
+import { CheckingNote, FirstBet, Help, Mark, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick, type Wanted } from "./play.js";
 import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
@@ -29,7 +29,7 @@ const TABS: { name: Tab; path: string; icon: ReactNode }[] = [
     ),
   },
 ];
-/** Set once a bet of this browser went in: from the next visit, a phone leaves the opening sentence out. */
+/** Set once a bet of this browser went in: from the next visit, Play leaves the opening sentence out (House keeps it). */
 const PLAYED = "nova-played";
 
 function useRoute(): string[] {
@@ -83,6 +83,8 @@ export function App() {
   const market = house && first === "market" && second ? house.config.markets.indexOf(second) : -1;
   // A result arriving on the cards: the balance shown waits for its payment to land. Display only.
   const landing = useLanding(house, bets.reading, tab === "Play");
+  // Five markets on Play: from 900 px, what rises from the bottom comes up in the sixth place's column.
+  const fivePlay = Boolean(house && tab === "Play" && market < 0 && house.config.markets.length > 3);
 
   let screen: ReactNode = null;
   if (house) {
@@ -104,7 +106,7 @@ export function App() {
   }
 
   return (
-    <div className={`app${bets.blocked ? " checking" : ""}${returning ? " returning" : ""}`}>
+    <div className={`app${bets.blocked ? " checking" : ""}${returning ? " returning" : ""}${fivePlay ? " five-play" : ""}`}>
       <div className="band">
         <header className="bar">
           <a className="logo" href="#/" aria-label="Nova">
@@ -207,7 +209,7 @@ function accountLine(house: House | null, opening: boolean | null): string {
   return "No account yet";
 }
 
-/** One market's band: back to the three, its last average, the clock. */
+/** One market's band: back to all markets, the others to pass from one to the next, its last average, the clock. */
 function MarketHero({ house, market }: { house: House; market: number }) {
   const now = useTick(house);
   const name = house.config.markets[market]!;
@@ -219,9 +221,20 @@ function MarketHero({ house, market }: { house: House; market: number }) {
   const late = house.caughtUp && last !== undefined && now - (last.timestamp + house.step) >= PRICE_LATE;
   return (
     <section className="hero one">
-      <a className="back" href="#/">
-        ← All markets
-      </a>
+      {/* The markets in the contract's order, the one shown in white; on a phone the logos alone, each named for a screen reader. */}
+      <nav className="markets" aria-label="Markets">
+        <a className="back" href="#/" aria-label="All markets">
+          ←<span className="words"> All markets</span>
+        </a>
+        {house.config.markets.map((one) => (
+          <a key={one} className={`pick${one === name ? " on" : ""}`} href={`#/market/${one}`} aria-label={nameOf(one)} aria-current={one === name ? "page" : undefined}>
+            <Mark market={one} />
+            <span className="name" aria-hidden="true">
+              {nameOf(one)}
+            </span>
+          </a>
+        ))}
+      </nav>
       <p className="fact">
         <span>{nameOf(name)}, last average</span>
         <Roll text={last ? price(last.price, name) : "$…"} />

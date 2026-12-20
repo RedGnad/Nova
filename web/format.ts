@@ -1,12 +1,13 @@
-/** How figures are written: dollars with two decimals, stellar with five, results net with a true minus sign. */
+/** How figures are written: dollars with two decimals, stellar with five and XRP with four, results net with a true minus sign. */
 import { DOLLAR } from "../lib/house.js";
 
 /** The oracle writes its prices with 14 decimals. */
 const PRICE_UNIT = 1e14;
 const MINUS = "−";
 
-export const MARKET_NAMES: Record<string, string> = { BTC: "Bitcoin", SOL: "Solana", XLM: "Stellar" };
-const PRICE_DECIMALS: Record<string, number> = { XLM: 5 };
+export const MARKET_NAMES: Record<string, string> = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", XLM: "Stellar", XRP: "XRP" };
+/** Enough decimals for a five-minute step to show: XLM near $0.25 takes five, XRP near $2 four, as on the reference images. */
+const PRICE_DECIMALS: Record<string, number> = { XLM: 5, XRP: 4 };
 
 export const nameOf = (market: string) => MARKET_NAMES[market] ?? market;
 

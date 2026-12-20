@@ -106,15 +106,17 @@ h1 b { font-weight: var(--heavy); display: block; }
 /* A market's logo, or its initial in the same place */
 .mark { display: inline-grid; flex: none; width: var(--m); height: var(--m); } .mark > * { grid-area: 1 / 1; width: 100%; height: 100%; }
 .mark i { display: none; place-items: center; border-radius: 50%; background: var(--well); font-style: normal; font-weight: var(--heavy); font-size: calc(var(--m) * .5); color: var(--ink); }
-.no-solana .mark.solana img { display: none; } .no-solana .mark.solana i { display: grid; }
+.no-solana .mark.solana img, .no-ethereum .mark.ethereum img { display: none; } .no-solana .mark.solana i, .no-ethereum .mark.ethereum i { display: grid; }
 
 /* ---- Latest events ---- */
 /* No footer: the page ends as far from the bottom as from the sides, from 900 px. On a phone Play ends with its stake
    bar, sticky above the bottom bar: a space under it would lift it 12 px at the end of the scroll. */
 main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.feed { display: flex; gap: 8px; height: 28px; margin: 0 -12px; padding: 0 12px; overflow: hidden; list-style: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
-.feed li { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 560; }
-.feed .mark { --m: 16px; } .feed span:not(.mark) { color: var(--soft); }
+.feed { display: flex; gap: 8px; height: 32px; margin: 0 -12px; padding: 0 12px; overflow: hidden; list-style: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
+/* Positioned: the market's name, there for a screen reader, must not stand beyond the page and widen it. */
+.feed li { position: relative; flex: none; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 560; }
+/* 24 px: the XRP symbol asks 20 px of height at least, and a quarter of it clear around. */
+.feed .mark { --m: 24px; } .feed span:not(.mark) { color: var(--soft); }
 .feed em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: var(--r-small); color: var(--soft); background: var(--well); }
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
 
@@ -138,6 +140,8 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 
 .stakes { display: grid; grid-template-columns: 30px 1fr 30px; gap: 8px; align-items: center; font-size: 13px; font-weight: 720; }
 .stakes .h { color: var(--higher); } .stakes .r { color: var(--lower); text-align: right; }
+/* Blank until the round is read: the blank keeps the line of its figure, so that the buttons never move at that read. */
+.stakes > span:empty::before { content: "\200b"; }
 .meter { height: 12px; border-radius: var(--r-pill); background: var(--well); overflow: hidden; display: flex; }
 .meter i { display: block; height: 100%; width: 0; transition: width .55s var(--spring); }
 .meter .gap { flex: 1; }
@@ -192,6 +196,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .coin:active { transform: translateY(4px) scale(1.04, .9); box-shadow: none; transition-duration: .05s; }
 .coin.on { transform: translateY(4px); box-shadow: none; background: var(--ink); color: #fff; }
 .dock p { font-size: 13px; color: var(--soft); line-height: 1.3; } .dock p b { color: var(--ink); font-size: 15px; }
+.key.off { visibility: hidden; } /* only while a hatched part is drawn */
 .key { display: block; } .key i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: var(--r-pill); background: repeating-linear-gradient(115deg, var(--soft) 0 2px, transparent 2px 5px); }
 .token { padding: 6px 12px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-weight: 760; }
 .token.win { background: #fff; color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
@@ -207,7 +212,7 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; transition: transform .4s var(--spring); } .them:hover > i { transform: scale(1.06); }
   .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; }
   main.play { padding: 0 40px 40px; gap: 20px; margin-top: -68px; }
-  .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 12px; gap: 7px; } .feed .mark { --m: 20px; }
+  .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 10px; gap: 7px; }
   .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .card { padding: 22px; gap: 18px; }
   .card { grid-template-areas: "top" "chart" "stakes" "pair" "foot"; } .chart { grid-area: chart; height: 88px; } .line { stroke-width: 2.5; }
@@ -275,8 +280,9 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 @media (max-width: 899px) {
   .checking-note { bottom: calc(var(--proto) + var(--nav) + 8px + env(safe-area-inset-bottom)); } /* the other screens stay within reach */
   .card:has(.undo) .price, .rides .chart { visibility: hidden; }
-  .returning .hero.play h1 { display: none; } /* from the second visit on; the house and its door stay */
 }
+/* The sentence, from the next visit after a first confirmed bet, on a phone and on a computer; it stays on House. */
+.returning .hero.play h1 { display: none; }
 @media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .them > i { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
 @container (max-width: 135px) { .ride .moves i { display: none; } .ride { font-size: 13px; padding: 0 8px; gap: 4px; } }
 @container (max-width: 180px) { .ride.paying .moves i { display: none; } }
@@ -291,9 +297,71 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 .back { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -8px; font-size: 15px; font-weight: 640; color: inherit; text-decoration: none; }
 /* The present pages, inside the new shell: under the band, not pulled up into it. */
 
-.sheet .notice { font-size: 13px; color: var(--soft); }
+.sheet .notice { font-size: 13px; color: var(--soft); } .sheet .notice a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 @media (min-width: 900px) {
   .fact b { font-size: 40px; } .fact small { font-size: 14px; }
   .hero.one { grid-template-columns: 1fr auto; padding-top: 14px; row-gap: 4px; }
 }
+
+/* ---- Five markets from 900 px, from design/app/app.css (20 Dec 2026): the card of three, unchanged, on two rows, three
+   then two. The stake bar and the latest events take the sixth place, beside the fourth and fifth cards, so that they
+   stand next to every button. Under 1060 px of window height the cards take the drawing they have under 821 px with
+   three markets (chart 52 px, buttons 72 px): the two rows then hold in 900 px. On a phone nothing changes. ---- */
+@media (min-width: 900px) {
+  main.play.five { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
+  .five > .cards { display: contents; } .five .card { align-self: start; }
+  .five .card:nth-child(4) { grid-area: 2 / 1 / 4 / 2; } .five .card:nth-child(5) { grid-area: 2 / 2 / 4 / 3; }
+  .five > .dock { grid-area: 2 / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 0 4px; }
+  .five > .dock p { grid-column: 1 / -1; margin: 4px 0 0; }
+  /* The latest events, newest on top, three at most; they never make the row taller. */
+  .five > .feed { grid-area: 3 / 3; flex-direction: column; align-items: start; height: 0; min-height: 100%; -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
+  .five > .feed li { height: 38px; } .five > .feed li:nth-child(n + 4) { display: none; }
+}
+@media (min-width: 900px) and (max-height: 1059px) { .five .chart { height: 52px; } .five .btn { height: 72px; } .five .card { gap: 14px; padding: 18px; } }
+@media (min-width: 900px) and (max-width: 1187px) { .five > .dock { gap: 8px; } .five > .feed li { font-size: 14px; padding: 0 12px 0 8px; gap: 5px; } .five .key { margin-left: 12px; } }
+
+/* ---- Five markets: on Play from 900 px the second row reaches the bottom of the window, so what rises from the bottom
+   (the first bet's tray, the checking note, a passing note) comes up in the sixth place's column, as wide as it, over
+   the stake bar and the latest events: never over a bet button. Words above, buttons one under the other. The column is
+   read from the grid (useRiseColumn); before it is, they stay bottom left. ---- */
+@media (min-width: 900px) {
+  .five-play .tray, .five-play .later { left: var(--rise-left, calc(var(--side) + 16px)); width: var(--rise-width, min(640px, calc(100vw - var(--side) - 32px))); max-width: none; }
+  .five-play .later { text-align: left; }
+  .five-play .tray { grid-template-columns: minmax(0, 1fr); padding: 16px 18px; }
+  .five-play .tray > .row { grid-column: 1; flex-direction: column; align-items: stretch; } .five-play .tray > .row > * { width: 100%; padding-inline: 16px; }
+  .five-play .tray > .link { grid-column: 1; justify-self: start; margin: 4px 0 -8px; }
+  .five-play .tray h2 { font-size: 18px; }
+}
+/* Under 1060 px of window height the column is short: the tray tightens (44 px buttons, as every target at least). */
+@media (min-width: 900px) and (max-height: 1059px) {
+  .five-play .tray { padding: 14px 16px; } .five-play .tray h2 { font-size: 17px; }
+  .five-play .tray p { font-size: 14px; line-height: 1.35; } .five-play .tray .row { gap: 6px; margin-top: 10px; }
+  .five-play .tray .row > * { min-height: 44px; }
+}
+
+/* ---- A card too narrow for its name and its price on one line, from design/app/app.css (20 Dec 2026): from 900 px,
+   when the card's content box is under 300 px, the price goes under the name, in the same 44 px. Whatever the top line
+   holds, the card's one track never grows past the card: the stake bar and the buttons stay inside at every width. The
+   container is named, so that the strips' own queries keep asking their place (`.place`). ---- */
+.card { container: card / inline-size; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  @container card (max-width: 299px) {
+    .top { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 1px; align-content: center; }
+    .top .mark { --m: 36px; grid-row: 1 / 3; }
+    .top h2 { font-size: 19px; line-height: 1.15; white-space: nowrap; }
+    /* The name's link keeps a tap target about 44 px high around its one line. */
+    .top h2 a { position: relative; min-height: 0; margin: 0; } .top h2 a::after { content: ""; position: absolute; inset: -11px -6px; }
+    .top .price { grid-column: 2; margin: 0; font-size: 14px; line-height: 1.15; }
+  }
+}
+
+/* ---- One market's page: the others in the band, to pass from one to the next; the one shown is white. A logo always
+   stands on white, in a disc that keeps its clear space. On a phone the logos alone, the name is under them. ---- */
+.markets { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; margin-bottom: -4px; }
+.markets .back { margin: 0 4px 0 0; white-space: nowrap; } .markets .back .words { white-space: pre; } /* its space, kept beside the arrow in a flex line */
+.pick { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px; border-radius: var(--r-pill); background: rgb(255 255 255 / .14); color: var(--on-brand); font-weight: 680; white-space: nowrap; text-decoration: none; transition: transform .4s var(--spring); }
+.pick .mark { --m: 36px; box-sizing: border-box; padding: 6px; border-radius: 50%; background: #fff; }
+.pick .name { display: none; } .pick.on { background: #fff; color: var(--ink); } .pick:active { transform: scale(.94); }
+@media (max-width: 389px) { .markets .back { min-width: 44px; } .markets .back .words { display: none; } }
+@media (min-width: 900px) { .markets { gap: 6px; } .markets .back { margin-right: 6px; } .pick { padding-right: 16px; } .pick .name { display: inline; } .pick:hover:not(.on) { background: rgb(255 255 255 / .24); } }

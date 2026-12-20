@@ -1,9 +1,9 @@
 /**
- * Play, as validated by the operator on 17 Dec 2026 (the notes): three markets, one tap, the bar that answers,
- * the wait and the result on the card. Every figure comes from the chain, or from our server's reading of its events
+ * Play, as validated by the operator on 17 Dec 2026, and on 20 Dec 2026 for five markets on two rows (the notes):
+ * the contract's markets in its order, one tap, the bar that answers, the wait and the result on the card. Every figure comes from the chain, or from our server's reading of its events
  * for the latest line and the demo part of the bars.
  */
-import { type CSSProperties, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactElement, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
 import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
 import { firstView } from "../lib/opening.js";
@@ -20,7 +20,7 @@ import { duration } from "./words.js";
 
 export const STAKES = [5n, 10n, 25n];
 export const SIDES: Side[] = [0, 1];
-const LOGOS: Record<string, string> = { BTC: "bitcoin", SOL: "solana", XLM: "stellar" };
+const LOGOS: Record<string, string> = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana", XLM: "stellar", XRP: "xrp" };
 /** The bar holds at least this much, so that one small stake never looks like the whole market. */
 const BAR_FLOOR = 40n * DOLLAR;
 const CLOSING = 5;
@@ -109,15 +109,37 @@ export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) 
 
 // ---- Latest events ----
 
-export function Latest({ house, feed, reading, landing }: { house: House; feed: Feed | null; reading: Reading | null; landing: Landing }) {
+/**
+ * This account's results that a card showed during this visit, by account, time and market: they never come into the
+ * latest events, even once their strip has moved on. One page, one visit.
+ */
+const onCard = new Set<string>();
+
+/**
+ * Whether a result of this account is, or is about to be, on its card: its seat still read (the strip waits for its
+ * payment), or a strip of that market standing at its time (the three strips of the open round's past, or a late
+ * round's result kept on the first strip).
+ */
+function cardShows(house: House, bets: Bets, now: number, time: number, market: number): boolean {
+  const held = bets.reading?.seats.some((seat) => seat.time === time && (seat.higher[market] ?? 0n) + (seat.lower[market] ?? 0n) > 0n);
+  return Boolean(held) || stripsOf(house, bets, market, now).some((strip) => strip.time === time);
+}
+
+/**
+ * What the others do: demo accounts, other players, the house's result. The player's own bets are on their buttons,
+ * strips and balance, and live on You: their placed bets never come in, and a result only when its card could not
+ * show it (a payment older than the strips, read on arrival). A line names its market by its logo; the name is kept
+ * for a screen reader.
+ */
+export function Latest({ house, feed, bets, now }: { house: House; feed: Feed | null; bets: Bets; now: number }) {
   const list = useRef<HTMLOListElement>(null);
-  // The player's own payment shows once its card has played it: its seat gone from the reading, its landing over.
-  const items = (feed?.latest ?? []).filter(
-    (event) =>
-      event.kind !== "paid" ||
-      event.account !== house.address ||
-      (!reading?.seats.some((seat) => seat.time === event.time) && landing.stage(resultKey(event.time, event.market)) === undefined),
-  );
+  const items = (feed?.latest ?? []).filter((event) => {
+    if (event.kind === "settled" || event.account !== house.address) return true;
+    if (event.kind === "placed") return false;
+    const key = `${event.account}-${event.time}-${event.market}`;
+    if (cardShows(house, bets, now, event.time, event.market)) onCard.add(key);
+    return !onCard.has(key);
+  });
   const first = items[0] ? keyOf(items[0]) : null;
   const before = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -125,9 +147,15 @@ export function Latest({ house, feed, reading, landing }: { house: House; feed: 
     const was = before.current;
     before.current = first;
     if (!node || !first || was === null || was === first || calm()) return;
-    const width = (node.firstElementChild?.getBoundingClientRect().width ?? 0) + 8;
+    // A row on a phone and with three markets; a column beside the second row with five, newest on top.
+    const down = getComputedStyle(node).flexDirection === "column";
+    const box = node.firstElementChild?.getBoundingClientRect();
+    const size = (down ? (box?.height ?? 0) : (box?.width ?? 0)) + 8;
     for (const item of node.children) {
-      item.animate([{ transform: `translateX(${-width}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" });
+      item.animate([{ transform: down ? `translateY(${-size}px)` : `translateX(${-size}px)` }, { transform: "none" }], {
+        duration: 450,
+        easing: "cubic-bezier(.2,.9,.25,1)",
+      });
     }
   }, [first]);
   // The row is always there, empty if need be: its first line must never push the buttons down.
@@ -168,14 +196,14 @@ function FeedLine({ house, event }: { house: House; event: FeedEvent }) {
           {arrow(side)} {sideName(side)}
         </b>{" "}
         <Mark market={market} />
-        <span>{nameOf(market)}</span>
+        <span className="unseen">{nameOf(market)}</span>
       </>
     );
   }
   return (
     <>
       {who} {event.back ? `${shortDollars(event.returned)} back` : net(event.net)} <Mark market={market} />
-      <span>{nameOf(market)}</span>
+      <span className="unseen">{nameOf(market)}</span>
     </>
   );
 }
@@ -206,6 +234,20 @@ interface CardProps {
   landing: Landing;
 }
 
+/**
+ * The demo part of a market's stakes in the round open to bets, from our server's reading of the events: kept as last
+ * seen while that reading agrees with the chain's totals, nothing before it does.
+ */
+function demoOn(house: House, feed: Feed | null, agreed: Map<string, [bigint, bigint]>, open: number, market: number): [bigint, bigint] {
+  const round = house.times.get(open)?.rounds[market];
+  const read = feed?.rounds.find((one) => one.time === open);
+  const key = `${open}-${market}`;
+  if (read?.complete && read.all[market]?.[0] === (round?.higher ?? 0n) && read.all[market]?.[1] === (round?.lower ?? 0n)) {
+    agreed.set(key, read.demo[market]!);
+  }
+  return read?.complete ? (agreed.get(key) ?? [0n, 0n]) : [0n, 0n];
+}
+
 export function Card({ house, bets, market, now, feed, onTap, agreed, landing, alone = false }: CardProps & { alone?: boolean }) {
   const name = house.config.markets[market]!;
   const { step } = house;
@@ -229,10 +271,7 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing, a
     coming(bets.bets, inEntry, open, market, side).reduce((sum, bet) => sum + bet.amount, 0n),
   ) as [bigint, bigint];
   const totals: [bigint, bigint] = [chain[0] + extra[0], chain[1] + extra[1]];
-  const read = feed?.rounds.find((one) => one.time === open);
-  const key = `${open}-${market}`;
-  if (read?.complete && read.all[market]?.[0] === chain[0] && read.all[market]?.[1] === chain[1]) agreed.set(key, read.demo[market]!);
-  const demo: [bigint, bigint] = read?.complete ? (agreed.get(key) ?? [0n, 0n]) : [0n, 0n];
+  const demo = demoOn(house, feed, agreed, open, market);
   const whole = totals[0] + totals[1] > BAR_FLOOR ? totals[0] + totals[1] : BAR_FLOOR;
   const width = (value: bigint) => `${(Number((value * 10_000n) / whole) / 100).toFixed(2)}%`;
   // On a phone the strips take the chart's place: it must not show between them.
@@ -549,7 +588,8 @@ export function refundMoves(from: bigint | undefined, to: bigint | undefined, na
 
 // ---- The stake ----
 
-export function Dock({ house, stake, setStake }: { house: House; stake: bigint; setStake: (stake: bigint) => void }) {
+/** `demo`: whether a hatched part is drawn on a bar in view; the key of demo bets shows only then, in its own place. */
+export function Dock({ house, stake, setStake, demo }: { house: House; stake: bigint; setStake: (stake: bigint) => void; demo: boolean }) {
   return (
     <section className="dock" aria-label="Stake">
       {STAKES.map((one) => (
@@ -559,7 +599,7 @@ export function Dock({ house, stake, setStake }: { house: House; stake: bigint; 
       ))}
       <p>
         A win pays <b className="num">{shortDollars(payoutOf(stake * DOLLAR, house.config))}</b>{" "}
-        <span className="key">
+        <span className={`key${demo ? "" : " off"}`}>
           <i />
           demo bets
         </span>
@@ -931,6 +971,20 @@ export function Help({ house, close }: { house: House; close: () => void }) {
       </form>
       {/* Required by the Stellar Development Foundation's brand policy for the Stellar logo on a card, in its words. */}
       <p className="notice">This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.</p>
+      {/* ethereum.org licenses its files under CC BY 4.0, which asks for a credit (web/public/logos/README.md). */}
+      {house.config.markets.includes("ETH") ? (
+        <p className="notice">
+          Ethereum logo from{" "}
+          <a href="https://ethereum.org/assets/" target="_blank" rel="noreferrer">
+            ethereum.org
+          </a>
+          ,{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          .
+        </p>
+      ) : null}
     </dialog>
   );
 }
@@ -967,6 +1021,12 @@ export function PlayScreen({
   const agreed = useRef(new Map<string, [bigint, bigint]>()).current;
   useComingBack(bets);
   useSlide(openTime(now, house.step));
+  // Five markets on two rows from 900 px: the stake bar and the latest events take the sixth place.
+  const five = only === undefined && house.config.markets.length > 3;
+  const main = useRef<HTMLElement>(null);
+  useRiseColumn(main, five);
+  const drawn = only === undefined ? house.config.markets.map((_, market) => market) : [only];
+  const demo = drawn.some((market) => demoOn(house, feed, agreed, openTime(now, house.step), market).some((part) => part > 0n));
 
   const onTap = (market: number, side: Side, button: HTMLElement) => {
     if (house.opening.kind === "unopened") {
@@ -994,23 +1054,51 @@ export function PlayScreen({
       <main className="two market">
         <div className="col side-col">
           <Card house={house} bets={bets} market={only} now={now} feed={feed} onTap={onTap} agreed={agreed} landing={landing} alone />
-          <Dock house={house} stake={stake} setStake={setStake} />
+          <Dock house={house} stake={stake} setStake={setStake} demo={demo} />
         </div>
         <div className="col">{children}</div>
       </main>
     );
   }
   return (
-    <main className="play">
-      <Latest house={house} feed={feed} reading={bets.reading} landing={landing} />
+    <main className={`play${five ? " five" : ""}`} ref={main}>
+      <Latest house={house} feed={feed} bets={bets} now={now} />
       <section className="cards">
         {house.config.markets.map((_, market) => (
           <Card key={market} house={house} bets={bets} market={market} now={now} feed={feed} onTap={onTap} agreed={agreed} landing={landing} />
         ))}
       </section>
-      <Dock house={house} stake={stake} setStake={setStake} />
+      <Dock house={house} stake={stake} setStake={setStake} demo={demo} />
     </main>
   );
+}
+
+/**
+ * With five markets, what rises from the bottom on Play from 900 px (the first bet's tray, the checking note, a
+ * passing note) comes up in the sixth place's column, as wide as it: its place on the grid, read from the stake bar
+ * that stands there, never worked out from the window's width.
+ */
+function useRiseColumn(main: RefObject<HTMLElement | null>, five: boolean) {
+  useLayoutEffect(() => {
+    const node = main.current;
+    const dock = node?.querySelector<HTMLElement>(":scope > .dock");
+    if (!five || !node || !dock) return;
+    const root = document.documentElement.style;
+    const place = () => {
+      const { left, width } = dock.getBoundingClientRect();
+      root.setProperty("--rise-left", `${left}px`);
+      root.setProperty("--rise-width", `${width}px`);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(node);
+    watch.observe(dock);
+    return () => {
+      watch.disconnect();
+      root.removeProperty("--rise-left");
+      root.removeProperty("--rise-width");
+    };
+  }, [main, five]);
 }
 
 /** The page's clock, five times a second. */
