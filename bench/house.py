@@ -7,7 +7,8 @@ Answers two questions:
 2. A depositor who enters a minute before a round ends: how much does that take from the others, with the share
    priced at once, and with the share priced only once the rounds already closed at the request are settled?
 
-Usage: python3 -I bench/house.py <btc.json> <sol.json> <xlm.json>   (files written by fetch_candles.py)
+Usage: python3 -I bench/house.py <btc.json> <eth.json> ...   (files written by fetch_candles.py, one per market, BTC among
+       them; a market is named by its file: BTCUSDT-60d-2026-12-20.json or BTC.json is BTC)
 """
 import importlib.util, os, sys
 
@@ -17,6 +18,7 @@ bench = importlib.util.module_from_spec(spec); spec.loader.exec_module(bench)
 PAYOUT = 1.70
 WIN = PAYOUT - 1
 HARD_CROWDS = ("herd against the last move", "fitted bettor, surest tenth", "herd copying the fitted bettor")
+COUNT = {2: "two", 3: "three", 4: "four", 5: "five"}
 
 
 def load(path):
@@ -42,8 +44,10 @@ def house_result(higher, lower, went_up):
 
 
 def main(paths=None):
-    markets = {name: load(path) for name, path in zip(("BTC", "SOL", "XLM"), paths or sys.argv[1:4])}
-    names = list(markets)
+    paths = paths or sys.argv[1:]
+    names = [os.path.basename(path).split("-")[0].split(".")[0].removesuffix("USDT") for path in paths]
+    markets = {name: load(path) for name, path in zip(names, paths)}
+    count = COUNT[len(names)]
     keys = sorted(set.intersection(*(set(m["rows"]) for m in markets.values())))
     half = len(keys) // 2
     train, play = keys[:half], keys[half:]
@@ -62,7 +66,7 @@ def main(paths=None):
             same = sum(markets[a]["up"][t] == markets[b]["up"][t] for t in play) / len(play)
             print(f"   {a} and {b} end on the same side in {same:.1%} of rounds (50 % if they were independent)")
     together = sum(len({markets[n]["up"][t] for n in names}) == 1 for t in play) / len(play)
-    print(f"   all three on the same side: {together:.1%} (25 % if independent)")
+    print(f"   all {count} on the same side: {together:.1%} ({100 / 2 ** (len(names) - 1):g} % if independent)")
 
     def stakes(kind, name, t):
         if kind == "herd against the last move":
@@ -89,13 +93,14 @@ def main(paths=None):
         return fall
 
     print("\n2. A depositor's worst fall from a peak, by the most the house may lose on the rounds closing at the same time")
-    print("   (crowds betting to the cap every round; three markets share the cap equally, or each takes all of it)")
+    print(f"   (crowds betting to the cap every round; {count} markets share the cap equally, or each takes all of it)")
     for kind in HARD_CROWDS:
         print(f"   {kind}")
         for total in (0.01, 0.005, 0.0025):
-            print(f"     {total:.2%} of the house: BTC alone {worst_fall(kind, ['BTC'], total):4.0%} | three markets sharing it "
-                  f"{worst_fall(kind, names, total / 3):4.0%} (if they moved apart {worst_fall(kind, names, total / 3, shift=997):4.0%})"
-                  f" | three markets taking {total:.2%} each {worst_fall(kind, names, total):4.0%}")
+            share = total / len(names)
+            print(f"     {total:.2%} of the house: BTC alone {worst_fall(kind, ['BTC'], total):4.0%} | {count} markets sharing it "
+                  f"{worst_fall(kind, names, share):4.0%} (if they moved apart {worst_fall(kind, names, share, shift=997):4.0%})"
+                  f" | {count} markets taking {total:.2%} each {worst_fall(kind, names, total):4.0%}")
 
     print("\n3. A depositor who acts one minute before the final record of a BTC round is complete")
     btc = markets["BTC"]

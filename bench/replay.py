@@ -1,13 +1,14 @@
 """Replays Nova's house on real price history, in one command: npm run replay [days]
 
-Fetches the last days of one-minute candles for bitcoin, solana and stellar from Binance's public data, rebuilds the
-oracle's five-minute averages from them, then plays the house's rules (bench/house.py) against simulated crowds.
+Fetches the last days of one-minute candles for bitcoin, ether, solana, XRP and stellar from Binance's public data,
+rebuilds the oracle's five-minute averages from them, then plays the house's rules (bench/house.py) against simulated
+crowds.
 No real user and no real bet is in it. Needs Python 3 and nothing else.
 """
 import importlib.util, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SYMBOLS = ("BTCUSDT", "SOLUSDT", "XLMUSDT")
+SYMBOLS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XLMUSDT")
 NOTICE = ("A replay of the house on real price history, with simulated crowds.\n"
           "No real user and no real bet is in it: the bettors are rules written in bench/house.py.")
 
