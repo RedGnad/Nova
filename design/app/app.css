@@ -304,6 +304,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 .way:has(.wide) .place:not(.wide) { flex: 0 0 max(24%, 62px); }
 @media (min-width: 900px) { @container (max-width: 229px) { .ride.over { padding: 0 10px; } } }
 @container (max-width: 229px) { .ride.over .moves { font-size: 12px; } .ride.refund .moves { display: none; } .ride.refund .what { white-space: normal; font-size: 13px; } .ride.refund .what > span { white-space: nowrap; } }
+@container (max-width: 209px) { .ride.late .moves i { display: none; } } /* from the build's bench: alone at 900 px, 205 px wide */
 @container (max-width: 179px) { .ride .from { display: none; } }
 @container (max-width: 129px) { .ride .why { display: none; } }
 @container (max-width: 119px) { .ride.won:not(.refund) .what, .ride.lost:not(.refund) .what { font-size: 17px; } }

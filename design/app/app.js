@@ -181,7 +181,9 @@
       if (!ride.classList.contains("over")) {
         const left = round.close + 2 * game.STEP - now;
         const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status));
-        $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, round.final?.[market] === null || round.start?.[market] === null);
+        const missing = round.final?.[market] === null || round.start?.[market] === null;
+        $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, missing);
+        ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in the build
         ride.classList.toggle("paying", left <= 0);
         ride.style.setProperty("--done", Math.min(1, 1 - left / (2 * game.STEP)).toFixed(3));
         ride.title = round.start?.[market] ? `Start price ${price(round.start[market], market)}` : "Waiting for its start price";
