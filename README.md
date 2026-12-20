@@ -97,6 +97,13 @@ from the start, up or down, refunds that market's round: one of the two records 
 | absent or zero | the round waits 30 minutes, then refunds |
 | wildly different | a move past 10 % refunds. The largest in 60 days of five-minute averages, rebuilt from public candles, was 4.9 % |
 
+**Why one oracle and not two.** Comparing two oracles suits a market that asks whether a price is above a level at
+a date. A five-minute round turns on moves of 7 to 9 hundredths of a percent (the median step measured on the feed),
+less than two honest sources differ by, so a second source could not say which side won; it could only catch a gross
+error, which the three guards above and the house's cap already bound. The free second source on testnet, RedStone's
+adapter, was probed on 20 Dec 2026: it has no price for SOL, and its newest bitcoin price was 189 minutes old, with
+5 to 241 minutes between records. A record wrong by less than 10 % is not detected: see Limits.
+
 ## The house
 
 Every bet is against the house. Anyone can put test dollars in it and receives shares; a share is worth the house's
