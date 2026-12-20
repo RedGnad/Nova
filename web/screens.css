@@ -1,7 +1,7 @@
 /* The House, You, one market and Leaderboard pages, from design/app/screens.css: same cards, buttons and strips as
    Play. Scoped under main.two and the bands, so that the pages still in the former skin are untouched. */
 .fact.end { text-align: right; } .fact.end .roll { justify-content: end; }
-main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 12px 12px 0; gap: 10px; }
+main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 12px; gap: 10px; }
 .two .col { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .two .panel { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--lift); min-width: 0; }
 .two .panel h2 { font-size: var(--t-name); font-weight: var(--heavy); font-stretch: 108%; letter-spacing: -.015em; }
@@ -81,7 +81,7 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 /* From 900 to 1279 px the sentence goes above the figures (play.css); beside them from 1280 px. */
 @media (min-width: 1280px) { .hero.house { grid-template-columns: 1fr auto auto; } }
 @media (min-width: 900px) {
-  main.two { grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; padding: 0 40px; margin-top: -68px; }
+  main.two { grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; padding: 0 40px 40px; margin-top: -68px; }
   .two > .col { gap: 20px; } .two .panel { padding: 24px; gap: 18px; }
   .two > .side-col { order: 2; }
   .two .bars { height: 160px; gap: 4px; } .two .main { min-height: 68px; } .two .amount { font-size: 56px; } .two .quiet-line { font-size: 14px; margin-top: 4px; }
@@ -98,7 +98,7 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
    tighten and the ranking leaves out what was staked, rather than spill out (design/app/screens.css, 19 Dec 2026).
    After the block above, which they override. */
 @media (min-width: 900px) and (max-width: 1187px) {
-  main.two { grid-template-columns: minmax(0, 1fr) 360px; padding-inline: 24px; } .hero.three { column-gap: 48px; }
+  main.two { grid-template-columns: minmax(0, 1fr) 360px; padding-inline: 24px; padding-bottom: 24px; } .hero.three { column-gap: 48px; }
   .two .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 24px; column-gap: 8px; font-size: 14px; }
   .two .board li { grid-template-columns: 30px minmax(0, 1fr) auto; } .two .board .house { grid-template-columns: minmax(0, 1fr) auto; } .two .board .staked { display: none; }
 }
