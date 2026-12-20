@@ -121,11 +121,11 @@
     const scale = 100 / Math.max(40, mine[0] + mine[1] + demo[0] + demo[1]);
     const parts = { mh: mine[0], dh: demo[0], dl: demo[1], ml: mine[1] };
     for (const [part, value] of Object.entries(parts)) $(`.${part}`, card(market)).style.width = `${value * scale}%`;
-    // Zero is silence: a side nobody staked on shows no figure. The bar itself is always drawn, empty when nobody
-    // staked (the operator, 20 Dec 2026). In the build a figure not read yet shows "$…", never "$0".
+    // The bar is always drawn and each side says its stake, "$0" included (the operator, 20 Dec 2026). In the build a
+    // side not read yet shows nothing, never "$0".
     const sides = [mine[0] + demo[0], mine[1] + demo[1]];
-    $(".stakes .h", card(market)).textContent = sides[0] ? short(sides[0]) : "";
-    $(".stakes .r", card(market)).textContent = sides[1] ? short(sides[1]) : "";
+    $(".stakes .h", card(market)).textContent = short(sides[0]);
+    $(".stakes .r", card(market)).textContent = short(sides[1]);
     // The key of demo bets, only while a demo stake is drawn on a bar.
     document.body.classList.toggle("demo-drawn", game.MARKETS.some((_, one) => SIDES.some((side) => round.demo[one][side] > 0)));
     SIDES.forEach((side, index) => {

@@ -88,7 +88,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 
 .stakes { display: grid; grid-template-columns: 30px 1fr 30px; gap: 8px; align-items: center; font-size: 13px; font-weight: 720; }
 .stakes .h { color: var(--higher); } .stakes .r { color: var(--lower); text-align: right; }
-.stakes > span:empty::before { content: "\200b"; } /* an empty figure keeps its line, so that the buttons never move */
+.stakes > span:empty::before { content: "\200b"; } /* a figure not read yet is empty: it keeps its line, so that the buttons never move */
 .meter { height: 12px; border-radius: var(--r-pill); background: var(--well); overflow: hidden; display: flex; }
 .meter i { display: block; height: 100%; width: 0; transition: width .55s var(--spring); }
 .meter .gap { flex: 1; }
