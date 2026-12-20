@@ -1,11 +1,12 @@
-// Nova, the Play screen: three markets, one tap, the bar that answers, the wait and the result in place.
+// Nova, the Play screen: five markets, one tap, the bar that answers, the wait and the result in place.
 // The simulated game and the first bet's steps come from ../prototypes (engine.js, shell.js).
 (function () {
   const { game, short, signed, clock, price } = window.Nova;
   const S = window.Shell;
   const { $, $$, make, arrow, wait } = S;
   const SIDES = ["higher", "lower"];
-  const LOGOS = ["bitcoin", "solana", "stellar"];
+  const LOGO = { BTC: "bitcoin", ETH: "ethereum", XRP: "xrp", SOL: "solana", XLM: "stellar" };
+  const LOGOS = game.MARKETS.map((market) => LOGO[market.id]);
   const notes = {}; // a refusal or a block, kept on its button for a moment
 
   // ---- Figures whose digits roll ----
@@ -44,6 +45,7 @@
     setTimeout(() => $(".later")?.remove(), ms);
   };
   S.screen = "play";
+  document.body.dataset.screen = S.screen;
   S.go = (name, market) => {
     S.screen = name.toLowerCase();
     S.market = market;
@@ -56,19 +58,20 @@
 
   // ---- Latest events: what the contract's Placed, Settled and Paid events say, newest first ----
   const feed = $("#feed");
-  // One switch per logo: with the class `no-solana` on the page, a letter takes the same place and nothing else changes.
+  // One switch per logo: with the class `no-solana` (or `no-ethereum`) on the page, a letter takes the same place and nothing else changes.
   const logo = (market) => `<span class="mark ${LOGOS[market]}"><img src="logos/${LOGOS[market]}.svg" alt=""><i aria-hidden="true">${S.name(market)[0]}</i></span>`;
   S.mark = logo;
   const who = (demo) => (demo ? "<em>demo</em>" : "<b>You</b>");
-  const sayBet = (demo, market, side, amount) => `${who(demo)} ${short(amount)} <b class="${side}">${arrow(side)} ${S.sideName(side)}</b> ${logo(market)}<span>${S.name(market)}</span>`;
+  const sayBet = (demo, market, side, amount) => `${who(demo)} ${short(amount)} <b class="${side}">${arrow(side)} ${S.sideName(side)}</b> ${logo(market)}<span class="unseen">${S.name(market)}</span>`;
   function report(html, quiet) {
     const item = make(`<li class="num">${html}</li>`);
     feed.hidden = false;
     feed.prepend(item);
     while (feed.children.length > 8) feed.lastElementChild.remove();
     if (quiet || S.calm.matches) return;
-    const width = item.getBoundingClientRect().width + 8;
-    $$("li", feed).forEach((node) => node.animate([{ transform: `translateX(${-width}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" }));
+    const down = getComputedStyle(feed).flexDirection === "column";
+    const size = (down ? item.getBoundingClientRect().height : item.getBoundingClientRect().width) + 8;
+    $$("li", feed).forEach((node) => node.animate([{ transform: down ? `translateY(${-size}px)` : `translateX(${-size}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" }));
   }
   function resetFeed() {
     feed.replaceChildren();
@@ -118,8 +121,13 @@
     const scale = 100 / Math.max(40, mine[0] + mine[1] + demo[0] + demo[1]);
     const parts = { mh: mine[0], dh: demo[0], dl: demo[1], ml: mine[1] };
     for (const [part, value] of Object.entries(parts)) $(`.${part}`, card(market)).style.width = `${value * scale}%`;
-    $(".stakes .h", card(market)).textContent = short(mine[0] + demo[0]);
-    $(".stakes .r", card(market)).textContent = short(mine[1] + demo[1]);
+    // Zero is silence: a side nobody staked on shows no figure. The bar itself is always drawn, empty when nobody
+    // staked (the operator, 20 Dec 2026). In the build a figure not read yet shows "$…", never "$0".
+    const sides = [mine[0] + demo[0], mine[1] + demo[1]];
+    $(".stakes .h", card(market)).textContent = sides[0] ? short(sides[0]) : "";
+    $(".stakes .r", card(market)).textContent = sides[1] ? short(sides[1]) : "";
+    // The key of demo bets, only while a demo stake is drawn on a bar.
+    document.body.classList.toggle("demo-drawn", game.MARKETS.some((_, one) => SIDES.some((side) => round.demo[one][side] > 0)));
     SIDES.forEach((side, index) => {
       const node = button(market, side);
       const holder = node.parentElement;
@@ -208,7 +216,7 @@
           ride.parentElement.classList.add("wide");
           ride.classList.remove("paying");
           ride.classList.add("over");
-          $(".moves", ride).textContent = from === null || to === null ? "" : `${price(from, market)} → ${price(to, market)} ${to > from ? "↑" : to < from ? "↓" : "="}`;
+          $(".moves", ride).innerHTML = from === null || to === null ? "" : `<span class="from">${price(from, market)} → </span><span class="to">${price(to, market)} </span>${to > from ? "↑" : to < from ? "↓" : "="}`;
           await wait(750);
           $(".what", ride).textContent = equal ? `${results[0].why}, ${short(paid)} back` : signed(net);
           if (equal) { ride.classList.add("refund"); $(".moves", ride).textContent = results[0].why === "Equal" ? price(to, market) : to && from ? `${to > from ? "+" : "−"}${(Math.abs(to - from) / from * 100).toFixed(1)}%` : ""; }
@@ -229,7 +237,8 @@
           S.held.balance -= paid;
           if (net > 0) { S.bump($(".purse"), "paid"); S.buzz(20); }
         } else await wait(350);
-        report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span>${S.name(market)}</span>`);
+        // Your result is on its card and in your balance; the latest events carry it only when the card could not show it.
+        if (!ride) report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span class="unseen">${S.name(market)}</span>`);
       }
       sayHouse();
     });
@@ -277,7 +286,6 @@
     if (!detail || detail.market === undefined) return;
     drawCard(detail.market);
     const meter = $(".meter", card(detail.market));
-    if (type === "confirmed") report(sayBet(false, detail.market, detail.side, detail.amount));
     if (type === "bet") {
       S.bump(meter, "hit");
       S.fly(chip(detail.taps[detail.taps.length - 1]), $(".purse b").getBoundingClientRect(), $(detail.side === "higher" ? ".mh" : ".ml", meter).getBoundingClientRect(), { ms: 340, lift: 0, end: 0.4 });
@@ -288,6 +296,7 @@
       S.fly(chip(detail.amount), from.getBoundingClientRect(), $(".purse b").getBoundingClientRect(), { ms: 480 }).then(() => S.bump($(".purse b")));
     }
   });
-  // No footer. The Stellar Development Foundation's brand policy asks this sentence for the Stellar logo on a card: once, last in this sheet.
-  $("#help").append(Object.assign(document.createElement("p"), { className: "notice", textContent: "This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation." }));
+  // No footer. What the marks require, once, last in this sheet: the Stellar Development Foundation's brand policy asks this
+  // sentence for the Stellar logo; ethereum.org licenses its files under CC BY 4.0, which asks for a credit.
+  $("#help").append(make(`<p class="notice">This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.</p>`), make(`<p class="notice">Ethereum logo from <a href="https://ethereum.org/assets/">ethereum.org</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>`));
 })();

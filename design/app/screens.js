@@ -128,7 +128,7 @@
     const back = history.filter((one) => one.equal).length;
     read("net", signed(net));
     plain("count", history.length ? `${won} won, ${history.length - won - back} lost${back ? `, ${back} back` : ""}` : "No result yet");
-    const flying = state.rounds.filter((round) => !round.settled).flatMap((round) => [0, 1, 2].flatMap((market) => ["higher", "lower"].map((side) => ({ round, market, side, stake: game.stakeOf(round, market, side, "placed") })))).filter((one) => one.stake); // account.bets_open
+    const flying = state.rounds.filter((round) => !round.settled).flatMap((round) => game.MARKETS.flatMap((_, market) => ["higher", "lower"].map((side) => ({ round, market, side, stake: game.stakeOf(round, market, side, "placed") })))).filter((one) => one.stake); // account.bets_open
     read("inPlay", money(flying.reduce((sum, one) => sum + one.stake, 0)));
     plain("inPlayCount", `${flying.length} bet${flying.length === 1 ? "" : "s"}`);
     read("share", money(share()));
@@ -168,9 +168,12 @@
     (here ? $("#market-card") : $("main[data-on=play]")).append($("#dock"));
   }
 
+  // From one market to the next without going back: the five, in the order of Play, the one shown in white.
+  $("#markets").append(...game.MARKETS.map((one, index) => S.make(`<button class="pick" data-go="Market" data-of="${index}">${S.mark(index)}<span class="name">${one.name}</span></button>`)));
   function drawMarket() {
     const { state } = game;
     const { market } = S;
+    $$("#markets .pick").forEach((node) => { const on = Number(node.dataset.of) === market; node.classList.toggle("on", on); if (on) node.setAttribute("aria-current", "page"); else node.removeAttribute("aria-current"); });
     const series = state.prices[market]; // the oracle's last 13 records
     const last = Math.floor(state.now / game.STEP) * game.STEP;
     const time = (index) => last - (series.length - 1 - index) * game.STEP;

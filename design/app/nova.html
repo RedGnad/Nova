@@ -157,14 +157,15 @@ h1 b { font-weight: var(--heavy); display: block; }
 /* A market's logo, or its initial in the same place */
 .mark { display: inline-grid; flex: none; width: var(--m); height: var(--m); } .mark > * { grid-area: 1 / 1; width: 100%; height: 100%; }
 .mark i { display: none; place-items: center; border-radius: 50%; background: var(--well); font-style: normal; font-weight: var(--heavy); font-size: calc(var(--m) * .5); color: var(--ink); }
-.no-solana .mark.solana img { display: none; } .no-solana .mark.solana i { display: grid; }
+.no-solana .mark.solana img, .no-ethereum .mark.ethereum img { display: none; } .no-solana .mark.solana i, .no-ethereum .mark.ethereum i { display: grid; }
 
 /* ---- Latest events ---- */
 /* No footer: the page ends at the same distance from the bottom as from the sides. */
 main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.feed { display: flex; gap: 8px; height: 28px; margin: 0 -12px; padding: 0 12px; overflow: hidden; list-style: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
-.feed li { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 560; }
-.feed .mark { --m: 16px; } .feed span:not(.mark) { color: var(--soft); }
+.feed { display: flex; gap: 8px; height: 32px; margin: 0 -12px; padding: 0 12px; overflow: hidden; list-style: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
+.feed li { position: relative; flex: none; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 560; }
+/* 24 px: the XRP symbol asks 20 px of height at least, and a quarter of it clear around */
+.feed .mark { --m: 24px; } .feed span:not(.mark) { color: var(--soft); }
 .feed em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: var(--r-small); color: var(--soft); background: var(--well); }
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
 
@@ -187,6 +188,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 
 .stakes { display: grid; grid-template-columns: 30px 1fr 30px; gap: 8px; align-items: center; font-size: 13px; font-weight: 720; }
 .stakes .h { color: var(--higher); } .stakes .r { color: var(--lower); text-align: right; }
+.stakes > span:empty::before { content: "\200b"; } /* an empty figure keeps its line, so that the buttons never move */
 .meter { height: 12px; border-radius: var(--r-pill); background: var(--well); overflow: hidden; display: flex; }
 .meter i { display: block; height: 100%; width: 0; transition: width .55s var(--spring); }
 .meter .gap { flex: 1; }
@@ -241,10 +243,11 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 .coin:active { transform: translateY(4px) scale(1.04, .9); box-shadow: none; transition-duration: .05s; }
 .coin.on { transform: translateY(4px); box-shadow: none; background: var(--ink); color: #fff; }
 .dock p { font-size: 13px; color: var(--soft); line-height: 1.3; } .dock p b { color: var(--ink); font-size: 15px; }
+body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part is drawn */
 .key { display: block; } .key i { display: inline-block; width: 18px; height: 10px; margin-right: 5px; border-radius: var(--r-pill); background: repeating-linear-gradient(115deg, var(--soft) 0 2px, transparent 2px 5px); }
 .token { padding: 6px 12px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-weight: 760; }
 .token.win { background: #fff; color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
-.sheet .notice { font-size: 13px; color: var(--soft); }
+.sheet .notice { font-size: 13px; color: var(--soft); } .sheet .notice a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .tray, .sheet { box-shadow: 0 12px 48px rgb(16 19 43 / .28); }
 /* The shared frame's radii, brought onto the scale */
 .tray, .sheet { border-radius: var(--r-card); } .go, .quiet { border-radius: var(--r-control); } .tray .bar { border-radius: var(--r-pill); } kbd { border-radius: var(--r-small); }
@@ -257,8 +260,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
   .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; transition: transform .4s var(--spring); } .them:hover > i { transform: scale(1.06); }
   .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; }
   main { padding: 0 40px 40px; gap: 20px; margin-top: -68px; }
-  .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 12px; gap: 7px; } .feed .mark { --m: 20px; }
-  .cards { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 10px; gap: 7px; }
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .card { padding: 22px; gap: 18px; }
   .card { grid-template-areas: "top" "chart" "stakes" "pair" "foot"; } .chart { grid-area: chart; height: 88px; } .line { stroke-width: 2.5; }
   .top { height: 44px; gap: 14px; } .top .mark { --m: 44px; } .top .price { font-size: 18px; }
@@ -322,11 +325,59 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 @media (max-width: 899px) {
   .checking-note { bottom: calc(var(--proto) + var(--nav) + 8px + env(safe-area-inset-bottom)); } /* the other screens stay within reach */
   .card:has(.undo) .price, .rides .chart { visibility: hidden; }
-  .returning .hero[data-on=play] h1 { display: none; } /* from the second visit on; the house and its door stay */
 }
+/* The sentence, from the next visit after a first confirmed bet, on a phone and on a computer; it stays on House. */
+.returning .hero[data-on=play] h1 { display: none; }
 @media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .them > i { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
 @container (max-width: 135px) { .ride .moves i { display: none; } .ride { font-size: 13px; padding: 0 8px; gap: 4px; } }
 @container (max-width: 180px) { .ride.paying .moves i { display: none; } }
+
+/* ---- Five markets from 900 px: the card of three, unchanged, on two rows, three then two. The stake bar and the
+   latest events take the sixth place, beside the fourth and fifth cards, so that they stand next to every button.
+   Under 1060 px of window height the cards take the drawing they have under 821 px with three markets (chart 52 px,
+   buttons 72 px): the two rows then hold in 900 px. On a phone nothing changes. ---- */
+@media (min-width: 900px) {
+  main[data-on=play] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
+  #cards { display: contents; } #cards .card { align-self: start; }
+  #cards .card:nth-child(4) { grid-area: 2 / 1 / 4 / 2; } #cards .card:nth-child(5) { grid-area: 2 / 2 / 4 / 3; }
+  main[data-on=play] > .dock { grid-area: 2 / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 0 4px; }
+  main[data-on=play] > .dock p { grid-column: 1 / -1; margin: 4px 0 0; }
+  /* The latest events, newest on top, as many as the place holds; they never make the row taller. */
+  main[data-on=play] > .feed { grid-area: 3 / 3; flex-direction: column; align-items: start; height: 0; min-height: 100%; -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
+  main[data-on=play] > .feed li { height: 38px; } main[data-on=play] > .feed li:nth-child(n + 4) { display: none; } /* three at most */
+}
+@media (min-width: 900px) and (max-height: 1059px) { #cards .chart { height: 52px; } #cards .btn { height: 72px; } #cards .card { gap: 14px; padding: 18px; } }
+@media (min-width: 900px) and (max-width: 1187px) { main[data-on=play] > .dock { gap: 8px; } main[data-on=play] > .feed li { font-size: 14px; padding: 0 12px 0 8px; gap: 5px; } .key { margin-left: 12px; } }
+
+/* ---- Five markets: on Play from 900 px the second row reaches the bottom of the window, so what rises from the bottom
+   (the first bet's tray, the checking note, a passing note) comes up in the sixth place's column, as wide as it, over
+   the stake bar and the latest events: never over a bet button. Words above, buttons one under the other. The build
+   places it on the grid's third column; here the column is worked out from the window. ---- */
+@media (min-width: 900px) {
+  body[data-screen=play] { --pad: 40px; --page: min(1280px, 100vw - var(--side)); }
+  body[data-screen=play] .tray, body[data-screen=play] .later { left: auto; right: calc((100vw - var(--side) - var(--page)) / 2 + var(--pad)); width: calc((var(--page) - 2 * var(--pad) - 40px) / 3); max-width: none; }
+  body[data-screen=play] .tray { grid-template-columns: minmax(0, 1fr); padding: 16px 18px; }
+  body[data-screen=play] .tray > .row { grid-column: 1; flex-direction: column; align-items: stretch; } body[data-screen=play] .tray > .row > * { width: 100%; padding-inline: 16px; }
+  body[data-screen=play] .tray > .link { grid-column: 1; justify-self: start; margin: 4px 0 -8px; }
+  body[data-screen=play] .tray h2 { font-size: 18px; }
+}
+/* Under 1060 px of window height the column is short: the tray tightens (44 px buttons, as every target at least). */
+@media (min-width: 900px) and (max-height: 1059px) {
+  body[data-screen=play] .tray { padding: 14px 16px; } body[data-screen=play] .tray h2 { font-size: 17px; }
+  body[data-screen=play] .tray p { font-size: 14px; line-height: 1.35; } body[data-screen=play] .tray .row { gap: 6px; margin-top: 10px; }
+  body[data-screen=play] .tray .row > * { min-height: 44px; }
+}
+@media (min-width: 900px) and (max-width: 1187px) { body[data-screen=play] { --pad: 24px; } }
+
+/* ---- One market's page: the five in the band, to pass from one to the next; the one shown is white. A logo always
+   stands on white, in a disc that keeps its clear space. On a phone the logos alone, the name is under them. ---- */
+.markets { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; margin-bottom: -4px; }
+.markets .back { margin: 0 4px 0 0; white-space: nowrap; }
+.pick { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px; border-radius: var(--r-pill); background: rgb(255 255 255 / .14); color: var(--on-brand); font-weight: 680; white-space: nowrap; transition: transform .4s var(--spring); }
+.pick .mark { --m: 36px; box-sizing: border-box; padding: 6px; border-radius: 50%; background: #fff; }
+.pick .name { display: none; } .pick.on { background: #fff; color: var(--ink); } .pick:active { transform: scale(.94); }
+@media (max-width: 389px) { .markets .back { min-width: 44px; } .markets .back .words { display: none; } }
+@media (min-width: 900px) { .markets { gap: 6px; } .markets .back { margin-right: 6px; } .pick { padding-right: 16px; } .pick .name { display: inline; } .pick:hover:not(.on) { background: rgb(255 255 255 / .24); } }
 </style>
 <style>/* The House, You, one market and Leaderboard screens. Same cards, same buttons, same strips as Play. */
 .fact > span { display: block; font-size: var(--t-label); font-weight: 560; }
@@ -433,8 +484,10 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 </style>
 <script>// Example data only: volume-weighted averages of 36 Binance five-minute candles read on 16 Dec 2026,
 // standing in for oracle records. Not oracle data.
-window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.56, 44291.25, 44211.4, 44228.31, 44247.46, 44148.97, 44142.04, 44113.95, 44041.97, 43958.46, 43921.54, 43884.16, 43881.84, 43866.95, 43872.55, 43797.47, 43868.46, 43790.94, 43804.59, 43804.42, 43758.41, 43710.83, 43582.72, 43385.06, 43348.72, 43562.11, 43484.55, 43514.41, 43457.33, 43412.91, 43381.39, 43447.17], "SOL": [55.28, 55.33, 55.17, 55.35, 55.39, 55.5, 55.46, 55.41, 55.39, 55.35, 55.3, 55.24, 55.22, 55.15, 55.07, 55.09, 55.07, 55.09, 55.09, 54.94, 55.02, 55.07, 55.07, 55.05, 54.98, 54.96, 54.9, 54.48, 54.36, 54.7, 54.64, 54.58, 54.52, 54.5, 54.44, 54.42], "XLM": [0.115188, 0.114942, 0.114607, 0.1149, 0.11521, 0.115262, 0.114915, 0.114873, 0.114824, 0.114702, 0.114796, 0.114785, 0.114796, 0.114699, 0.114748, 0.114818, 0.114974, 0.114936, 0.114903, 0.114831, 0.11505, 0.114988, 0.114997, 0.115025, 0.114739, 0.114605, 0.114661, 0.114363, 0.114356, 0.114564, 0.114192, 0.113841, 0.113731, 0.113648, 0.1137, 0.1137]};
+// ETH and XRP: the same 36 candles (16 Dec 2026, 12:05 to 15:00 UTC), read on 20 Dec 2026.
+window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.56, 44291.25, 44211.4, 44228.31, 44247.46, 44148.97, 44142.04, 44113.95, 44041.97, 43958.46, 43921.54, 43884.16, 43881.84, 43866.95, 43872.55, 43797.47, 43868.46, 43790.94, 43804.59, 43804.42, 43758.41, 43710.83, 43582.72, 43385.06, 43348.72, 43562.11, 43484.55, 43514.41, 43457.33, 43412.91, 43381.39, 43447.17], "SOL": [55.28, 55.33, 55.17, 55.35, 55.39, 55.5, 55.46, 55.41, 55.39, 55.35, 55.3, 55.24, 55.22, 55.15, 55.07, 55.09, 55.07, 55.09, 55.09, 54.94, 55.02, 55.07, 55.07, 55.05, 54.98, 54.96, 54.9, 54.48, 54.36, 54.7, 54.64, 54.58, 54.52, 54.5, 54.44, 54.42], "XLM": [0.115188, 0.114942, 0.114607, 0.1149, 0.11521, 0.115262, 0.114915, 0.114873, 0.114824, 0.114702, 0.114796, 0.114785, 0.114796, 0.114699, 0.114748, 0.114818, 0.114974, 0.114936, 0.114903, 0.114831, 0.11505, 0.114988, 0.114997, 0.115025, 0.114739, 0.114605, 0.114661, 0.114363, 0.114356, 0.114564, 0.114192, 0.113841, 0.113731, 0.113648, 0.1137, 0.1137], "ETH": [1373.92, 1374.21, 1369.6, 1371.28, 1373.23, 1376.84, 1375.89, 1376.03, 1376.71, 1376.18, 1376.98, 1377.13, 1374.78, 1373.77, 1373.26, 1374.55, 1373.02, 1372.15, 1370.94, 1367.9, 1368.8, 1368.22, 1370.05, 1369.93, 1367.25, 1366.64, 1364.97, 1350.67, 1341.59, 1347.61, 1342.75, 1343.41, 1342.05, 1339.62, 1337.47, 1331.82], "XRP": [0.7367, 0.7372, 0.7349, 0.7351, 0.7362, 0.7374, 0.7361, 0.7352, 0.7351, 0.7341, 0.7343, 0.7343, 0.733, 0.7335, 0.7338, 0.7349, 0.7343, 0.7338, 0.7334, 0.732, 0.7331, 0.7324, 0.7329, 0.7329, 0.7324, 0.731, 0.7295, 0.7264, 0.7263, 0.7296, 0.7284, 0.7285, 0.7284, 0.7277, 0.7276, 0.7263]};
 </script>
+<script>window.NOVA_MARKET_IDS = ["XLM", "BTC", "ETH", "XRP", "SOL"]; // the order of the cards: Stellar first (the operator, 20 Dec 2026), then what is played most</script>
 <script>// Simulated game shared by the two prototypes: same journey, same example data, no network.
 // Simulated time runs at real speed until the first bet is in, then `speed` times faster. The delays before Stellar
 // confirms, and the 18 s an account takes to open (measured on testnet), are never sped up.
@@ -443,18 +496,24 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const SETTLE_AFTER = 37; // simulated seconds between the final record being due and the payment
   const PAYOUT = 1.7;
   const MAX_PER_SIDE = 50;
-  const MARKETS = [
-    { id: "BTC", name: "Bitcoin", digits: 2, move: 0.0011 },
-    { id: "SOL", name: "Solana", digits: 2, move: 0.0016 },
-    { id: "XLM", name: "Stellar", digits: 5, move: 0.0019 },
-  ];
+  // The markets a page shows, in its order: the app page names five in NOVA_MARKET_IDS, the earlier prototypes keep three.
+  const KNOWN = {
+    BTC: { id: "BTC", name: "Bitcoin", digits: 2, move: 0.0011 },
+    ETH: { id: "ETH", name: "Ethereum", digits: 2, move: 0.0014 },
+    XRP: { id: "XRP", name: "XRP", digits: 4, move: 0.0017 },
+    SOL: { id: "SOL", name: "Solana", digits: 2, move: 0.0016 },
+    XLM: { id: "XLM", name: "Stellar", digits: 5, move: 0.0019 },
+  };
+  const MARKETS = (window.NOVA_MARKET_IDS || ["BTC", "SOL", "XLM"]).map((id) => KNOWN[id]);
   // Example stakes of the demo accounts, replayed every four rounds: [seconds before close, market, side, dollars].
+  // A market the page does not show is left out.
   const DEMO = [
-    [[290, 0, "higher", 5], [262, 2, "lower", 2], [232, 1, "lower", 10], [180, 0, "lower", 10], [120, 2, "higher", 5], [85, 1, "higher", 5]],
-    [[284, 1, "higher", 10], [240, 0, "lower", 5], [205, 2, "higher", 10], [150, 0, "higher", 2], [95, 1, "lower", 5]],
-    [[288, 2, "higher", 5], [250, 0, "higher", 10], [214, 1, "lower", 2], [165, 2, "lower", 10], [110, 0, "lower", 5]],
-    [[286, 0, "lower", 10], [244, 1, "higher", 5], [198, 2, "lower", 5], [140, 1, "lower", 10], [90, 0, "higher", 5]],
+    [[290, "BTC", "higher", 5], [270, "ETH", "lower", 5], [262, "XLM", "lower", 2], [232, "SOL", "lower", 10], [205, "XRP", "higher", 2], [180, "BTC", "lower", 10], [120, "XLM", "higher", 5], [85, "SOL", "higher", 5]],
+    [[284, "SOL", "higher", 10], [258, "XRP", "lower", 5], [240, "BTC", "lower", 5], [205, "XLM", "higher", 10], [176, "ETH", "higher", 10], [150, "BTC", "higher", 2], [95, "SOL", "lower", 5]],
+    [[288, "XLM", "higher", 5], [250, "BTC", "higher", 10], [214, "SOL", "lower", 2], [190, "ETH", "lower", 2], [165, "XLM", "lower", 10], [130, "XRP", "higher", 10], [110, "BTC", "lower", 5]],
+    [[286, "BTC", "lower", 10], [244, "SOL", "higher", 5], [222, "XRP", "lower", 5], [198, "XLM", "lower", 5], [160, "ETH", "higher", 5], [140, "SOL", "lower", 10], [90, "BTC", "higher", 5]],
   ];
+  const AT = Object.fromEntries(MARKETS.map((market, index) => [market.id, index]));
   // Scripted results, in the order rounds were first bet on: the first wins, the second loses.
   const SCRIPT = [true, false, false, true, true, false, true, false, false, true];
   // Scripted sending, by order of sending: the second bet has to be sent again, the third is refused.
@@ -490,7 +549,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       const index = close / STEP;
       return {
         close, demo: zero(), bets: [], full: {}, start: null, final: null, settled: false, results: null,
-        script: DEMO[index % DEMO.length].map((one) => ({ at: close - one[0], market: one[1], side: one[2], amount: one[3] })),
+        script: DEMO[index % DEMO.length].filter((one) => one[1] in AT).map((one) => ({ at: close - one[0], market: AT[one[1]], side: one[2], amount: one[3] })),
       };
     }
 
@@ -1074,7 +1133,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
 })();
 </script>
 </head>
-<body><script>const LOGO_DATA = {'bitcoin': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC4wMDYzMDg3NiwtMC4wMDMwMTk4NCkiPjxwYXRoIGZpbGw9IiNmNzkzMWEiIGQ9Im02My4wMzMsMzkuNzQ0Yy00LjI3NCwxNy4xNDMtMjEuNjM3LDI3LjU3Ni0zOC43ODIsMjMuMzAxLTE3LjEzOC00LjI3NC0yNy41NzEtMjEuNjM4LTIzLjI5NS0zOC43OCw0LjI3Mi0xNy4xNDUsMjEuNjM1LTI3LjU3OSwzOC43NzUtMjMuMzA1LDE3LjE0NCw0LjI3NCwyNy41NzYsMjEuNjQsMjMuMzAyLDM4Ljc4NHoiLz48cGF0aCBmaWxsPSIjRkZGIiBkPSJtNDYuMTAzLDI3LjQ0NGMwLjYzNy00LjI1OC0yLjYwNS02LjU0Ny03LjAzOC04LjA3NGwxLjQzOC01Ljc2OC0zLjUxMS0wLjg3NS0xLjQsNS42MTZjLTAuOTIzLTAuMjMtMS44NzEtMC40NDctMi44MTMtMC42NjJsMS40MS01LjY1My0zLjUwOS0wLjg3NS0xLjQzOSw1Ljc2NmMtMC43NjQtMC4xNzQtMS41MTQtMC4zNDYtMi4yNDItMC41MjdsMC4wMDQtMC4wMTgtNC44NDItMS4yMDktMC45MzQsMy43NXMyLjYwNSwwLjU5NywyLjU1LDAuNjM0YzEuNDIyLDAuMzU1LDEuNjc5LDEuMjk2LDEuNjM2LDIuMDQybC0xLjYzOCw2LjU3MWMwLjA5OCwwLjAyNSwwLjIyNSwwLjA2MSwwLjM2NSwwLjExNy0wLjExNy0wLjAyOS0wLjI0Mi0wLjA2MS0wLjM3MS0wLjA5MmwtMi4yOTYsOS4yMDVjLTAuMTc0LDAuNDMyLTAuNjE1LDEuMDgtMS42MDksMC44MzQsMC4wMzUsMC4wNTEtMi41NTItMC42MzctMi41NTItMC42MzdsLTEuNzQzLDQuMDE5LDQuNTY5LDEuMTM5YzAuODUsMC4yMTMsMS42ODMsMC40MzYsMi41MDMsMC42NDZsLTEuNDUzLDUuODM0LDMuNTA3LDAuODc1LDEuNDM5LTUuNzcyYzAuOTU4LDAuMjYsMS44ODgsMC41LDIuNzk4LDAuNzI2bC0xLjQzNCw1Ljc0NSwzLjUxMSwwLjg3NSwxLjQ1My01LjgyM2M1Ljk4NywxLjEzMywxMC40ODksMC42NzYsMTIuMzg0LTQuNzM5LDEuNTI3LTQuMzYtMC4wNzYtNi44NzUtMy4yMjYtOC41MTUsMi4yOTQtMC41MjksNC4wMjItMi4wMzgsNC40ODMtNS4xNTV6bS04LjAyMiwxMS4yNDljLTEuMDg1LDQuMzYtOC40MjYsMi4wMDMtMTAuODA2LDEuNDEybDEuOTI4LTcuNzI5YzIuMzgsMC41OTQsMTAuMDEyLDEuNzcsOC44NzgsNi4zMTd6bTEuMDg2LTExLjMxMmMtMC45OSwzLjk2Ni03LjEsMS45NTEtOS4wODIsMS40NTdsMS43NDgtNy4wMWMxLjk4MiwwLjQ5NCw4LjM2NSwxLjQxNiw3LjMzNCw1LjU1M3oiLz48L2c+PC9zdmc+Cg==', 'solana': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAxIiBoZWlnaHQ9Ijg4IiB2aWV3Qm94PSIwIDAgMTAxIDg4IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBkPSJNMTAwLjQ4IDY5LjM4MTdMODMuODA2OCA4Ni44MDE1QzgzLjQ0NDQgODcuMTc5OSA4My4wMDU4IDg3LjQ4MTYgODIuNTE4NSA4Ny42ODc4QzgyLjAzMTIgODcuODk0IDgxLjUwNTUgODguMDAwMyA4MC45NzQzIDg4SDEuOTM1NjNDMS41NTg0OSA4OCAxLjE4OTU3IDg3Ljg5MjYgMC44NzQyMDIgODcuNjkxMkMwLjU1ODgyOSA4Ny40ODk3IDAuMzEwNzQgODcuMjAyOSAwLjE2MDQxNiA4Ni44NjU5QzAuMDEwMDkyMyA4Ni41MjkgLTAuMDM1OTE4MSA4Ni4xNTY2IDAuMDI4MDM4MiA4NS43OTQ1QzAuMDkxOTk0NCA4NS40MzI0IDAuMjYzMTMxIDg1LjA5NjQgMC41MjA0MjIgODQuODI3OEwxNy4yMDYxIDY3LjQwOEMxNy41Njc2IDY3LjAzMDYgMTguMDA0NyA2Ni43Mjk1IDE4LjQ5MDQgNjYuNTIzNEMxOC45NzYyIDY2LjMxNzIgMTkuNTAwMiA2Ni4yMTA0IDIwLjAzMDEgNjYuMjA5NUg5OS4wNjQ0Qzk5LjQ0MTUgNjYuMjA5NSA5OS44MTA0IDY2LjMxNjkgMTAwLjEyNiA2Ni41MTgzQzEwMC40NDEgNjYuNzE5OCAxMDAuNjg5IDY3LjAwNjcgMTAwLjg0IDY3LjM0MzZDMTAwLjk5IDY3LjY4MDYgMTAxLjAzNiA2OC4wNTI5IDEwMC45NzIgNjguNDE1QzEwMC45MDggNjguNzc3MSAxMDAuNzM3IDY5LjExMzEgMTAwLjQ4IDY5LjM4MTdaTTgzLjgwNjggMzQuMzAzMkM4My40NDQ0IDMzLjkyNDggODMuMDA1OCAzMy42MjMxIDgyLjUxODUgMzMuNDE2OUM4Mi4wMzEyIDMzLjIxMDggODEuNTA1NSAzMy4xMDQ1IDgwLjk3NDMgMzMuMTA0OEgxLjkzNTYzQzEuNTU4NDkgMzMuMTA0OCAxLjE4OTU3IDMzLjIxMjEgMC44NzQyMDIgMzMuNDEzNkMwLjU1ODgyOSAzMy42MTUxIDAuMzEwNzQgMzMuOTAxOSAwLjE2MDQxNiAzNC4yMzg4QzAuMDEwMDkyMyAzNC41NzU4IC0wLjAzNTkxODEgMzQuOTQ4MiAwLjAyODAzODIgMzUuMzEwM0MwLjA5MTk5NDQgMzUuNjcyMyAwLjI2MzEzMSAzNi4wMDgzIDAuNTIwNDIyIDM2LjI3N0wxNy4yMDYxIDUzLjY5NjhDMTcuNTY3NiA1NC4wNzQyIDE4LjAwNDcgNTQuMzc1MiAxOC40OTA0IDU0LjU4MTRDMTguOTc2MiA1NC43ODc1IDE5LjUwMDIgNTQuODk0NCAyMC4wMzAxIDU0Ljg5NTJIOTkuMDY0NEM5OS40NDE1IDU0Ljg5NTIgOTkuODEwNCA1NC43ODc5IDEwMC4xMjYgNTQuNTg2NEMxMDAuNDQxIDU0LjM4NDkgMTAwLjY4OSA1NC4wOTgxIDEwMC44NCA1My43NjEyQzEwMC45OSA1My40MjQyIDEwMS4wMzYgNTMuMDUxOCAxMDAuOTcyIDUyLjY4OTdDMTAwLjkwOCA1Mi4zMjc3IDEwMC43MzcgNTEuOTkxNyAxMDAuNDggNTEuNzIzTDgzLjgwNjggMzQuMzAzMlpNMS45MzU2MyAyMS43OTA1SDgwLjk3NDNDODEuNTA1NSAyMS43OTA3IDgyLjAzMTIgMjEuNjg0NSA4Mi41MTg1IDIxLjQ3ODNDODMuMDA1OCAyMS4yNzIxIDgzLjQ0NDQgMjAuOTcwNCA4My44MDY4IDIwLjU5MkwxMDAuNDggMy4xNzIxOUMxMDAuNzM3IDIuOTAzNTcgMTAwLjkwOCAyLjU2NzU4IDEwMC45NzIgMi4yMDU1QzEwMS4wMzYgMS44NDM0MiAxMDAuOTkgMS40NzEwMyAxMDAuODQgMS4xMzQwOEMxMDAuNjg5IDAuNzk3MTMgMTAwLjQ0MSAwLjUxMDI5NiAxMDAuMTI2IDAuMzA4ODIzQzk5LjgxMDQgMC4xMDczNDkgOTkuNDQxNSAxLjI0MDc0ZS0wNSA5OS4wNjQ0IDBMMjAuMDMwMSAwQzE5LjUwMDIgMC4wMDA4NzgzOTcgMTguOTc2MiAwLjEwNzY5OSAxOC40OTA0IDAuMzEzODQ4QzE4LjAwNDcgMC41MTk5OTggMTcuNTY3NiAwLjgyMTA4NyAxNy4yMDYxIDEuMTk4NDhMMC41MjQ3MjMgMTguNjE4M0MwLjI2NzY4MSAxOC44ODY2IDAuMDk2NjE5OCAxOS4yMjIzIDAuMDMyNTE4NSAxOS41ODM5Qy0wLjAzMTU4MjkgMTkuOTQ1NiAwLjAxNDA2MjQgMjAuMzE3NyAwLjE2Mzg1NiAyMC42NTQ1QzAuMzEzNjUgMjAuOTkxMyAwLjU2MTA4MSAyMS4yNzgxIDAuODc1ODA0IDIxLjQ3OTlDMS4xOTA1MyAyMS42ODE3IDEuNTU4ODYgMjEuNzg5NiAxLjkzNTYzIDIxLjc5MDVaIiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfMTc0XzQ0MDMpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMTc0XzQ0MDMiIHgxPSI4LjUyNTU4IiB5MT0iOTAuMDk3MyIgeDI9Ijg4Ljk5MzMiIHkyPSItMy4wMTYyMiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBvZmZzZXQ9IjAuMDgiIHN0b3AtY29sb3I9IiM5OTQ1RkYiLz4KPHN0b3Agb2Zmc2V0PSIwLjMiIHN0b3AtY29sb3I9IiM4NzUyRjMiLz4KPHN0b3Agb2Zmc2V0PSIwLjUiIHN0b3AtY29sb3I9IiM1NDk3RDUiLz4KPHN0b3Agb2Zmc2V0PSIwLjYiIHN0b3AtY29sb3I9IiM0M0I0Q0EiLz4KPHN0b3Agb2Zmc2V0PSIwLjcyIiBzdG9wLWNvbG9yPSIjMjhFMEI5Ii8+CjxzdG9wIG9mZnNldD0iMC45NyIgc3RvcC1jb2xvcj0iIzE5RkI5QiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPgo=', 'stellar': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzIiIGZpbGw9IiNlZWYwZjYiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMyAxMykgc2NhbGUoMS41ODMpIiBkPSJNMTIuMDAzIDEuNzE2Yy0xLjM3IDAtMi43LjI3LTMuOTQ4Ljc4QTEwLjE4IDEwLjE4IDAgMCAwIDIuNjYgNy45MDFhMTAuMTM2IDEwLjEzNiAwIDAgMC0uNzk3IDMuOTU0YzAgLjI1OC4wMS41MTYuMDI3Ljc3NWExLjk0MiAxLjk0MiAwIDAgMS0xLjA1NSAxLjg4TDAgMTQuOTM0djEuOTAybDIuNDYzLTEuMjYuMDcyLS4wMzJ2LjAwNWwuNzctLjM5Ljc1OC0uMzg1LjA2Ni0uMDM5IDE0LjgwNy03LjU2IDEuNjY2LS44NDcgMy4zOTItMS43MzJWMi42OTRMMTcuNzkyIDUuODYgMy43NDQgMTMuMDI1bC0uMTA0LjA1NS0uMDE3LS4xMTVhOC4yODYgOC4yODYgMCAwIDEtLjA3MS0xLjEwNWMwLTIuMjU1Ljg4LTQuMzc3IDIuNDc0LTUuOTc3YTguNDYyIDguNDYyIDAgMCAxIDIuNzEtMS44MiA4LjUxMyA4LjUxMyAwIDAgMSAzLjItLjY1NGguMDY3YTguNDEgOC40MSAwIDAgMSA0LjA5IDEuMDU1bDEuNjI4LS44My4xMjYtLjA2NmExMC4xMSAxMC4xMSAwIDAgMC01Ljg0NS0xLjg1M3pNMjQgNy4xNDMgNS4wNDcgMTYuODA4bC0xLjY2Ni44NDdMMCAxOS4zODJ2MS45MDJsMy4yODItMS42NzEgMi45MS0xLjQ4NSAxNC4wNTgtNy4xNTMuMTA1LS4wNTUuMDE2LjExNWMuMDUuMzY5LjA3Mi43NDMuMDcyIDEuMTEgMCAyLjI1NS0uODggNC4zODMtMi40NzUgNS45NzhhOC40NjEgOC40NjEgMCAwIDEtMi43MSAxLjgyIDguMzA1IDguMzA1IDAgMCAxLTMuMi42NTRoLS4wNmMtMS40NDEgMC0yLjg2LS4zNjktNC4xMDItMS4wNjFsLS4wNjYuMDMzLTEuNjgzLjg1N2MuNTk0LjQxOCAxLjIzMi43NzYgMS45MDMgMS4wNjJhMTAuMTEgMTAuMTEgMCAwIDAgMy45NDcuNzk3IDEwLjA5IDEwLjA5IDAgMCAwIDcuMTctMi45NzUgMTAuMTM2IDEwLjEzNiAwIDAgMCAyLjk2OS03LjE4YzAtLjI1OS0uMDA1LS41MjMtLjAyNy0uNzgxYTEuOTQyIDEuOTQyIDAgMCAxIDEuMDU1LTEuODhMMjQgOS4wNDR6IiBmaWxsPSIjMDAwIi8+PC9zdmc+Cg=='};</script>
+<body><script>const LOGO_DATA = {'bitcoin': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMC4wMDYzMDg3NiwtMC4wMDMwMTk4NCkiPjxwYXRoIGZpbGw9IiNmNzkzMWEiIGQ9Im02My4wMzMsMzkuNzQ0Yy00LjI3NCwxNy4xNDMtMjEuNjM3LDI3LjU3Ni0zOC43ODIsMjMuMzAxLTE3LjEzOC00LjI3NC0yNy41NzEtMjEuNjM4LTIzLjI5NS0zOC43OCw0LjI3Mi0xNy4xNDUsMjEuNjM1LTI3LjU3OSwzOC43NzUtMjMuMzA1LDE3LjE0NCw0LjI3NCwyNy41NzYsMjEuNjQsMjMuMzAyLDM4Ljc4NHoiLz48cGF0aCBmaWxsPSIjRkZGIiBkPSJtNDYuMTAzLDI3LjQ0NGMwLjYzNy00LjI1OC0yLjYwNS02LjU0Ny03LjAzOC04LjA3NGwxLjQzOC01Ljc2OC0zLjUxMS0wLjg3NS0xLjQsNS42MTZjLTAuOTIzLTAuMjMtMS44NzEtMC40NDctMi44MTMtMC42NjJsMS40MS01LjY1My0zLjUwOS0wLjg3NS0xLjQzOSw1Ljc2NmMtMC43NjQtMC4xNzQtMS41MTQtMC4zNDYtMi4yNDItMC41MjdsMC4wMDQtMC4wMTgtNC44NDItMS4yMDktMC45MzQsMy43NXMyLjYwNSwwLjU5NywyLjU1LDAuNjM0YzEuNDIyLDAuMzU1LDEuNjc5LDEuMjk2LDEuNjM2LDIuMDQybC0xLjYzOCw2LjU3MWMwLjA5OCwwLjAyNSwwLjIyNSwwLjA2MSwwLjM2NSwwLjExNy0wLjExNy0wLjAyOS0wLjI0Mi0wLjA2MS0wLjM3MS0wLjA5MmwtMi4yOTYsOS4yMDVjLTAuMTc0LDAuNDMyLTAuNjE1LDEuMDgtMS42MDksMC44MzQsMC4wMzUsMC4wNTEtMi41NTItMC42MzctMi41NTItMC42MzdsLTEuNzQzLDQuMDE5LDQuNTY5LDEuMTM5YzAuODUsMC4yMTMsMS42ODMsMC40MzYsMi41MDMsMC42NDZsLTEuNDUzLDUuODM0LDMuNTA3LDAuODc1LDEuNDM5LTUuNzcyYzAuOTU4LDAuMjYsMS44ODgsMC41LDIuNzk4LDAuNzI2bC0xLjQzNCw1Ljc0NSwzLjUxMSwwLjg3NSwxLjQ1My01LjgyM2M1Ljk4NywxLjEzMywxMC40ODksMC42NzYsMTIuMzg0LTQuNzM5LDEuNTI3LTQuMzYtMC4wNzYtNi44NzUtMy4yMjYtOC41MTUsMi4yOTQtMC41MjksNC4wMjItMi4wMzgsNC40ODMtNS4xNTV6bS04LjAyMiwxMS4yNDljLTEuMDg1LDQuMzYtOC40MjYsMi4wMDMtMTAuODA2LDEuNDEybDEuOTI4LTcuNzI5YzIuMzgsMC41OTQsMTAuMDEyLDEuNzcsOC44NzgsNi4zMTd6bTEuMDg2LTExLjMxMmMtMC45OSwzLjk2Ni03LjEsMS45NTEtOS4wODIsMS40NTdsMS43NDgtNy4wMWMxLjk4MiwwLjQ5NCw4LjM2NSwxLjQxNiw3LjMzNCw1LjU1M3oiLz48L2c+PC9zdmc+Cg==', 'ethereum': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGVuYWJsZS1iYWNrZ3JvdW5kPSJuZXcgMCAwIDE5MjAgMTkyMCIgdmlld0JveD0iMCAwIDE5MjAgMTkyMCI+PHBhdGggZD0ibTk1OS44IDczMC45LTUzOS44IDI0NS40IDUzOS44IDMxOS4xIDUzOS45LTMxOS4xeiIgb3BhY2l0eT0iLjYiLz48cGF0aCBkPSJtNDIwLjIgOTc2LjMgNTM5LjggMzE5LjF2LTU2NC41LTY1MC4zeiIgb3BhY2l0eT0iLjQ1Ii8+PHBhdGggZD0ibTk2MCA4MC42djY1MC4zIDU2NC41bDUzOS44LTMxOS4xeiIgb3BhY2l0eT0iLjgiLz48cGF0aCBkPSJtNDIwIDEwNzguNyA1MzkuOCA3NjAuN3YtNDQxLjh6IiBvcGFjaXR5PSIuNDUiLz48cGF0aCBkPSJtOTU5LjggMTM5Ny42djQ0MS44bDU0MC4yLTc2MC43eiIgb3BhY2l0eT0iLjgiLz48L3N2Zz4=', 'xrp': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjExIiBoZWlnaHQ9IjE4MCIgdmlld0JveD0iMCAwIDIxMSAxODAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xMzUuMDA3IDQzLjc0MTVDMTI3LjI2NSA1MS42OTY2IDExNy40MjYgNTYuMDg5OCAxMDUuNDk2IDU2LjA4OThDOTMuNTY2OCA1Ni4wODk4IDgzLjcyNzMgNTEuNjk2NiA3NS45ODUzIDQzLjc0MTVMMzQuMTI1NSAwSDAuMDA3NjM0OTdMNTcuNzc4NCA1Ny43Njc4QzcwLjU0NjkgNzAuNTM1NiA4Ny4yODkzIDc4LjY5NjYgMTA1LjUwNCA3OC42OTY2QzEyMy43MTggNzguNjk2NiAxNDAuNDYxIDcwLjUzNTYgMTUzLjIyOSA1Ny43Njc4TDIxMSAwSDE3Ni44ODJMMTM1LjAyMiA0My43NDE1SDEzNS4wMDdaTTE3Ni44NzQgMTgwSDIxMC45OTJMMTUzLjIyMiAxMjIuMjMyQzE0MC40NTMgMTA5LjQ2NCAxMjMuNzExIDEwMS4zMDMgMTA1LjQ5NiAxMDEuMzAzQzg3LjI4MTcgMTAxLjMwMyA3MC41MzkzIDEwOS40NjQgNTcuNzcwOCAxMjIuMjMyTDAgMTgwSDM0LjExNzlMNzUuOTc3NyAxMzYuMjU4QzgzLjcxOTYgMTI4LjMwMyA5My41NTkxIDEyMy45MSAxMDUuNDg5IDEyMy45MUMxMTcuNDE4IDEyMy45MSAxMjcuMjU4IDEyOC4zMDMgMTM0Ljk5OSAxMzYuMjU4TDE3Ni44NTkgMTgwSDE3Ni44NzRaIiBmaWxsPSIjMTQxNDE0Ii8+Cjwvc3ZnPgo=', 'solana': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAxIiBoZWlnaHQ9Ijg4IiB2aWV3Qm94PSIwIDAgMTAxIDg4IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBkPSJNMTAwLjQ4IDY5LjM4MTdMODMuODA2OCA4Ni44MDE1QzgzLjQ0NDQgODcuMTc5OSA4My4wMDU4IDg3LjQ4MTYgODIuNTE4NSA4Ny42ODc4QzgyLjAzMTIgODcuODk0IDgxLjUwNTUgODguMDAwMyA4MC45NzQzIDg4SDEuOTM1NjNDMS41NTg0OSA4OCAxLjE4OTU3IDg3Ljg5MjYgMC44NzQyMDIgODcuNjkxMkMwLjU1ODgyOSA4Ny40ODk3IDAuMzEwNzQgODcuMjAyOSAwLjE2MDQxNiA4Ni44NjU5QzAuMDEwMDkyMyA4Ni41MjkgLTAuMDM1OTE4MSA4Ni4xNTY2IDAuMDI4MDM4MiA4NS43OTQ1QzAuMDkxOTk0NCA4NS40MzI0IDAuMjYzMTMxIDg1LjA5NjQgMC41MjA0MjIgODQuODI3OEwxNy4yMDYxIDY3LjQwOEMxNy41Njc2IDY3LjAzMDYgMTguMDA0NyA2Ni43Mjk1IDE4LjQ5MDQgNjYuNTIzNEMxOC45NzYyIDY2LjMxNzIgMTkuNTAwMiA2Ni4yMTA0IDIwLjAzMDEgNjYuMjA5NUg5OS4wNjQ0Qzk5LjQ0MTUgNjYuMjA5NSA5OS44MTA0IDY2LjMxNjkgMTAwLjEyNiA2Ni41MTgzQzEwMC40NDEgNjYuNzE5OCAxMDAuNjg5IDY3LjAwNjcgMTAwLjg0IDY3LjM0MzZDMTAwLjk5IDY3LjY4MDYgMTAxLjAzNiA2OC4wNTI5IDEwMC45NzIgNjguNDE1QzEwMC45MDggNjguNzc3MSAxMDAuNzM3IDY5LjExMzEgMTAwLjQ4IDY5LjM4MTdaTTgzLjgwNjggMzQuMzAzMkM4My40NDQ0IDMzLjkyNDggODMuMDA1OCAzMy42MjMxIDgyLjUxODUgMzMuNDE2OUM4Mi4wMzEyIDMzLjIxMDggODEuNTA1NSAzMy4xMDQ1IDgwLjk3NDMgMzMuMTA0OEgxLjkzNTYzQzEuNTU4NDkgMzMuMTA0OCAxLjE4OTU3IDMzLjIxMjEgMC44NzQyMDIgMzMuNDEzNkMwLjU1ODgyOSAzMy42MTUxIDAuMzEwNzQgMzMuOTAxOSAwLjE2MDQxNiAzNC4yMzg4QzAuMDEwMDkyMyAzNC41NzU4IC0wLjAzNTkxODEgMzQuOTQ4MiAwLjAyODAzODIgMzUuMzEwM0MwLjA5MTk5NDQgMzUuNjcyMyAwLjI2MzEzMSAzNi4wMDgzIDAuNTIwNDIyIDM2LjI3N0wxNy4yMDYxIDUzLjY5NjhDMTcuNTY3NiA1NC4wNzQyIDE4LjAwNDcgNTQuMzc1MiAxOC40OTA0IDU0LjU4MTRDMTguOTc2MiA1NC43ODc1IDE5LjUwMDIgNTQuODk0NCAyMC4wMzAxIDU0Ljg5NTJIOTkuMDY0NEM5OS40NDE1IDU0Ljg5NTIgOTkuODEwNCA1NC43ODc5IDEwMC4xMjYgNTQuNTg2NEMxMDAuNDQxIDU0LjM4NDkgMTAwLjY4OSA1NC4wOTgxIDEwMC44NCA1My43NjEyQzEwMC45OSA1My40MjQyIDEwMS4wMzYgNTMuMDUxOCAxMDAuOTcyIDUyLjY4OTdDMTAwLjkwOCA1Mi4zMjc3IDEwMC43MzcgNTEuOTkxNyAxMDAuNDggNTEuNzIzTDgzLjgwNjggMzQuMzAzMlpNMS45MzU2MyAyMS43OTA1SDgwLjk3NDNDODEuNTA1NSAyMS43OTA3IDgyLjAzMTIgMjEuNjg0NSA4Mi41MTg1IDIxLjQ3ODNDODMuMDA1OCAyMS4yNzIxIDgzLjQ0NDQgMjAuOTcwNCA4My44MDY4IDIwLjU5MkwxMDAuNDggMy4xNzIxOUMxMDAuNzM3IDIuOTAzNTcgMTAwLjkwOCAyLjU2NzU4IDEwMC45NzIgMi4yMDU1QzEwMS4wMzYgMS44NDM0MiAxMDAuOTkgMS40NzEwMyAxMDAuODQgMS4xMzQwOEMxMDAuNjg5IDAuNzk3MTMgMTAwLjQ0MSAwLjUxMDI5NiAxMDAuMTI2IDAuMzA4ODIzQzk5LjgxMDQgMC4xMDczNDkgOTkuNDQxNSAxLjI0MDc0ZS0wNSA5OS4wNjQ0IDBMMjAuMDMwMSAwQzE5LjUwMDIgMC4wMDA4NzgzOTcgMTguOTc2MiAwLjEwNzY5OSAxOC40OTA0IDAuMzEzODQ4QzE4LjAwNDcgMC41MTk5OTggMTcuNTY3NiAwLjgyMTA4NyAxNy4yMDYxIDEuMTk4NDhMMC41MjQ3MjMgMTguNjE4M0MwLjI2NzY4MSAxOC44ODY2IDAuMDk2NjE5OCAxOS4yMjIzIDAuMDMyNTE4NSAxOS41ODM5Qy0wLjAzMTU4MjkgMTkuOTQ1NiAwLjAxNDA2MjQgMjAuMzE3NyAwLjE2Mzg1NiAyMC42NTQ1QzAuMzEzNjUgMjAuOTkxMyAwLjU2MTA4MSAyMS4yNzgxIDAuODc1ODA0IDIxLjQ3OTlDMS4xOTA1MyAyMS42ODE3IDEuNTU4ODYgMjEuNzg5NiAxLjkzNTYzIDIxLjc5MDVaIiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfMTc0XzQ0MDMpIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMTc0XzQ0MDMiIHgxPSI4LjUyNTU4IiB5MT0iOTAuMDk3MyIgeDI9Ijg4Ljk5MzMiIHkyPSItMy4wMTYyMiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBvZmZzZXQ9IjAuMDgiIHN0b3AtY29sb3I9IiM5OTQ1RkYiLz4KPHN0b3Agb2Zmc2V0PSIwLjMiIHN0b3AtY29sb3I9IiM4NzUyRjMiLz4KPHN0b3Agb2Zmc2V0PSIwLjUiIHN0b3AtY29sb3I9IiM1NDk3RDUiLz4KPHN0b3Agb2Zmc2V0PSIwLjYiIHN0b3AtY29sb3I9IiM0M0I0Q0EiLz4KPHN0b3Agb2Zmc2V0PSIwLjcyIiBzdG9wLWNvbG9yPSIjMjhFMEI5Ii8+CjxzdG9wIG9mZnNldD0iMC45NyIgc3RvcC1jb2xvcj0iIzE5RkI5QiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPgo=', 'stellar': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzIiIGZpbGw9IiNlZWYwZjYiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMyAxMykgc2NhbGUoMS41ODMpIiBkPSJNMTIuMDAzIDEuNzE2Yy0xLjM3IDAtMi43LjI3LTMuOTQ4Ljc4QTEwLjE4IDEwLjE4IDAgMCAwIDIuNjYgNy45MDFhMTAuMTM2IDEwLjEzNiAwIDAgMC0uNzk3IDMuOTU0YzAgLjI1OC4wMS41MTYuMDI3Ljc3NWExLjk0MiAxLjk0MiAwIDAgMS0xLjA1NSAxLjg4TDAgMTQuOTM0djEuOTAybDIuNDYzLTEuMjYuMDcyLS4wMzJ2LjAwNWwuNzctLjM5Ljc1OC0uMzg1LjA2Ni0uMDM5IDE0LjgwNy03LjU2IDEuNjY2LS44NDcgMy4zOTItMS43MzJWMi42OTRMMTcuNzkyIDUuODYgMy43NDQgMTMuMDI1bC0uMTA0LjA1NS0uMDE3LS4xMTVhOC4yODYgOC4yODYgMCAwIDEtLjA3MS0xLjEwNWMwLTIuMjU1Ljg4LTQuMzc3IDIuNDc0LTUuOTc3YTguNDYyIDguNDYyIDAgMCAxIDIuNzEtMS44MiA4LjUxMyA4LjUxMyAwIDAgMSAzLjItLjY1NGguMDY3YTguNDEgOC40MSAwIDAgMSA0LjA5IDEuMDU1bDEuNjI4LS44My4xMjYtLjA2NmExMC4xMSAxMC4xMSAwIDAgMC01Ljg0NS0xLjg1M3pNMjQgNy4xNDMgNS4wNDcgMTYuODA4bC0xLjY2Ni44NDdMMCAxOS4zODJ2MS45MDJsMy4yODItMS42NzEgMi45MS0xLjQ4NSAxNC4wNTgtNy4xNTMuMTA1LS4wNTUuMDE2LjExNWMuMDUuMzY5LjA3Mi43NDMuMDcyIDEuMTEgMCAyLjI1NS0uODggNC4zODMtMi40NzUgNS45NzhhOC40NjEgOC40NjEgMCAwIDEtMi43MSAxLjgyIDguMzA1IDguMzA1IDAgMCAxLTMuMi42NTRoLS4wNmMtMS40NDEgMC0yLjg2LS4zNjktNC4xMDItMS4wNjFsLS4wNjYuMDMzLTEuNjgzLjg1N2MuNTk0LjQxOCAxLjIzMi43NzYgMS45MDMgMS4wNjJhMTAuMTEgMTAuMTEgMCAwIDAgMy45NDcuNzk3IDEwLjA5IDEwLjA5IDAgMCAwIDcuMTctMi45NzUgMTAuMTM2IDEwLjEzNiAwIDAgMCAyLjk2OS03LjE4YzAtLjI1OS0uMDA1LS41MjMtLjAyNy0uNzgxYTEuOTQyIDEuOTQyIDAgMCAxIDEuMDU1LTEuODhMMjQgOS4wNDR6IiBmaWxsPSIjMDAwIi8+PC9zdmc+Cg=='};</script>
 <svg width="0" height="0" aria-hidden="true" style="position: absolute"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient></defs></svg>
 <div class="band">
   <header class="bar">
@@ -1096,7 +1155,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     <p class="fact end"><span>$100 at the start is now</span><b class="num" data-read="hundred"></b></p>
   </section>
   <section class="hero one" data-on="market" hidden>
-    <button class="back" data-go="Play">← All markets</button>
+    <nav class="markets" id="markets" aria-label="Markets"><button class="back" data-go="Play" aria-label="All markets">←<span class="words"> All markets</span></button></nav>
     <p class="fact"><span data-read="marketName"></span><b class="num" data-read="average"></b><small data-read="averageOf"></small></p>
     <p class="time"><span data-clock-label>left to bet</span><b class="num" data-clock></b><i class="left"><i data-left></i></i></p>
   </section>
@@ -1120,14 +1179,15 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
 <main class="two" data-on="market" hidden id="screen-market"></main>
 <main class="two" data-on="leaderboard" hidden id="screen-leaderboard"></main>
 <main class="two" data-on="you" hidden id="screen-you"></main>
-<script>// Nova, the Play screen: three markets, one tap, the bar that answers, the wait and the result in place.
+<script>// Nova, the Play screen: five markets, one tap, the bar that answers, the wait and the result in place.
 // The simulated game and the first bet's steps come from ../prototypes (engine.js, shell.js).
 (function () {
   const { game, short, signed, clock, price } = window.Nova;
   const S = window.Shell;
   const { $, $$, make, arrow, wait } = S;
   const SIDES = ["higher", "lower"];
-  const LOGOS = ["bitcoin", "solana", "stellar"];
+  const LOGO = { BTC: "bitcoin", ETH: "ethereum", XRP: "xrp", SOL: "solana", XLM: "stellar" };
+  const LOGOS = game.MARKETS.map((market) => LOGO[market.id]);
   const notes = {}; // a refusal or a block, kept on its button for a moment
 
   // ---- Figures whose digits roll ----
@@ -1166,6 +1226,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     setTimeout(() => $(".later")?.remove(), ms);
   };
   S.screen = "play";
+  document.body.dataset.screen = S.screen;
   S.go = (name, market) => {
     S.screen = name.toLowerCase();
     S.market = market;
@@ -1178,19 +1239,20 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
 
   // ---- Latest events: what the contract's Placed, Settled and Paid events say, newest first ----
   const feed = $("#feed");
-  // One switch per logo: with the class `no-solana` on the page, a letter takes the same place and nothing else changes.
+  // One switch per logo: with the class `no-solana` (or `no-ethereum`) on the page, a letter takes the same place and nothing else changes.
   const logo = (market) => `<span class="mark ${LOGOS[market]}"><img src="${LOGO_DATA[LOGOS[market]]}" alt=""><i aria-hidden="true">${S.name(market)[0]}</i></span>`;
   S.mark = logo;
   const who = (demo) => (demo ? "<em>demo</em>" : "<b>You</b>");
-  const sayBet = (demo, market, side, amount) => `${who(demo)} ${short(amount)} <b class="${side}">${arrow(side)} ${S.sideName(side)}</b> ${logo(market)}<span>${S.name(market)}</span>`;
+  const sayBet = (demo, market, side, amount) => `${who(demo)} ${short(amount)} <b class="${side}">${arrow(side)} ${S.sideName(side)}</b> ${logo(market)}<span class="unseen">${S.name(market)}</span>`;
   function report(html, quiet) {
     const item = make(`<li class="num">${html}</li>`);
     feed.hidden = false;
     feed.prepend(item);
     while (feed.children.length > 8) feed.lastElementChild.remove();
     if (quiet || S.calm.matches) return;
-    const width = item.getBoundingClientRect().width + 8;
-    $$("li", feed).forEach((node) => node.animate([{ transform: `translateX(${-width}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" }));
+    const down = getComputedStyle(feed).flexDirection === "column";
+    const size = (down ? item.getBoundingClientRect().height : item.getBoundingClientRect().width) + 8;
+    $$("li", feed).forEach((node) => node.animate([{ transform: down ? `translateY(${-size}px)` : `translateX(${-size}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.9,.25,1)" }));
   }
   function resetFeed() {
     feed.replaceChildren();
@@ -1240,8 +1302,13 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     const scale = 100 / Math.max(40, mine[0] + mine[1] + demo[0] + demo[1]);
     const parts = { mh: mine[0], dh: demo[0], dl: demo[1], ml: mine[1] };
     for (const [part, value] of Object.entries(parts)) $(`.${part}`, card(market)).style.width = `${value * scale}%`;
-    $(".stakes .h", card(market)).textContent = short(mine[0] + demo[0]);
-    $(".stakes .r", card(market)).textContent = short(mine[1] + demo[1]);
+    // Zero is silence: a side nobody staked on shows no figure. The bar itself is always drawn, empty when nobody
+    // staked (the operator, 20 Dec 2026). In the build a figure not read yet shows "$…", never "$0".
+    const sides = [mine[0] + demo[0], mine[1] + demo[1]];
+    $(".stakes .h", card(market)).textContent = sides[0] ? short(sides[0]) : "";
+    $(".stakes .r", card(market)).textContent = sides[1] ? short(sides[1]) : "";
+    // The key of demo bets, only while a demo stake is drawn on a bar.
+    document.body.classList.toggle("demo-drawn", game.MARKETS.some((_, one) => SIDES.some((side) => round.demo[one][side] > 0)));
     SIDES.forEach((side, index) => {
       const node = button(market, side);
       const holder = node.parentElement;
@@ -1330,7 +1397,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
           ride.parentElement.classList.add("wide");
           ride.classList.remove("paying");
           ride.classList.add("over");
-          $(".moves", ride).textContent = from === null || to === null ? "" : `${price(from, market)} → ${price(to, market)} ${to > from ? "↑" : to < from ? "↓" : "="}`;
+          $(".moves", ride).innerHTML = from === null || to === null ? "" : `<span class="from">${price(from, market)} → </span><span class="to">${price(to, market)} </span>${to > from ? "↑" : to < from ? "↓" : "="}`;
           await wait(750);
           $(".what", ride).textContent = equal ? `${results[0].why}, ${short(paid)} back` : signed(net);
           if (equal) { ride.classList.add("refund"); $(".moves", ride).textContent = results[0].why === "Equal" ? price(to, market) : to && from ? `${to > from ? "+" : "−"}${(Math.abs(to - from) / from * 100).toFixed(1)}%` : ""; }
@@ -1351,7 +1418,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
           S.held.balance -= paid;
           if (net > 0) { S.bump($(".purse"), "paid"); S.buzz(20); }
         } else await wait(350);
-        report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span>${S.name(market)}</span>`);
+        // Your result is on its card and in your balance; the latest events carry it only when the card could not show it.
+        if (!ride) report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span class="unseen">${S.name(market)}</span>`);
       }
       sayHouse();
     });
@@ -1399,7 +1467,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     if (!detail || detail.market === undefined) return;
     drawCard(detail.market);
     const meter = $(".meter", card(detail.market));
-    if (type === "confirmed") report(sayBet(false, detail.market, detail.side, detail.amount));
     if (type === "bet") {
       S.bump(meter, "hit");
       S.fly(chip(detail.taps[detail.taps.length - 1]), $(".purse b").getBoundingClientRect(), $(detail.side === "higher" ? ".mh" : ".ml", meter).getBoundingClientRect(), { ms: 340, lift: 0, end: 0.4 });
@@ -1410,8 +1477,9 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       S.fly(chip(detail.amount), from.getBoundingClientRect(), $(".purse b").getBoundingClientRect(), { ms: 480 }).then(() => S.bump($(".purse b")));
     }
   });
-  // No footer. The Stellar Development Foundation's brand policy asks this sentence for the Stellar logo on a card: once, last in this sheet.
-  $("#help").append(Object.assign(document.createElement("p"), { className: "notice", textContent: "This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation." }));
+  // No footer. What the marks require, once, last in this sheet: the Stellar Development Foundation's brand policy asks this
+  // sentence for the Stellar logo; ethereum.org licenses its files under CC BY 4.0, which asks for a credit.
+  $("#help").append(make(`<p class="notice">This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.</p>`), make(`<p class="notice">Ethereum logo from <a href="https://ethereum.org/assets/">ethereum.org</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>`));
 })();
 </script>
 <script>// Nova, the House, You, one market and Leaderboard screens. Every figure has a source in the contract; the comments name it.
@@ -1544,7 +1612,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     const back = history.filter((one) => one.equal).length;
     read("net", signed(net));
     plain("count", history.length ? `${won} won, ${history.length - won - back} lost${back ? `, ${back} back` : ""}` : "No result yet");
-    const flying = state.rounds.filter((round) => !round.settled).flatMap((round) => [0, 1, 2].flatMap((market) => ["higher", "lower"].map((side) => ({ round, market, side, stake: game.stakeOf(round, market, side, "placed") })))).filter((one) => one.stake); // account.bets_open
+    const flying = state.rounds.filter((round) => !round.settled).flatMap((round) => game.MARKETS.flatMap((_, market) => ["higher", "lower"].map((side) => ({ round, market, side, stake: game.stakeOf(round, market, side, "placed") })))).filter((one) => one.stake); // account.bets_open
     read("inPlay", money(flying.reduce((sum, one) => sum + one.stake, 0)));
     plain("inPlayCount", `${flying.length} bet${flying.length === 1 ? "" : "s"}`);
     read("share", money(share()));
@@ -1584,9 +1652,12 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     (here ? $("#market-card") : $("main[data-on=play]")).append($("#dock"));
   }
 
+  // From one market to the next without going back: the five, in the order of Play, the one shown in white.
+  $("#markets").append(...game.MARKETS.map((one, index) => S.make(`<button class="pick" data-go="Market" data-of="${index}">${S.mark(index)}<span class="name">${one.name}</span></button>`)));
   function drawMarket() {
     const { state } = game;
     const { market } = S;
+    $$("#markets .pick").forEach((node) => { const on = Number(node.dataset.of) === market; node.classList.toggle("on", on); if (on) node.setAttribute("aria-current", "page"); else node.removeAttribute("aria-current"); });
     const series = state.prices[market]; // the oracle's last 13 records
     const last = Math.floor(state.now / game.STEP) * game.STEP;
     const time = (index) => last - (series.length - 1 - index) * game.STEP;

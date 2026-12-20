@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="screens.css">
 <script src="../mockups/example-prices.js"></script>
+<script>window.NOVA_MARKET_IDS = ["XLM", "BTC", "ETH", "XRP", "SOL"]; // the order of the cards: Stellar first (the operator, 20 Dec 2026), then what is played most</script>
 <script src="../prototypes/engine.js"></script>
 <script src="../prototypes/shell.js"></script>
 </head>
@@ -35,7 +36,7 @@
     <p class="fact end"><span>$100 at the start is now</span><b class="num" data-read="hundred"></b></p>
   </section>
   <section class="hero one" data-on="market" hidden>
-    <button class="back" data-go="Play">← All markets</button>
+    <nav class="markets" id="markets" aria-label="Markets"><button class="back" data-go="Play" aria-label="All markets">←<span class="words"> All markets</span></button></nav>
     <p class="fact"><span data-read="marketName"></span><b class="num" data-read="average"></b><small data-read="averageOf"></small></p>
     <p class="time"><span data-clock-label>left to bet</span><b class="num" data-clock></b><i class="left"><i data-left></i></i></p>
   </section>
