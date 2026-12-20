@@ -289,6 +289,8 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 .back { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -8px; font-size: 15px; font-weight: 640; color: inherit; text-decoration: none; }
 /* The present pages, inside the new shell: under the band, not pulled up into it. */
 
+.sheet .notice { font-size: 13px; color: var(--soft); }
+
 @media (min-width: 900px) {
   .fact b { font-size: 40px; } .fact small { font-size: 14px; }
   .hero.one { grid-template-columns: 1fr auto; padding-top: 14px; row-gap: 4px; }

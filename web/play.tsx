@@ -929,6 +929,8 @@ export function Help({ house, close }: { house: House; close: () => void }) {
       <form method="dialog">
         <button className="go">Got it</button>
       </form>
+      {/* Required by the Stellar Development Foundation's brand policy for the Stellar logo on a card, in its words. */}
+      <p className="notice">This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.</p>
     </dialog>
   );
 }
