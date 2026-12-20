@@ -278,3 +278,19 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 .pick .name { display: none; } .pick.on { background: #fff; color: var(--ink); } .pick:active { transform: scale(.94); }
 @media (max-width: 389px) { .markets .back { min-width: 44px; } .markets .back .words { display: none; } }
 @media (min-width: 900px) { .markets { gap: 6px; } .markets .back { margin-right: 6px; } .pick { padding-right: 16px; } .pick .name { display: inline; } .pick:hover:not(.on) { background: rgb(255 255 255 / .24); } }
+
+/* ---- A card too narrow for its name and its price on one line: from 900 px, when the card's content box is under 300 px
+   (with five markets, a window of 900 to about 1180 px, and 1188 to about 1212 px where the larger drawing starts). The price
+   goes under the name, in the same 44 px, so the longest name with the longest price a market can show fits from a
+   card of 200 px. Whatever the top line holds, the card's track never grows past the card: the stake bar and the
+   buttons stay inside at every width. ---- */
+.card { container: card / inline-size; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  @container card (max-width: 299px) {
+    .top { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 1px; align-content: center; }
+    .top .mark { --m: 36px; grid-row: 1 / 3; }
+    .top h2 { font-size: 19px; line-height: 1.15; white-space: nowrap; }
+    .top h2 button { position: relative; min-height: 0; margin: 0; } .top h2 button::after { content: ""; position: absolute; inset: -11px -6px; }
+    .top .price { grid-column: 2; margin: 0; font-size: 14px; line-height: 1.15; }
+  }
+}
