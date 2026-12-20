@@ -294,3 +294,24 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
     .top .price { grid-column: 2; margin: 0; font-size: 14px; line-height: 1.15; }
   }
 }
+
+/* ---- A strip in a narrow place: its words are never cut (found from the build's shots, 20 Dec 2026). A strip's two
+   parts share one line when they fit, and the second goes under the first when they do not: the words decide, not a
+   width. When two lines are still too narrow, these give way in this order: a refund's figure, a result's start price,
+   a refund's reason, a result's prices; the amount and the stake always stay. Beside a result, a strip keeps at least
+   62 px, enough for "Checking" on two lines. ---- */
+.ride { flex-wrap: wrap; align-content: center; row-gap: 1px; line-height: 1.05; }
+.way:has(.wide) .place:not(.wide) { flex: 0 0 max(24%, 62px); }
+@media (min-width: 900px) { @container (max-width: 229px) { .ride.over { padding: 0 10px; } } }
+@container (max-width: 229px) { .ride.over .moves { font-size: 12px; } .ride.refund .moves { display: none; } .ride.refund .what { white-space: normal; font-size: 13px; } .ride.refund .what > span { white-space: nowrap; } }
+@container (max-width: 179px) { .ride .from { display: none; } }
+@container (max-width: 129px) { .ride .why { display: none; } }
+@container (max-width: 119px) { .ride.won:not(.refund) .what, .ride.lost:not(.refund) .what { font-size: 17px; } }
+@container (max-width: 95px) { .ride.over { padding: 0 4px; } .ride.over .moves { display: none; } .ride.won:not(.refund) .what, .ride.lost:not(.refund) .what { font-size: 14px; } .ride.refund .what { font-size: 12px; } }
+@container (max-width: 89px) { .ride { padding: 0 6px; } .ride:not(.over) .what, .ride:not(.over) .moves { font-size: 12px; } }
+@container (max-width: 79px) { .ride { padding: 0 4px; } .ride:not(.over) .what, .ride:not(.over) .moves { font-size: 11px; } }
+@container (max-width: 69px) { .ride .what { white-space: normal; } .ride .what b { white-space: nowrap; } } /* a stake on both sides, one side a line */
+
+/* The checking note, from 900 px in a window under 720 px high, would cut "A win pays" in half for up to two
+   minutes. No bet can be made until the check ends, so that line steps aside meanwhile. */
+@media (min-width: 900px) and (max-height: 719px) { body.checking .dock > p { visibility: hidden; } }

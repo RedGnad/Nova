@@ -218,7 +218,7 @@
           ride.classList.add("over");
           $(".moves", ride).innerHTML = from === null || to === null ? "" : `<span class="from">${price(from, market)} → </span><span class="to">${price(to, market)} </span>${to > from ? "↑" : to < from ? "↓" : "="}`;
           await wait(750);
-          $(".what", ride).textContent = equal ? `${results[0].why}, ${short(paid)} back` : signed(net);
+          $(".what", ride).innerHTML = equal ? `<span class="why">${results[0].why},</span> <span>${short(paid)} back</span>` : signed(net); // the reason gives way first in a narrow strip
           if (equal) { ride.classList.add("refund"); $(".moves", ride).textContent = results[0].why === "Equal" ? price(to, market) : to && from ? `${to > from ? "+" : "−"}${(Math.abs(to - from) / from * 100).toFixed(1)}%` : ""; }
           ride.classList.add(net > 0 ? "won" : "lost");
           S.say(`${S.name(market)}: ${equal ? `${results[0].why}, stake back` : signed(net)}.`);
