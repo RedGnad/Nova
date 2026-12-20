@@ -1,6 +1,6 @@
 #![no_std]
-//! Nova, second version: bets on whether bitcoin, Solana and XLM will be higher or lower, against one house that
-//! anyone can put test dollars in, settled by an oracle.
+//! Nova, second version: bets on whether up to five markets will be higher or lower (on testnet XLM, bitcoin, ether,
+//! XRP and Solana), against one house that anyone can put test dollars in, settled by an oracle.
 //!
 //! A time is named by the moment its bets close, T0, and holds one round per market. With a step of five minutes:
 //! bets are taken from T0 - step to T0, the start price is the oracle's record of T0 + step, the final price its

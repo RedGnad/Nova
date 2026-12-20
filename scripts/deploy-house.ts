@@ -1,5 +1,5 @@
 /**
- * Puts Nova's second contract on testnet with the operator's key: three markets, one house. Seeds the house with
+ * Puts Nova's second contract on testnet with the operator's key: five markets, one house. Seeds the house with
  * the operator's 300,000 test dollars, opens the demo accounts and tops them up, and writes the addresses in
  * networks/testnet.json. The demo accounts' bets are signed by `demoRunner` in that file: the live server's own
  * account, so that no new key is needed.

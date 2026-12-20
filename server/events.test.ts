@@ -12,8 +12,11 @@ const STEP = 300;
 const HOUSE = StrKey.encodeContract(Buffer.alloc(32, 1));
 const PLAYER = StrKey.encodeContract(Buffer.alloc(32, 2));
 const DEMO = StrKey.encodeContract(Buffer.alloc(32, 3));
-/** A win pays 1.7 times the stake. */
-const config = { terms: { step: BigInt(STEP), payout_bps: 17_000n }, markets: ["BTC", "SOL", "XLM"] } as unknown as HouseConfig;
+/** A win pays 1.7 times the stake. Five markets, in the order of a new contract. */
+const config = {
+  terms: { step: BigInt(STEP), payout_bps: 17_000n },
+  markets: ["XLM", "BTC", "ETH", "XRP", "SOL"],
+} as unknown as HouseConfig;
 /** The round open now. */
 const OPEN = Math.floor(Date.now() / 1000 / STEP) * STEP + STEP;
 
@@ -149,19 +152,40 @@ test("a real gap starts over: nothing read twice, and nothing said complete unti
   assert.deepEqual(roundOf(feed).all[0], [String(5 * 10_000_000), "0"]);
 });
 
-test("a refund in the latest line gives the stake that came back, a win its net", async () => {
+test("a refund in the latest line gives the stake that came back, a win its net, a loss its stake", async () => {
   const network = new StandIn();
   network.events = [
     placed(PLAYER, 990, 10, 0, 0),
     placed(PLAYER, 991, 4, 1, 1),
-    settled(996, [Outcome.Refunded, Outcome.Lower, Outcome.Higher]),
-    paid(PLAYER, 997, [10, 0, 0], [0, 4, 0]),
+    placed(PLAYER, 992, 2, 3, 0),
+    placed(PLAYER, 993, 5, 4, 1),
+    // XLM refunded, bitcoin and XRP and Solana down, ether up with no stake on it.
+    settled(996, [Outcome.Refunded, Outcome.Lower, Outcome.Higher, Outcome.Lower, Outcome.Lower]),
+    paid(PLAYER, 997, [10, 0, 0, 2, 0], [0, 4, 0, 0, 5]),
   ];
   const feed = feedOn(network);
   await feed.read();
   const lines = feed.view().latest.flatMap((event) => (event.kind === "paid" ? [[event.market, event.back, event.returned, event.net]] : []));
   assert.deepEqual(lines, [
+    [4, false, String(units(8.5)), String(units(3.5))],
+    [3, false, "0", String(units(-2))],
     [1, false, String(units(6.8)), String(units(2.8))],
     [0, true, String(units(10)), "0"],
   ]);
+});
+
+test("each stake is summed on its own market, the fifth included", async () => {
+  const network = new StandIn();
+  network.events = [placed(PLAYER, 990, 10, 4, 0), placed(DEMO, 991, 5, 3, 1), placed(PLAYER, 992, 2, 2, 0)];
+  const feed = feedOn(network);
+  await feed.read();
+  const round = roundOf(feed);
+  assert.deepEqual(round.all, [
+    ["0", "0"],
+    ["0", "0"],
+    [String(2 * 10_000_000), "0"],
+    ["0", String(5 * 10_000_000)],
+    [String(10 * 10_000_000), "0"],
+  ]);
+  assert.deepEqual(round.demo, [["0", "0"], ["0", "0"], ["0", "0"], ["0", String(5 * 10_000_000)], ["0", "0"]]);
 });

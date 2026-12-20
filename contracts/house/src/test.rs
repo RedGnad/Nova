@@ -13,7 +13,7 @@ use super::*;
 use crate::types::{CarriedOut, Collected, Key};
 use soroban_sdk::testutils::storage::Persistent as _;
 use soroban_sdk::testutils::{Address as _, Deployer as _, EnvTestConfig, Events as _, Ledger};
-use soroban_sdk::{symbol_short, vec, Env};
+use soroban_sdk::{vec, Env, Symbol, Vec};
 use std::vec::Vec as StdVec;
 
 const STEP: u64 = 300;
@@ -21,9 +21,13 @@ const STEP: u64 = 300;
 const T0: u64 = 1_800_000_000;
 const SEED: i128 = 300_000 * DOLLAR;
 const WELCOME: i128 = 100 * DOLLAR;
+/// The markets of the contracts made before five: the public one of 16 Dec 2026 and the proof contract.
+const THREE: [&str; 3] = ["BTC", "SOL", "XLM"];
 const BTC: u32 = 0;
 const SOL: u32 = 1;
 const XLM: u32 = 2;
+/// The markets of a new contract, in the order (20 Dec 2026): Stellar first.
+const FIVE: [&str; 5] = ["XLM", "BTC", "ETH", "XRP", "SOL"];
 
 /// An oracle whose records the test writes, one series per asset.
 mod fake_oracle {
@@ -75,13 +79,20 @@ impl Table<'_> {
     }
 
     fn with_terms(terms: Terms) -> Self {
+        Table::with_markets(&THREE, terms)
+    }
+
+    fn with_markets(names: &[&str], terms: Terms) -> Self {
         let env = Env::new_with_config(EnvTestConfig { capture_snapshot_at_drop: false });
         env.mock_all_auths();
         env.ledger().set_timestamp(T0 - STEP);
         let oracle = env.register(FakeOracle, ());
         let operator = Address::generate(&env);
         let runner = Address::generate(&env);
-        let markets = vec![&env, symbol_short!("BTC"), symbol_short!("SOL"), symbol_short!("XLM")];
+        let mut markets = Vec::new(&env);
+        for name in names {
+            markets.push_back(Symbol::new(&env, name));
+        }
         let house = env.register(House, (operator.clone(), runner.clone(), oracle.clone(), markets, terms));
         Table {
             house: HouseClient::new(&env, &house),
@@ -96,6 +107,18 @@ impl Table<'_> {
         let table = Table::new();
         table.house.seed(&SEED);
         table
+    }
+
+    /// A house of the five markets of a new contract, seeded.
+    fn five() -> Self {
+        let table = Table::with_markets(&FIVE, terms());
+        table.house.seed(&SEED);
+        table
+    }
+
+    /// The index of a market in this house's list.
+    fn market(&self, name: &str) -> u32 {
+        self.house.config().markets.first_index_of(Symbol::new(&self.env, name)).unwrap()
     }
 
     fn at(&self, time: u64) {
@@ -125,7 +148,8 @@ impl Table<'_> {
 
     /// Writes the start and final records of each market of a time and moves to the moment it can be settled.
     /// Outside the move-limit tests, prices move by less than 10 %.
-    fn play_out(&self, time: u64, prices: [(i128, i128); 3]) {
+    fn play_out<const N: usize>(&self, time: u64, prices: [(i128, i128); N]) {
+        assert_eq!(N as u32, self.house.config().markets.len());
         for (market, (start, last)) in prices.iter().enumerate() {
             self.record(market as u32, time + STEP, *start);
             self.record(market as u32, time + 2 * STEP, *last);
@@ -378,6 +402,122 @@ fn a_seat_counts_each_market_it_bet_on_by_what_came_back() {
     assert_eq!((view.staked, view.returned, view.balance), (6 * DOLLAR, 340 * CENT, 9_740 * CENT));
     let totals = t.house.totals();
     assert_eq!((totals.bets, totals.staked, totals.players_net), (3, 6 * DOLLAR, -260 * CENT));
+}
+
+// ---- Five markets, as a new contract holds them ----
+
+#[test]
+fn a_house_takes_five_markets_and_refuses_six() {
+    let t = Table::five();
+    assert_eq!(t.house.config().markets.len(), 5);
+    assert_eq!((t.market("XLM"), t.market("BTC"), t.market("SOL")), (0, 1, 4));
+    let six = ["XLM", "BTC", "ETH", "XRP", "SOL", "ADA"];
+    let refused = std::panic::catch_unwind(|| Table::with_markets(&six, terms()));
+    assert!(refused.is_err());
+}
+
+#[test]
+fn one_call_settles_the_five_markets_of_a_time() {
+    let t = Table::five();
+    let players: StdVec<Address> = (0..5).map(|_| t.player()).collect();
+    // One player on each market: XLM Higher, bitcoin Lower, ether Lower, XRP Higher, Solana Higher.
+    let sides = [Side::Higher, Side::Lower, Side::Lower, Side::Higher, Side::Higher];
+    for (market, (player, side)) in players.iter().zip(sides).enumerate() {
+        t.house.bet(player, &T0, &(market as u32), &side, &(10 * DOLLAR));
+    }
+    let money = t.house.house().money;
+
+    // XLM and bitcoin rise, ether falls, XRP stays equal, Solana falls.
+    t.play_out(T0, [(100, 101), (100, 101), (100, 99), (7, 7), (100, 99)]);
+    let outcomes = t.house.settle(&T0);
+    let decided = vec![&t.env, Outcome::Higher, Outcome::Higher, Outcome::Lower, Outcome::Refunded, Outcome::Lower];
+    assert_eq!(outcomes, decided);
+    // Every seat is paid in that same call.
+    assert_eq!(t.house.time(&T0).unwrap().paid, 5);
+    let balances: StdVec<i128> = players.iter().map(|player| t.balance(player)).collect();
+    assert_eq!(balances, [107, 90, 107, 100, 90].map(|dollars| dollars * DOLLAR));
+    // The house paid 7 twice and kept 10 twice: 6 more, its shares worth that much more.
+    assert_eq!(t.house.house().money, money + 6 * DOLLAR);
+    let time = t.house.time(&T0).unwrap();
+    assert_eq!(time.house_result, 6 * DOLLAR);
+    assert_eq!(time.value, (SEED + 6 * DOLLAR) * VALUE_ONE / SEED);
+    check(&t);
+}
+
+#[test]
+fn a_side_closes_at_its_fifth_of_the_cap_and_the_four_other_markets_stay_open() {
+    let t = Table::five();
+    let eth = t.market("ETH");
+    let players: StdVec<Address> = (0..10).map(|_| t.player()).collect();
+    for player in &players[..8] {
+        t.house.bet(player, &T0, &eth, &Side::Higher, &(50 * DOLLAR));
+    }
+    // 0.5 % of 300,000 split between five markets: 300 per market, where three markets had 500.
+    assert_eq!(t.house.time(&T0).unwrap().cap, 300 * DOLLAR);
+    // 400 on Higher can cost 280 beyond the stakes; 450 would cost 315.
+    assert_eq!(t.house.try_bet(&players[8], &T0, &eth, &Side::Higher, &(50 * DOLLAR)), Err(Ok(Error::SideFull)));
+    // The four other markets are not touched by it.
+    for market in (0..5).filter(|market| *market != eth) {
+        t.house.bet(&players[8], &T0, &market, &Side::Higher, &(10 * DOLLAR));
+    }
+    // A bet on the other side makes room: 450 against 50 can cost 265.
+    t.house.bet(&players[9], &T0, &eth, &Side::Lower, &(50 * DOLLAR));
+    t.house.bet(&players[9], &T0, &eth, &Side::Higher, &(50 * DOLLAR));
+    check(&t);
+}
+
+#[test]
+fn a_market_of_five_without_a_record_waits_then_refunds_alone_and_the_four_others_pay() {
+    let t = Table::five();
+    let (a, b) = (t.player(), t.player());
+    let sol = t.market("SOL");
+    // One seat on all five markets, and a bet on Solana alone.
+    for market in 0..5 {
+        t.house.bet(&a, &T0, &market, &Side::Higher, &(10 * DOLLAR));
+    }
+    t.house.bet(&b, &T0, &sol, &Side::Lower, &(10 * DOLLAR));
+    let money = t.house.house().money;
+
+    // XLM, bitcoin and XRP rise, ether falls; Solana's final record is not there.
+    t.play_out(T0, [(100, 101), (100, 101), (100, 99), (100, 101), (100, 99)]);
+    t.record(sol, T0 + 2 * STEP, 0);
+    assert_eq!(t.house.try_settle(&T0), Err(Ok(Error::PriceNotReady)));
+    t.at(T0 + 2 * STEP + 6 * STEP - 1);
+    assert_eq!(t.house.try_settle(&T0), Err(Ok(Error::PriceNotReady)));
+    t.at(T0 + 2 * STEP + 6 * STEP);
+    let outcomes = t.house.settle(&T0);
+    let decided = vec![&t.env, Outcome::Higher, Outcome::Higher, Outcome::Lower, Outcome::Higher, Outcome::Refunded];
+    assert_eq!(outcomes, decided);
+
+    // Three wins of 17, a loss, and the stake back on Solana: 61 for 50 staked.
+    let view = t.view(&a);
+    assert_eq!((view.bets, view.won, view.lost, view.back), (5, 3, 1, 1));
+    assert_eq!((view.staked, view.returned, view.balance), (50 * DOLLAR, 61 * DOLLAR, 111 * DOLLAR));
+    assert_eq!(t.balance(&b), 100 * DOLLAR);
+    assert_eq!(t.house.house().money, money - 11 * DOLLAR);
+    // Solana keeps its start record, so that anyone can see why it was refunded.
+    let round = t.house.time(&T0).unwrap().rounds.get(sol).unwrap();
+    assert_eq!((round.start_price, round.final_price), (100, 0));
+    check(&t);
+}
+
+#[test]
+fn a_move_past_the_limit_on_one_of_five_markets_refunds_it_alone_at_once() {
+    let t = Table::five();
+    let a = t.player();
+    for market in 0..5 {
+        t.house.bet(&a, &T0, &market, &Side::Higher, &(10 * DOLLAR));
+    }
+    // XRP ends one unit past 10 % up; the four others move little and are decided at once.
+    let jump = PRICE * 11 / 10 + 1;
+    t.play_out(T0, [(PRICE, PRICE + 1), (PRICE, PRICE - 1), (PRICE, PRICE + 1), (PRICE, jump), (PRICE, PRICE + 1)]);
+    let outcomes = t.house.settle(&T0);
+    let decided = vec![&t.env, Outcome::Higher, Outcome::Lower, Outcome::Higher, Outcome::Refunded, Outcome::Higher];
+    assert_eq!(outcomes, decided);
+    let view = t.view(&a);
+    assert_eq!((view.bets, view.won, view.lost, view.back), (5, 3, 1, 1));
+    assert_eq!(view.balance, 111 * DOLLAR);
+    check(&t);
 }
 
 // ---- Deposits and withdrawals ----
@@ -766,12 +906,13 @@ fn each_call_of_an_account_keeps_the_contract_and_the_account_for_thirty_days() 
 
 // ---- Random play ----
 
-/// Thousands of random bets on three markets, deposits, withdrawals, top-ups, pauses, settlements in any order and
-/// oracle failures. After every step the six rules hold.
+/// Thousands of random bets on three markets and on five, deposits, withdrawals, top-ups, pauses, settlements in any
+/// order and oracle failures. After every step the six rules hold.
 #[test]
 fn the_rules_hold_over_random_play() {
-    let mut seen = [0u32; 7];
-    for seed in 1..=8u64 {
+    // What happened on three markets, then on five.
+    let mut seen = [[0u32; 7]; 2];
+    for seed in 1..=14u64 {
         let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let mut random = move |below: u64| {
             state ^= state << 13;
@@ -779,7 +920,10 @@ fn the_rules_hold_over_random_play() {
             state ^= state << 17;
             state % below
         };
-        let t = Table::new();
+        // Seeds 9 to 14 play the five markets of a new contract, the others the three of the contracts before it.
+        let five = seed > 8;
+        let t = if five { Table::with_markets(&FIVE, terms()) } else { Table::new() };
+        let markets = t.house.config().markets.len();
         t.env.cost_estimate().budget().reset_unlimited();
         // Even seeds play with a house so small that its limits are often reached.
         t.house.seed(&(if seed % 2 == 0 { 2_000 * DOLLAR } else { SEED }));
@@ -803,7 +947,7 @@ fn the_rules_hold_over_random_play() {
                     let who = &crowd[random(crowd.len() as u64) as usize];
                     let side = if random(100) < 70 { Side::Higher } else { Side::Lower };
                     let amount = (100 + random(4_901) as i128) * CENT;
-                    match t.house.try_bet(who, &open, &(random(3) as u32), &side, &amount) {
+                    match t.house.try_bet(who, &open, &(random(markets as u64) as u32), &side, &amount) {
                         Ok(Ok(())) => bets += 1,
                         Err(Ok(Error::SideFull)) => full += 1,
                         _ => {}
@@ -843,7 +987,7 @@ fn the_rules_hold_over_random_play() {
                     // The oracle writes the records due by now, sometimes missing one market.
                     while written + STEP <= now {
                         written += STEP;
-                        for market in 0..3 {
+                        for market in 0..markets {
                             if random(10) > 0 {
                                 // Now and then a record jumps to the edge of the limit, on either side of it.
                                 let price = if random(25) == 0 {
@@ -892,18 +1036,24 @@ fn the_rules_hold_over_random_play() {
         assert_eq!((house.owed, house.stakes, house.at_risk, house.pending_in, house.pending_out), (0, 0, 0, 0, 0));
         assert_eq!(totals.house_result + totals.players_net + totals.demo_net, 0);
         std::println!(
-            "seed {seed}: {bets} bets, {full} refused at the cap, {waited} deposits waited, {immediate} at once, \
-             {withdrawals} withdrawals, {settled} times settled in play, {jumps} rounds refunded for a jump, worst drop {} ppm",
+            "seed {seed}, {markets} markets: {bets} bets, {full} refused at the cap, {waited} deposits waited, \
+             {immediate} at once, {withdrawals} withdrawals, {settled} times settled in play, {jumps} rounds refunded \
+             for a jump, worst drop {} ppm",
             totals.worst_drop_ppm
         );
-        for (total, count) in seen.iter_mut().zip([bets, full, waited, immediate, withdrawals, settled, jumps]) {
+        let counts = [bets, full, waited, immediate, withdrawals, settled, jumps];
+        for (total, count) in seen[usize::from(five)].iter_mut().zip(counts) {
             *total += count;
         }
     }
-    // Every kind of step happened, many times: the rules were not checked on refusals alone.
-    let [bets, full, waited, immediate, withdrawals, settled, jumps] = seen;
+    // Every kind of step happened, many times, on three markets and on five: the rules were not checked on refusals
+    // alone.
+    let [bets, full, waited, immediate, withdrawals, settled, jumps] = seen[0];
     assert!(bets > 2_000 && full > 20 && waited > 100 && immediate > 3 && withdrawals > 100 && settled > 300);
     assert!(jumps > 20, "only {jumps} rounds were refunded for a jump");
+    let [bets, full, waited, _, withdrawals, settled, jumps] = seen[1];
+    assert!(bets > 600 && full > 5 && waited > 25 && withdrawals > 25 && settled > 75, "five markets: {:?}", seen[1]);
+    assert!(jumps > 5, "only {jumps} rounds of five markets were refunded for a jump");
 }
 
 /// Settles a time and pays all of it, checking rule 4 (each seat once), rule 6 (the cap per market) and the move

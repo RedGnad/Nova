@@ -88,7 +88,7 @@ const network = await timed("Putting the contracts on it", async (): Promise<Net
     Address.fromString(payer.publicKey()).toScVal(),
     nativeToScVal(STEP_SECONDS, { type: "u64" }),
   ]);
-  // Three markets and a house, whose demo accounts this machine's server plays.
+  // Five markets and a house, whose demo accounts this machine's server plays.
   const { house, demoAccounts } = await openHouse(deployer, { oracle, step: STEP_SECONDS, demoRunner: payer.publicKey() }, () => {});
   await openKitDeployer();
   return {

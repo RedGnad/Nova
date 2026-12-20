@@ -15,7 +15,7 @@ export interface Network {
   accountWasmHash: string;
   webauthnVerifier: string;
   ed25519Verifier: string;
-  /** Nova's contract: three markets and the house. */
+  /** Nova's contract: its markets and the house. */
   house: string;
   /** The demo accounts run by Nova, and the address that signs their bets. */
   demoAccounts: string[];

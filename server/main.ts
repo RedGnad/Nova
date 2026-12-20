@@ -43,7 +43,7 @@ const config = await untilAnswered(() => readHouseConfig(server, target));
 const step = Number(config.terms.step);
 feed = new EventFeed(server, target, config);
 void feed.run();
-if (network.madeUpPrices) startFeed(network, payer, step);
+if (network.madeUpPrices) startFeed(network, payer, step, config.markets);
 const keeper = houseKeeper(step);
 for (;;) {
   await keeper.run().catch((error: Error) => console.error("Keeper:", error.message.slice(0, 300)));
@@ -67,7 +67,7 @@ function houseKeeper(step: number): HouseKeeper {
   const runs = accountPayer !== null && payerKey?.publicKey() === network.demoRunner;
   const demo = runs ? { payer: accountPayer, accounts: network.demoAccounts } : null;
   console.log(`  Contract kept${demo ? `, with ${demo.accounts.length} demo accounts played` : ""}`);
-  return new HouseKeeper(server, target, payer, step, demo);
+  return new HouseKeeper(server, target, payer, step, config.markets, demo);
 }
 
 function visitorOf(incoming: IncomingMessage): string {

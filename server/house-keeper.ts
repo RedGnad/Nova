@@ -12,7 +12,6 @@ import {
   DOLLAR,
   HouseError,
   type HouseNetwork,
-  MARKETS,
   payCall,
   readRequests,
   readTimes,
@@ -44,6 +43,20 @@ const demoMargin = (step: number) => Math.min(60, step / 3);
 const DEMO_OPENING = 10;
 const DEMO_STAKES = [1n, 2n, 5n, 10n].map((dollars) => dollars * DOLLAR);
 
+/**
+ * One demo bet: a market of the contract's own list, a side and a stake, from a source of numbers in [0, 1). The
+ * list is the served contract's, so a server built for five markets bets only on the three of an older contract.
+ */
+export function demoBet(
+  markets: readonly string[],
+  random: () => number,
+): { market: number; name: string; side: Side; stake: bigint } {
+  const market = Math.min(markets.length - 1, Math.floor(random() * markets.length));
+  const side = random() < 0.5 ? Side.Higher : Side.Lower;
+  const stake = DEMO_STAKES[Math.min(DEMO_STAKES.length - 1, Math.floor(random() * DEMO_STAKES.length))]!;
+  return { market, name: markets[market]!, side, stake };
+}
+
 export class HouseKeeper {
   /** Requests seen and not yet collected: account and the time each waits for. */
   private readonly asked = new Map<string, number>();
@@ -57,6 +70,8 @@ export class HouseKeeper {
     private readonly network: HouseNetwork,
     private readonly payer: Payer,
     private readonly step: number,
+    /** The served contract's markets, from its config: their place is their index. */
+    private readonly markets: readonly string[],
     /**
      * Set only where the key that signs demo bets is at hand: our own server. `payer` is the one queue of that key: its
      * account, as the transaction's source, is the demo bets' signature, so they never go through the hosted relay.
@@ -142,15 +157,13 @@ export class HouseKeeper {
     this.demoTime = open;
     for (const account of this.demo.accounts) {
       if (Math.random() > DEMO_CHANCE) continue;
-      const market = Math.floor(Math.random() * 3);
-      const side = Math.random() < 0.5 ? Side.Higher : Side.Lower;
-      const stake = DEMO_STAKES[Math.floor(Math.random() * DEMO_STAKES.length)]!;
+      const { market, name, side, stake } = demoBet(this.markets, Math.random);
       const func = betCall(this.network, account, open, market, side, stake);
       for (let attempt = 1; ; attempt += 1) {
         try {
           const hash = await this.demo.payer.submit({ func, auth: [] });
           await confirm(this.server, hash);
-          console.log(`Demo bet of ${account.slice(0, 8)}, ${MARKETS[market]} ${side === Side.Higher ? "Higher" : "Lower"} ${stake / DOLLAR}: ${hash}`);
+          console.log(`Demo bet of ${account.slice(0, 8)}, ${name} ${side === Side.Higher ? "Higher" : "Lower"} ${stake / DOLLAR}: ${hash}`);
           break;
         } catch (error) {
           // A failed transaction changed nothing: another account took that seat first. Simulated again, it gets the next.

@@ -1,4 +1,4 @@
-/** Nova's second contract, seen from TypeScript: three markets against one house open to depositors. */
+/** Nova's second contract, seen from TypeScript: up to five markets against one house open to depositors. */
 import { Address, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { invocation, read, readAt } from "./chain.js";
 
@@ -11,7 +11,13 @@ export interface HouseNetwork {
 export const DOLLAR = 10_000_000n;
 /** A share value of one dollar, in the unit the contract gives share values in. */
 export const VALUE_ONE = 1_000_000_000n;
-export const MARKETS = ["BTC", "SOL", "XLM"] as const;
+/**
+ * The markets a new contract is made with, in the order the operator chose (20 Dec 2026): Stellar first. A market's
+ * place in this list is its index in the contract, its events and the page. A contract already deployed holds its
+ * own list: read it from its config, never from here.
+ */
+export const MARKETS = ["XLM", "BTC", "ETH", "XRP", "SOL"] as const;
+export type Market = (typeof MARKETS)[number];
 
 export const Side = { Higher: 0, Lower: 1 } as const;
 export type Side = (typeof Side)[keyof typeof Side];

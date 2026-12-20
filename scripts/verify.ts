@@ -10,7 +10,6 @@ import {
   type Account,
   DOLLAR,
   type HouseState,
-  MARKETS,
   readAccounts,
   readRecords,
   readState,
@@ -38,6 +37,8 @@ const DAY = 86_400;
 const LEDGERS_PER_DAY = 17_280;
 /** The oracle writes every five minutes; a last record older than three steps means it has stopped. */
 const ORACLE_STALE = 900;
+/** Decimals that show a five-minute move of a price below a few dollars; others get two. */
+const PRICE_DECIMALS: Record<string, number> = { XLM: 5, XRP: 4 };
 /** How many of the last rounds with bets are listed one by one. */
 const LISTED = 8;
 /** Tries at reading the books while the contract does not move. */
@@ -243,14 +244,16 @@ await part("The rounds", async () => {
 heading("The oracle (Reflector)");
 await part("The oracle", async () => {
   const now = nowSeconds();
-  for (const market of MARKETS) {
+  // The contract's own markets, read with its terms: a contract made before five markets holds three.
+  if (!state) throw new Error("the contract's markets were not read");
+  for (const market of state.config.markets) {
     const last = (await readRecords(server, network, market, 1)).at(-1);
     if (!last) {
       check(false, `${market}: no record could be read`);
       continue;
     }
     const age = now - last.timestamp;
-    const price = (Number(last.price) / 1e14).toLocaleString("en-US", { maximumFractionDigits: market === "XLM" ? 5 : 2 });
+    const price = (Number(last.price) / 1e14).toLocaleString("en-US", { maximumFractionDigits: PRICE_DECIMALS[market] ?? 2 });
     check(age <= ORACLE_STALE, `${market}: last record $${price}, for ${utc(last.timestamp)}, ${Math.floor(age / 60)} min ${age % 60} s ago`);
   }
 });
