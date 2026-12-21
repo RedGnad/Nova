@@ -2,7 +2,7 @@
 
 **Everyone bets against the house. Here, you can be the house.**
 
-Will bitcoin, solana or stellar end higher or lower ten minutes from now? A player bets on it in one tap. A depositor
+Will stellar, bitcoin, ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap. A depositor
 puts dollars in the house, which takes the other side of every bet, and shares what it wins or loses. The
 [Reflector](https://reflector.network) oracle on Stellar sets both prices of a round: nobody signs the result, and
 anyone can trigger the settlement.
@@ -30,16 +30,23 @@ none is ranked in the leaderboard, and what the house wins from them or pays the
 **Play it: https://playnova.up.railway.app** Making an account asks for the fingerprint twice in a row: once to
 make it, with 100 test dollars, and once, by itself, to let this browser bet for it for 7 days. After that a bet is
 one tap, with no fingerprint and no fee. The same fingerprint finds the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
-creation: between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026.
+creation: between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026. An account made on the
+earlier contract of three markets (below) keeps its address: its first bet on this contract asks the fingerprint once
+more and starts it again at 100. That was played with an account made on one proof contract betting on another, not
+yet on the live link.
 
-**Where it was tried.** This version was played on the live link in Chrome on a Mac and in Safari 17.6 on a Mac,
-each with a passkey; on a local network and a test contract in a headless Chrome with a virtual passkey; never yet on
-a phone (the first version was played once on an Android phone, in Chrome). In Safari, on 19 Dec 2026, by the operator:
-the account made, this browser's key allowed without a second tap, five bets placed with no fingerprint, the round
-settled and paid 35 seconds after its final price was due
+**Where it was tried.** The five markets run on the live link since 20 Dec 2026, 23:35 UTC, on a new contract; no
+person has played them there yet. They were played on a local network and on a proof contract of five on testnet, in
+a headless Chrome with a virtual passkey. Before that, from 16 to 20 Dec 2026, the live link ran three markets on an
+earlier contract with the same contract code,
+[`CC3YQMVI…`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
+and that version was played there in Chrome on a Mac and in Safari 17.6 on a Mac, each with a passkey; never yet on a
+phone (the first version was played once on an Android phone, in Chrome). In Safari, on 19 Dec 2026, by the operator,
+on that earlier contract: the account made, this browser's key allowed without a second tap, five bets placed with no
+fingerprint, the round settled and paid 35 seconds after its final price was due
 ([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
 
-Five pages: **Play**, the three markets and their next round; **one market**, opened from a market's name, with its
+Five pages: **Play**, the five markets and their next round; **one market**, opened from a market's name, with its
 last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
 round; **Leaderboard**, players ranked by what their settled bets made, the house on its own row; **You**, your
 results, your bets in play and your share of the house.
@@ -77,7 +84,7 @@ is a replay with simulated crowds, not real users: `npm run replay`.
 
 ## How a round works
 
-One clock for the three markets: a round of each closes every five minutes.
+One clock for the five markets: a round of each closes every five minutes.
 
 | Time | What happens |
 |---|---|
@@ -95,7 +102,7 @@ from the start, up or down, refunds that market's round: one of the two records 
 |---|---|
 | stale | it is refused: a record must carry the exact time expected |
 | absent or zero | the round waits 30 minutes, then refunds |
-| wildly different | a move past 10 % refunds. The largest in 60 days of five-minute averages, rebuilt from public candles, was 4.9 % |
+| wildly different | a move past 10 % refunds. The largest in 60 days of five-minute averages, rebuilt from public candles (20 Oct to 20 Dec 2026), was 5.9 %, on XRP; 4.6 to 4.9 % on the four others |
 
 **Why one oracle and not two.** Comparing two oracles suits a market that asks whether a price is above a level at
 a date. A five-minute round turns on moves of 7 to 9 hundredths of a percent (the median step measured on the feed),
@@ -109,13 +116,23 @@ adapter, was probed on 20 Dec 2026: it has no price for SOL, and its newest bitc
 Every bet is against the house. Anyone can put test dollars in it and receives shares; a share is worth the house's
 money divided by its shares. A deposit or a withdrawal gets its price once the rounds already in play are settled, so
 nobody picks the moment of their price. The house can lose: it pays winners from its own balance. The most it can
-lose on the rounds closing at one time is capped at 0.5 % of its free money.
+lose on the rounds closing at one time is capped at 0.5 % of its free money, shared by the five markets: 300 test
+dollars per market and per round on the seed of 300,000.
+
+**Measured with five markets.** One call settles the five markets of a time and pays up to 25 seats; with 25 seats and
+a waiting withdrawal it used 69.8 % of a transaction's tightest limit, the bytes of its events (57.0 % with three), on
+a local network whose limits equal testnet's. Replayed on the last 30 days of 20 Oct to 20 Dec 2026, against the three
+hardest crowds tried, the house's worst fall from a peak was 8 % with the five sharing the cap, and 34 to 36 % had each
+market its own 0.5 %, since the five end on the same side in 52 % of rounds. A replay with simulated crowds, not real
+users (`npm run replay`).
 
 ## Proven on testnet
 
 | What | Transaction |
 |---|---|
-| The live server settles a round on the public contract; the house loses 1.40 | [10d2cd05](https://stellar.expert/explorer/testnet/tx/10d2cd05303875e38b7b891fe8d500cc781e06c9dff66c199a3e5321b8298851) |
+| The operator seeds the public contract of five markets with 300,000 test dollars | [9d2e9b62](https://stellar.expert/explorer/testnet/tx/9d2e9b62e4a9d07348fb63aad12734be8d684c4a4cbac0eb0dda5b2621d9ba4b) |
+| The live server settles its first round of the five markets, 36 s after the final price's time, and pays both seats; the house loses 6.00 | [0bed5d99](https://stellar.expert/explorer/testnet/tx/0bed5d99e718fa0d68b1aa0c65870e2732b8b008fe7114cc4507d391e7c7cfc9) |
+| One call settles the five markets against the real oracle, carries out a waiting withdrawal and pays the seat | [573585fd](https://stellar.expert/explorer/testnet/tx/573585fdc0f7848b1fe0d53c51a2b770c7559e62c9b43c278595e07370b46149) |
 | One call settles bitcoin, solana and stellar, then prices a waiting deposit | [7f4a74b1](https://stellar.expert/explorer/testnet/tx/7f4a74b1e852ca681c1d45c2801daa4a07768c27e2c92323297b5cb9c8c8878c) |
 | A withdrawal is accepted while the operator has paused the game | [a46615bd](https://stellar.expert/explorer/testnet/tx/a46615bd71890a269b07f4c12b2467fd190011df5f62b64765644f08cc717109) |
 | That withdrawal gets its price at the next settlement | [0a378496](https://stellar.expert/explorer/testnet/tx/0a378496747b503389e1b44ab4e10d19e21163ccd787609ff015c362dce084a1) |
@@ -123,9 +140,13 @@ lose on the rounds closing at one time is capped at 0.5 % of its free money.
 | The oracle has no price: every stake comes back | [10f83410](https://stellar.expert/explorer/testnet/tx/10f834100c57b75eab9c6cebe069825e7a9568a93939a058d68756098b227b3b) |
 | The oracle has dropped its records: every stake comes back | [25085af5](https://stellar.expert/explorer/testnet/tx/25085af514061dc562631273d6ea2a6be451251fea988fa7be2907bd72b42329) |
 
-The first ran on the public contract. The next four ran on a separate proof contract, so that our own tests do not
-count in the public house's results. The two refunds ran on the first version's contract. Details, and more proofs:
-[the notes](the notes).
+The first two ran on the public contract. The third ran on a proof contract of five markets with the public
+contract's code,
+[`CBEZ7AMP…`](https://stellar.expert/explorer/testnet/contract/CBEZ7AMPS4PFMMKXJOT45QLSTHGRTCKFFJDZAPKRYNILENXAFXQ472GV),
+so that our own tests do not count in the public house's results. The next four ran on the first proof contract,
+[`CCHFPJBK…`](https://stellar.expert/explorer/testnet/contract/CCHFPJBK7RMG5O5MIOXTN2JIJ6XYN2L3RVO474HTS7AE7YLHB47JMQCR),
+three markets, on 16 Dec 2026, with the code before the 10 % move limit. The two refunds ran on the first version's
+contract. Details, and more proofs: [the notes](the notes).
 
 **Check it yourself.** One command reads the public contract on testnet and checks this README against the chain:
 the code it runs, its terms, that every test dollar and every share is accounted for, that the demo accounts are
@@ -136,20 +157,20 @@ and makes none, signs nothing and sends nothing. Once the packages are installed
 npm run verify
 ```
 
-Its output on 18 Dec 2026, abridged:
+Its output on 20 Dec 2026 at 23:58 UTC, three minutes after the first settlement of the five markets, abridged:
 
 ```
 ok   Its code is contracts/wasm/house.wasm of this repository (sha256 49dd529da3a07571...)
 ok   Terms as the README says: a round every 300 s, bets from $1.00, to $50.00, a win pays 1.7 times the stake, the loss of one time capped at 0.5 % of the free money, a move past 10 % refunds, a new account gets $100.00
-ok   Every test dollar is somewhere: balances $29,971.50 + house $300,397.50 + stakes $31.00 + owed $0.00 + deposits waiting $0.00 + withdrawals unclaimed $0.00 = $330,400.00, all ever made $330,400.00
+ok   Every test dollar is somewhere: balances $30,359.00 + house $299,994.00 + stakes $47.00 + owed $0.00 + deposits waiting $0.00 + withdrawals unclaimed $0.00 = $330,400.00, all ever made $330,400.00
 ok   Every share is somewhere: held 300,000 + withdrawals waiting 0 + unclaimed 0 = 300,000 of 300,000
-ok   The 3 accounts the README calls demo are marked demo in the contract: CD2QC7...AASC, CARXIA...QR36, CB6KBI...GLNN
-ok   247 times with bets: 244 settled, 3 still in play, 0 waiting for a price; none late
-     Settled 34 to 49 s after the final price's time (median 39 s)
-ok   Every settled time is paid in full: 421 of 421 seats
-ok   BTC: last record $44,675.56, for 2026-12-18 04:40 UTC, 3 min 26 s ago
+ok   The 3 accounts the README calls demo are marked demo in the contract: CCRVSL...5TUC, CBOV6Z...F4SK, CCYQW6...EGEN
+ok   4 times with bets: 1 settled, 3 still in play, 0 waiting for a price; none late
+     Settled 36 to 36 s after the final price's time (median 36 s)
+ok   Every settled time is paid in full: 2 of 2 seats
+ok   XRP: last record $0.7776, for 2026-12-20 23:55 UTC, 3 min 52 s ago
 
-16 checks passed, 0 failed.
+18 checks passed, 0 failed.
 ```
 
 It exits with 1 if a check fails, and says so of a figure it cannot read instead of showing a zero.
@@ -163,14 +184,15 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
-**The tests, measured.** 30 tests of the contract and 79 of what the page and the server share run on every push,
+**The tests, measured.** 35 tests of the contract and 83 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
-tests plays thousands of random bets, deposits, withdrawals and settlements in any order and checks the money rules
-throughout. Mutation testing (cargo-mutants 27.1.0, started by hand): of 515 single changes to the contract's code,
-32 do not compile, 1 changes nothing a caller can see and is left out with its reason, and a test fails on each of
-the other 482: 416 in the full run of 18 Dec 2026, the last 66 in a second run, after 12 tests were written for
-them. Before those 12, the tests ran 96.6 % of the contract's lines; not measured again. This says the tests notice
-these changes, not that the contract is right: it is not audited.
+tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
+five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), measured on the
+30 contract tests there were before the five-market tests were added, and not run again since: of 515 single changes to
+the contract's code, 32 do not compile, 1 changes nothing a caller can see and is left out with its reason, and a test
+fails on each of the other 482: 416 in the full run of 18 Dec 2026, the last 66 in a second run, after 12 tests were
+written for them. Before those 12, the tests ran 96.6 % of the contract's lines; not measured again. This says the
+tests notice these changes, not that the contract is right: it is not audited.
 
 ## Limits
 
@@ -193,7 +215,7 @@ these changes, not that the contract is right: it is not audited.
 
 | Folder | Content |
 |---|---|
-| `contracts/house` | The contract: three markets on one clock, the house, deposits and withdrawals |
+| `contracts/house` | The contract: up to five markets on one clock, the house, deposits and withdrawals |
 | `contracts/stand-in-oracle` | Replaces the oracle on the local network only |
 | `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet; their licence is in `THIRD-PARTY.md` there |
 | `server` | The relay that pays the fees, the keeper that settles each time and plays the demo accounts |
@@ -204,7 +226,11 @@ these changes, not that the contract is right: it is not audited.
 | `docs` | The design, the facts it rests on, and where the project stands |
 | `design` | The look of the pages: `the notes` and the prototype they are built from, `app/` |
 
-Contract on testnet: [`CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O).
+Contract on testnet, since 20 Dec 2026: [`CC4XTWCGLFRJMQLXHVGBNFBIRNFV4JJUHZQJ7QSF4RSXGS2LVAXRFO4E`](https://stellar.expert/explorer/testnet/contract/CC4XTWCGLFRJMQLXHVGBNFBIRNFV4JJUHZQJ7QSF4RSXGS2LVAXRFO4E),
+five markets (XLM, BTC, ETH, XRP, SOL); its demo accounts are `CCRVSLRU…`, `CBOV6ZGK…` and `CCYQW6M2…`. From 16 to
+20 Dec 2026 the live link ran three markets (BTC, SOL, XLM) on
+[`CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
+with the same code; its last round was settled and paid after the switch, and nothing is left open there.
 A first version, one market against a pool of our own, ran from 14 to 16 Dec 2026 on
 [`CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O`](https://stellar.expert/explorer/testnet/contract/CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O).
 Its code left the repository after its last round was paid; commit `1773165` is the last that holds it.

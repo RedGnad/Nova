@@ -3,6 +3,8 @@
 Written on 18 Dec 2026 on the STRIDE template of Stellar's docs ("Threat Modeling How-To Guide" and "STRIDE Threat
 Model Template", `developers.stellar.org/docs/build/security-docs/threat-modeling/`, read 18 Dec 2026), and answering
 its four questions. Nova runs on Stellar testnet with test dollars: numbers inside the contract, worth nothing.
+Brought to the public contract of five markets on 20 Dec 2026: it runs the same code as the contract of three it
+replaced, so every guard and test below holds for it; what five markets changed is said where it touches an answer.
 
 Each threat ends in exactly one of:
 - **Guard**: the file and function that refuse it;
@@ -25,7 +27,7 @@ Each threat ends in exactly one of:
 | **The hosted relay** | OpenZeppelin Channels, testnet | Its own fee accounts | Our server's calls in, transactions out |
 | **The spare account** | Our server | Test XLM for fees; it is also the **demo runner** `GAD6673IY7ALLNLEF5DZQ4VC7VWPSMEDCVV5TDPGFCQSQFWPZ7BGNXPV` | Pays when the hosted relay sends nothing; signs the demo accounts' bets |
 | **The operator key** `GA45IUIJ5B2HOHHGPHDACBDTAFSMCK7S3DILF447AHFFGO5EDFCRXTBA` | The operator's machine, outside the repository | The operator's role in the contract, and its shares in the house | Seeds the house, opens and tops up demo accounts, lowers the limits, pauses; deploys and extends the contract's life |
-| **The contract** `CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O` | Stellar testnet | Every balance, share, bet, round and request; the terms fixed at its birth | Calls the oracle for two records per market and time |
+| **The contract** `CC4XTWCGLFRJMQLXHVGBNFBIRNFV4JJUHZQJ7QSF4RSXGS2LVAXRFO4E` (since 20 Dec 2026, 23:35 UTC; before, `CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O`, three markets, same code) | Stellar testnet | Every balance, share, bet, round and request; the terms fixed at its birth; five markets | Calls the oracle for two records per market and time: ten per time |
 | **The oracle** `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` | Reflector | A price per asset every five minutes | Answers `price(asset, timestamp)` |
 | **The RPC node** `soroban-testnet.stellar.org` | Stellar | Nothing of ours | Answers the page, the keeper and `npm run verify` |
 
@@ -109,7 +111,7 @@ its operator.
 | Tamper.2 | The relay pays only when the one signature is the account's, for exactly this call and nothing under it | **Guard** `server/guard.ts`, `checkSignature` |
 | Tamper.3 | A bet must name the time taking bets now: refused once the time has closed | **Guard** `contracts/house/src/lib.rs`, `House::bet` (`RoundNotOpen`) |
 | Tamper.4 | A record must carry the exact time expected, and a price above zero | **Guard** `contracts/house/src/lib.rs`, `read_price` |
-| Tamper.5 | One price source; the cap bounds what a wrong record costs | **Limits** "One price source. A wrong record that moves the price by less than 10 % is not seen; the cap bounds what it costs." |
+| Tamper.5 | One price source; the cap bounds what a wrong record costs: with five markets, 300 per market and per round on the seed of 300,000 | **Limits** "One price source. A wrong record that moves the price by less than 10 % is not seen; the cap bounds what it costs." |
 | Tamper.6 | A final price more than 10 % from the start refunds that market's round | **Test** `a_final_price_past_the_limit_refunds_that_market_alone_up_and_down` |
 | Tamper.7 | The contract reads the oracle with `try_price`, which catches the oracle's own errors only: Stellar never lets a contract catch running out of resources or reading outside its footprint, so the whole settlement fails instead (`is_recoverable`, `soroban-env-host/src/host/error.rs` in `stellar/rs-soroban-env`, read 18 Dec 2026). Before the 30 minutes of patience, a missing record only means "wait" | **Guard** `contracts/house/src/lib.rs`, `read_price` |
 | Tamper.8 | A request gets the share value of the moment every time closed before it is settled, whoever calls when | **Test** `a_request_gets_the_value_after_the_times_closed_before_it_and_no_other` |
@@ -125,8 +127,8 @@ its operator.
 |---|---|---|
 | Repudiate.1 | Each of these calls carries the account's signature, kept in the ledger's history, and leaves an event (`Placed`, `Asked`) | **Guard** `contracts/house/src/lib.rs`, `House::bet`, `House::deposit`, `House::withdraw` |
 | Repudiate.2 | Every top-up is an event and adds to a public total; `npm run verify` checks that dollars come only from welcomes, the seed and top-ups | **Test** `demo_accounts_bet_by_the_runner_only_are_topped_up_in_public_and_kept_apart` |
-| Repudiate.3 | `set_paused` and `set_limits` leave no event: only the signed transaction in the ledger's history, and the current state in `config`. Left open: an event would need a new contract, and the public one keeps its history | **Open** |
-| Repudiate.4 | A settlement is a public transaction whose event carries both prices of each market | **Proof** [10d2cd05](https://stellar.expert/explorer/testnet/tx/10d2cd05303875e38b7b891fe8d500cc781e06c9dff66c199a3e5321b8298851) |
+| Repudiate.3 | `set_paused` and `set_limits` leave no event: only the signed transaction in the ledger's history, and the current state in `config`. Left open: an event needs a change of the contract's code, and the contract of five was made from the same code as the one before it | **Open** |
+| Repudiate.4 | A settlement is a public transaction whose event carries both prices of each market | **Proof** [0bed5d99](https://stellar.expert/explorer/testnet/tx/0bed5d99e718fa0d68b1aa0c65870e2732b8b008fe7114cc4507d391e7c7cfc9), the first settlement of the five markets |
 
 ### Information disclosure
 
@@ -148,14 +150,14 @@ its operator.
 | DoS.4 | Settling, paying and collecting take no signature: anyone can do them | **Guard** `contracts/house/src/lib.rs`, `House::settle`, `House::pay`, `House::collect` |
 | DoS.5 | A missing record means "wait" for 30 minutes, then that market's round refunds | **Test** `a_market_without_a_record_waits_then_refunds_alone` |
 | DoS.6 | A product too large to count is taken as a move too far: that round refunds, the settlement goes on | **Test** `a_price_too_large_to_count_refunds_and_does_not_stop_settlement` |
-| DoS.7 | One call pays 25 seats; anyone can call again | **Test** `a_full_time_is_paid_over_several_calls_each_seat_once` |
+| DoS.7 | One call pays 25 seats; anyone can call again. With five markets, 25 seats and a request use 69.8 % of the tightest limit, the event bytes (measured on a local network whose limits equal testnet's) | **Test** `a_full_time_is_paid_over_several_calls_each_seat_once` |
 | DoS.8 | One person can open many accounts, each with 100 welcome dollars, and stake them on one side until it is full | **Limits** "One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open." |
 | DoS.9 | A pause stops new bets and deposits only | **Limits** "The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal." |
 | DoS.10 | A bet is refused when the house could not pay the worst of every open time and every waiting withdrawal | **Test** `the_rules_hold_over_random_play` (rule 3); at the exact boundary, `a_bet_may_take_the_last_of_the_free_money_and_no_more` and `a_withdrawal_may_leave_the_free_money_at_zero_never_below` |
 | DoS.11 | An account can wait for at most 12 times at once | **Guard** `contracts/house/src/lib.rs`, `House::bet` (`TooManyOpenBets`) |
 | DoS.12 | A body larger than 256 KB is refused, a relay call larger than 64 KB too | **Guard** `server/main.ts`, `toRequest`, with `server/api.ts`, `handle` |
 | DoS.13 | Each of an account's calls gives its entries 30 days | **Limits** "An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played." |
-| DoS.14 | The operator extends the code's life; each bet, deposit or withdrawal extends the contract's entry. `npm run verify` read 178 days for both on 18 Dec 2026 | **Guard** `scripts/extend.ts` |
+| DoS.14 | The operator extends the code's life; each bet, deposit or withdrawal extends the contract's entry to 30 days. On the contract of five, `npm run verify` read 175 days for the code and 29 for the entry on 20 Dec 2026: the entry has not been extended to the maximum yet | **Guard** `scripts/extend.ts` |
 | DoS.15 | Everything is erased | **Limits** "If testnet is reset, everything is erased. `npm run local` does not depend on it." |
 | DoS.16 | The kit reads an old account's creation from Horizon, which the page names and our server's policy allows. An account this browser made and could not open is said so, with Try again, never taken for no account; starting a different one is a separate choice, asked twice. The page counts the records the kit marked "pending" and reads the account's entry itself when the kit cannot open it: only no usable record is no account. An account absent from the chain is said so. A different account is never offered beside "Stellar could not be reached." | **Test** `an account this browser made and could not open is said so, never taken for no account`, `a record the kit marked pending after a failed read is still this browser's account; a failed one is not`, `while Stellar cannot be reached, a different account is not offered; once the chain was read, it may be` (`lib/opening.test.ts`) |
 | DoS.17 | The page tells a player to try again in a few minutes while the indexer knows the account but not its creation | **Limits** "Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 23 and 62 minutes for the two accounts measured, on 18 and 19 Dec 2026." |
@@ -182,8 +184,8 @@ README's Limits.
 
 1. **Spoof.8**: an account's address can be taken by a copy of its creation sent ahead of it. It locks a new account
    out and moves no money.
-2. **Repudiate.3**: a pause or a lowered limit leaves no event. An event would need a new contract, and the public one
-   keeps its history.
+2. **Repudiate.3**: a pause or a lowered limit leaves no event. An event needs a change of the contract's code; the
+   contract of five, made on 20 Dec 2026, kept the same code.
 3. **DoS.2**: many visitors together are not limited. The fees are test XLM, from the hosted relay and a spare account.
 
 ## 4. Did we do a good job?
