@@ -272,13 +272,20 @@ function Rounds({ house }: { house: House }) {
   const { state, step } = house;
   const latest = latestSettled(house);
   const results = latest === null ? [] : resultsPerRound(house.times, latest, step, ROUNDS);
-  // A time never read since its close is unknown, not a round of $0: its bar stays empty, and the sums blank, place kept.
   const timeAt = (index: number) => latest! - (results.length - 1 - index) * step;
-  const known = results.map((_, index) => house.pastRead.has(timeAt(index)) && house.times.get(timeAt(index))?.settled_at !== 0n);
+  // The contract's first round is the time whose bets were open at its birth. The places before it held no round of
+  // this contract: no bar, not counted. A new contract, as every fresh local network makes, shows its own rounds only.
+  const first = Math.floor(Number(state.totals.started) / step) * step + step;
+  const ran = results.map((_, index) => timeAt(index) >= first);
+  // A time never read since its close is unknown, not a round of $0: its bar stays empty, and the sums blank, place kept.
+  const known = results.map(
+    (_, index) => !ran[index] || (house.pastRead.has(timeAt(index)) && house.times.get(timeAt(index))?.settled_at !== 0n),
+  );
   const whole = latest !== null && known.every(Boolean);
-  const top = results.reduce((most, one) => (one < 0n ? (-one > most ? -one : most) : one > most ? one : most), 1n);
-  const four = results.reduce((sum, one) => sum + one, 0n);
-  const lost = results.filter((one) => one < 0n).length;
+  const rounds = results.filter((_, index) => ran[index]);
+  const top = rounds.reduce((most, one) => (one < 0n ? (-one > most ? -one : most) : one > most ? one : most), 1n);
+  const four = rounds.reduce((sum, one) => sum + one, 0n);
+  const lost = rounds.filter((one) => one < 0n).length;
   const parts = resultParts(state.totals);
   const drop = Number(state.totals.worst_drop_ppm) / 1e6;
   // 48 rounds: four hours on testnet, as the design says it; worked out elsewhere, as the market page does.
@@ -296,10 +303,10 @@ function Rounds({ house }: { house: House }) {
         <h2>{title}</h2>
         <b className="num">{whole ? net(four) : ""}</b>
       </div>
-      <div className="bars" role="img" aria-label={whole ? `${results.length} rounds, ${lost} lost, ${net(four)} in all` : `Reading the ${title.toLowerCase()}`}>
+      <div className="bars" role="img" aria-label={whole ? `${rounds.length} rounds, ${lost} lost, ${net(four)} in all` : `Reading the ${title.toLowerCase()}`}>
         {results.map((one, index) => (
-          <span key={timeAt(index)} title={known[index] ? net(one) : undefined}>
-            {known[index] ? (
+          <span key={timeAt(index)} title={ran[index] && known[index] ? net(one) : undefined}>
+            {ran[index] && known[index] ? (
               <i
                 className={one < 0n ? "down" : one > 0n ? "up" : "none"}
                 style={{ height: `${(Number(one < 0n ? -one : one) / Number(top)) * 48}%` }}
@@ -319,7 +326,7 @@ function Rounds({ house }: { house: House }) {
         </span>
       </p>
       <dl className="lines num">
-        {line("Rounds lost", whole ? `${lost} of ${results.length}` : "")}
+        {line("Rounds lost", whole ? `${lost} of ${rounds.length}` : "")}
         {line(`Since ${day(Number(state.totals.started))}`, net(parts.total))}
         {line("from demo accounts", net(parts.demo), true)}
         {line("from players", net(parts.others), true)}
