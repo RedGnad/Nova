@@ -66,7 +66,7 @@ export function App() {
   // Decided when the page loads, never during a visit.
   const [returning] = useState(remembered);
   const bets = useBets(house);
-  const feed = useFeed(house?.visible ?? true);
+  const feed = useFeed(house?.visible ?? true, house?.network.house ?? null);
 
   const wentIn = bets.bets.some((bet) => bet.phase === "in");
   useEffect(() => {

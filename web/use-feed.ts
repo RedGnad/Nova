@@ -43,16 +43,19 @@ function parse(raw: Raw): Feed {
   };
 }
 
-/** Null while our server does not answer: the line and the hatching are then left out, and betting goes on. */
-export function useFeed(visible: boolean): Feed | null {
+/**
+ * Null while our server does not answer, or serves another contract than `contract`, the one this page reads: the
+ * line and the hatching are then left out, and betting goes on. Null as well until the page knows its contract.
+ */
+export function useFeed(visible: boolean, contract: string | null): Feed | null {
   const [feed, setFeed] = useState<Feed | null>(null);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !contract) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const look = async () => {
       try {
-        const answer = await fetch("/api/events", { cache: "no-store" });
+        const answer = await fetch(`/api/events?house=${encodeURIComponent(contract)}`, { cache: "no-store" });
         if (!answer.ok) throw new Error(`Events: ${answer.status}`);
         const next = parse((await answer.json()) as Raw);
         if (alive) setFeed(next);
@@ -67,6 +70,6 @@ export function useFeed(visible: boolean): Feed | null {
       alive = false;
       clearTimeout(timer);
     };
-  }, [visible]);
+  }, [visible, contract]);
   return feed;
 }

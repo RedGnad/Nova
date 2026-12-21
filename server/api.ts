@@ -28,11 +28,17 @@ export function createApi(server: rpc.Server, network: Network, payer: Payer, ev
 
   /** Answers `/api/...`, or null when the address is not ours. */
   return async function handle(request: Request, visitor: string): Promise<Response | null> {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/api/network" && request.method === "GET") {
       return json(200, { network, now: Date.now() });
     }
     if (pathname === "/api/events" && request.method === "GET") {
+      // The page names the contract it reads. A page loaded before the public contract was replaced, or one that names
+      // none, would read another contract's events with its own list of markets: it gets none, and shows no line and
+      // no hatching, as while our server has not read the events yet.
+      if (searchParams.get("house") !== network.house) {
+        return json(503, { success: false, error: "These events are of another contract: load the page again" });
+      }
       const view = events();
       return view ? json(200, view) : json(503, { success: false, error: "Events are not read yet" });
     }

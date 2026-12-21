@@ -79,3 +79,26 @@ test("the live network's policy lets the page call each address its network file
   const connect = policy.split("; ").find((part) => part.startsWith("connect-src "))!.split(" ");
   for (const url of [network.rpcUrl, network.horizonUrl]) assert.ok(connect.includes(new URL(url).origin), url);
 });
+
+test("the latest events go only to a page that names the contract served: one loaded before a switch gets none", async () => {
+  const HOUSE = "CC4XTWCGLFRJMQLXHVGBNFBIRNFV4JJUHZQJ7QSF4RSXGS2LVAXRFO4E";
+  const OLD = "CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O";
+  const payer: Payer = { label: "nobody", submit: () => Promise.reject(new Error("not in this test")) };
+  const view = { through: 7, latest: [], rounds: [] };
+  let read: typeof view | null = view;
+  const handle = createApi({} as rpc.Server, { ...TESTNET, house: HOUSE } as Network, payer, () => read);
+  const events = async (query: string) => (await handle(new Request(`http://nova.test/api/events${query}`), "visitor"))!;
+
+  const named = await events(`?house=${HOUSE}`);
+  assert.equal(named.status, 200);
+  assert.deepEqual(await named.json(), view);
+  // The page of before a switch names no contract, or the old one: no events, so no line in its own market names.
+  for (const query of ["", `?house=${OLD}`, "?house=", `?house=${HOUSE.toLowerCase()}`]) {
+    const answer = await events(query);
+    assert.equal(answer.status, 503, query);
+    assert.equal(((await answer.json()) as { success: boolean }).success, false);
+  }
+  // The served contract named, but its events not read yet: none either, as before.
+  read = null;
+  assert.equal((await events(`?house=${HOUSE}`)).status, 503);
+});
