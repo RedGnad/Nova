@@ -329,7 +329,9 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing, a
               {held ? (
                 <button key={held.tappedAt} type="button" className="undo" onClick={() => bets.undo(held.id)}>
                   Undo
-                  <i />
+                  <span className="drain">
+                    <i />
+                  </span>
                 </button>
               ) : null}
             </div>
