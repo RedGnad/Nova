@@ -27,9 +27,13 @@ export function HouseHero({ house }: { house: House }) {
       <h1>
         Everyone bets against the house. <b>Here, you can be the house.</b>
       </h1>
-      <p className="fact">
+      {/* The way back to Play, the mirror of Play's "Be the house" (design/screens/house-way/). */}
+      <p className="fact to-play-row">
         <span>The house</span>
         <Roll text={dollars(house.state.house.money)} />
+        <a className="to-play" href="#/">
+          Play
+        </a>
       </p>
       <p className="fact end">
         <span>$100 at the start is now</span>

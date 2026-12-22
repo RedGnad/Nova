@@ -125,11 +125,13 @@ export function App() {
               </a>
             ))}
           </nav>
-          {/* Before the balance in the page's order, as in the side bar; a phone draws it after the balance. */}
+          {/* Before the balance, as in the side bar. Its name is the words it shows (WCAG 2.5.3): "How it works" on a
+              phone; on a computer "How a round works", read only where the bar draws "?" alone (play.css). */}
           {tab === "Play" && market < 0 ? (
-            <button type="button" className="help" aria-label="How a round works" onClick={() => setHelp(true)}>
+            <button type="button" className="help" onClick={() => setHelp(true)}>
               <i aria-hidden="true">?</i>
-              <span aria-hidden="true">How a round works</span>
+              <span className="phone-words">How it works</span>
+              <span className="rail-words">How a round works</span>
             </button>
           ) : null}
           <p className="purse">

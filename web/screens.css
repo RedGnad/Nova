@@ -1,6 +1,19 @@
 /* The House, You, one market and Leaderboard pages, from design/app/screens.css: same cards, buttons and strips as
    Play. Scoped under main.two and the bands, so that the pages still in the former skin are untouched. */
 .fact.end { text-align: right; } .fact.end .roll { justify-content: end; }
+/* House's way back to Play, the mirror of Play's "Be the house", drawn as its pill (design/screens/house-way/, operator's
+   yes, 23 Dec 2026). From 900 px it stands beside the house's figure, as on Play. On a phone the column has no room
+   beside the figure, so it stands beside "The house", its margins taken back so that the label's line does not grow and
+   neither figure moves. Touched on 48 px of height and 4 px more on each side. */
+.fact.to-play-row { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 10px; }
+.fact.to-play-row > span { grid-area: 1 / 1; } .fact.to-play-row > b { grid-area: 2 / 1 / 3 / 3; } .fact.to-play-row .roll { justify-content: start; }
+.to-play { grid-area: 1 / 2; justify-self: start; position: relative; margin-block: -4px; padding: 3px 9px; border-radius: var(--r-pill); background: #fff; color: var(--brand); font-size: 13px; font-weight: 720; white-space: nowrap; text-decoration: none; transition: transform .4s var(--spring); }
+.to-play::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
+.to-play:active { transform: scale(.94); }
+@media (min-width: 900px) {
+  .fact.to-play-row { column-gap: 16px; } .fact.to-play-row > span { grid-area: 1 / 1 / 2 / 3; } .fact.to-play-row > b { grid-area: 2 / 1; }
+  .to-play { grid-area: 2 / 2; margin-block: 0; font-size: 15px; padding: 9px 16px; } .to-play:hover { transform: scale(1.06); }
+}
 main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 12px; gap: 10px; }
 .two .col { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .two .panel { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--lift); min-width: 0; }

@@ -68,10 +68,18 @@ body { font-family: var(--font); font-size: var(--t-body); background: var(--gro
 .purse { margin-left: auto; text-align: right; line-height: 1.1; padding: 5px 12px 6px; border-radius: var(--r-control); background: rgb(255 255 255 / .14); }
 .purse b { display: block; font-size: 18px; font-weight: var(--heavy); font-stretch: 106%; }
 .purse > span { font-size: 12px; font-weight: 560; }
-.help { width: 44px; height: 44px; margin-right: -8px; border-radius: var(--r-control); font-weight: 760; font-size: 18px; transition: transform .4s var(--spring); }
-/* In the page's order "?" comes before the balance, as in the side bar; on a phone it is drawn after it, and the balance holds nothing to focus. */
-.help { order: 1; } .help i { font-style: normal; } .help span, .who { display: none; }
+.help { width: 44px; height: 44px; border-radius: var(--r-control); font-weight: 760; font-size: 18px; transition: transform .4s var(--spring); }
+/* "?" and its words come before the balance, as in the side bar, and the balance holds nothing to focus. */
+.help i { font-style: normal; } .help span, .who { display: none; }
 .help:active { transform: scale(.86); }
+/* On a phone the help is named in words between the logo and the balance, which keeps its size and goes to the right
+   edge; nothing under the header moves. With a balance too wide for one line of words, the words go on two lines
+   inside the same 44 px rather than run under it. From design/screens/help-words/. */
+@media (max-width: 899px) {
+  .help { flex: 0 1 auto; min-width: 0; width: auto; height: 44px; margin-left: 6px; padding: 0 2px; font-size: 14px; font-weight: 680; line-height: 1.15; text-align: left; }
+  .help i { display: none; }
+  .help .phone-words { display: block; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .55); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+}
 .paid { animation: paid 1.2s ease-out; }
 @keyframes paid { 0% { transform: scale(1.18); } 0%, 55% { background: #fff; color: var(--brand); } }
 
@@ -248,6 +256,8 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .help { order: 0; display: flex; align-items: center; justify-content: center; gap: 10px; width: auto; height: 48px; margin: 0; font-size: 15px; font-weight: 640; white-space: nowrap; }
   .help:hover { background: rgb(255 255 255 / .12); }
   .help i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .5); font-size: 16px; font-weight: 760; }
+  /* Where the bar draws "?" alone, its words are still read: they are the button's name. */
+  .help .rail-words { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .purse { margin: 0; padding: 10px 2px; text-align: center; } .purse b { font-size: 15px; } .purse > span { font-size: 11px; white-space: nowrap; }
   /* What rises from the bottom on a phone comes out of the bar on a computer, level with the balance: wide and low, so
      that it stays under the cards' buttons and their Undo in a window 680 px high. Words above, buttons on one line. */
@@ -274,7 +284,7 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .hero > h1 { font-size: 26px; }
   .logo { justify-content: start; padding-left: 12px; margin-bottom: 26px; } .logo span { display: inline; }
   .nav { gap: 4px; } .nav a { grid-auto-flow: column; justify-content: start; height: 50px; gap: 14px; padding: 0 14px; font-size: 16px; letter-spacing: 0; }
-  .help { justify-content: start; padding: 0 10px; margin-bottom: 8px; } .help span { display: inline; }
+  .help { justify-content: start; padding: 0 10px; margin-bottom: 8px; } .help .rail-words { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .purse { padding: 14px 16px 12px; text-align: left; } .purse b { font-size: 24px; } .purse > span { font-size: 13px; }
   .who { display: block; width: 100%; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .22); color: inherit; font-size: 14px; font-weight: 600; text-align: left; text-decoration: none; }
   .who:hover { text-decoration: underline; text-underline-offset: 3px; }
