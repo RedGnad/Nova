@@ -35,7 +35,7 @@
       <section class="panel how"><details><summary>How the house works</summary><ul>
         <li>It takes the other side of every bet. A win is paid 1.70 times the stake; a lost stake stays in it.</li>
         <li>On all the rounds closing together, it can lose 0.5% of its free money at most.</li>
-        <li>Deposits and withdrawals wait for the rounds already closed, so that nobody steps in knowing a result: 5 to 10 minutes, up to 40 if a price is missing. They cannot be cancelled.</li>
+        <li>Deposits and withdrawals wait for the rounds already closed, so that nobody steps in knowing a result. That takes 5 to 10 minutes, up to 40 if a price is missing. They cannot be cancelled.</li>
         <li>Nova put in the first $300,000 of test money. Demo accounts run by Nova bet when nobody else does.</li>
       </ul></details></section>
     </div>`;
@@ -206,7 +206,7 @@
   const DEMO_DAY = -96.4;
   let span = "all";
   $("#screen-leaderboard").innerHTML = `
-    <div class="col"><section class="panel"><div class="choice"><button data-span="all">Since the start</button><button data-span="day">Last 24 hours</button></div><ol class="board num" id="board"></ol></section></div>
+    <div class="col"><section class="panel"><div class="choice"><button data-span="all">Since the start</button><button data-span="day">Last 24 hours</button></div><ol class="board num" id="board"></ol><p class="quiet-line how-ranked" id="how-ranked"></p></section></div>
     <div class="col side-col"><section class="panel"><h2>Be the house</h2><p>A stake lost goes to the house. A win, it pays. <b>The house can lose.</b></p><button class="main" data-go="House">See the house</button></section></div>`;
 
   function drawBoard() {
@@ -227,6 +227,9 @@
     $("#board").innerHTML = line("", "The house", "everyone who deposited", "", houseNet, "house")
       + rows.map((one, index) => line(index + 1, one.me ? `You <span>${one.name}</span>` : one.name, one.won === null ? `${one.bets} bet${one.bets === 1 ? "" : "s"}` : `${one.won} won of ${one.bets}`, `${short(one.staked)} staked`, one.net, one.me ? "me" : "")).join("")
       + (history.length ? "" : `<li class="none">Your first result puts you here.</li>`);
+    $("#how-ranked").textContent = span === "all" // the build's words, web/board.tsx
+      ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
+      : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked.";
   }
 
   // ---- Events ----

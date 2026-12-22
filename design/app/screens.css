@@ -44,6 +44,10 @@
 .list li { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 10px; align-items: center; padding: 10px 0; } .list li + li { border-top: 1px solid var(--well); }
 .list .mark { --m: 28px; grid-row: 1 / 3; } .list b { font-weight: 720; } .list .net { text-align: right; font-size: 17px; font-weight: var(--heavy); }
 .list small { font-size: 13px; color: var(--soft); } .list small:last-child { text-align: right; } .list small button { text-decoration: underline; text-underline-offset: 3px; padding: 8px 0 8px 8px; margin: -8px 0; }
+/* An arrow to a settlement, in Results and in Last rounds: drawn as before, a touch area of 48 px around its right
+   edge (Apple: a control is 44 pt by default; the arrow alone is 18 to 32 px wide). */
+.list small button, .rounds li > :last-child { position: relative; }
+.list small button::before, .rounds li > :last-child::before { content: ""; position: absolute; top: 50%; right: 0; width: 48px; height: 48px; translate: 0 -50%; }
 .list.flying-bets li { grid-template-columns: 28px 1fr; } .list.flying-bets .mark { grid-row: auto; }
 .empty { color: var(--soft); }
 
@@ -83,6 +87,11 @@
 .board .me { background: var(--brand-soft); } .board .me small, .board .me .rank, .board .me .name span { color: var(--ink); }
 .board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
 @media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } }
+.how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
+/* At most 75 characters a line (Baymard: 50 to 75), counted on the rendered lines: 1ch is the "0", wider than an
+   average letter. 56ch holds 69 at most in the ranking's note, 52ch 66 in "How the house works" (its list, with the
+   bullets' indent). Narrower already up to 1187 px. */
+@media (min-width: 900px) { .how-ranked { max-width: 56ch; } .how ul { max-width: 52ch; } }
 @media (min-width: 900px) {
   .hero.one { grid-template-columns: 1fr auto; padding-top: 14px; row-gap: 4px; } .hour { height: 260px; } .hour .high, .hour .low { font-size: 14px; } .hours { font-size: 14px; }
   .list.rounds li { grid-template-columns: 70px 1fr 110px 40px; font-size: 16px; } .board li { grid-template-columns: 30px 1fr auto 130px; padding: 8px 16px; min-height: 66px; } .board .staked { display: block; color: var(--soft); } .board .net { text-align: right; font-size: 20px; }

@@ -239,7 +239,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 
 /* ---- Stake ---- */
 .dock { display: grid; grid-template-columns: repeat(3, 1fr) 1.5fr; gap: 8px; align-items: center; margin: 0 -12px; padding: 8px 12px 10px; position: sticky; z-index: 10; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); background: var(--ground); }
-.coin { height: 42px; border-radius: var(--r-control); background: var(--surface); font-weight: 740; font-size: 17px; box-shadow: 0 4px 0 #d3d7e4; transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
+.coin { height: 44px; border-radius: var(--r-control); background: var(--surface); font-weight: 740; font-size: 17px; box-shadow: 0 4px 0 #d3d7e4; transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
 .coin:active { transform: translateY(4px) scale(1.04, .9); box-shadow: none; transition-duration: .05s; }
 .coin.on { transform: translateY(4px); box-shadow: none; background: var(--ink); color: #fff; }
 .dock p { font-size: 13px; color: var(--soft); line-height: 1.3; } .dock p b { color: var(--ink); font-size: 15px; }
@@ -463,6 +463,10 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 .list li { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 10px; align-items: center; padding: 10px 0; } .list li + li { border-top: 1px solid var(--well); }
 .list .mark { --m: 28px; grid-row: 1 / 3; } .list b { font-weight: 720; } .list .net { text-align: right; font-size: 17px; font-weight: var(--heavy); }
 .list small { font-size: 13px; color: var(--soft); } .list small:last-child { text-align: right; } .list small button { text-decoration: underline; text-underline-offset: 3px; padding: 8px 0 8px 8px; margin: -8px 0; }
+/* An arrow to a settlement, in Results and in Last rounds: drawn as before, a touch area of 48 px around its right
+   edge (Apple: a control is 44 pt by default; the arrow alone is 18 to 32 px wide). */
+.list small button, .rounds li > :last-child { position: relative; }
+.list small button::before, .rounds li > :last-child::before { content: ""; position: absolute; top: 50%; right: 0; width: 48px; height: 48px; translate: 0 -50%; }
 .list.flying-bets li { grid-template-columns: 28px 1fr; } .list.flying-bets .mark { grid-row: auto; }
 .empty { color: var(--soft); }
 
@@ -502,6 +506,11 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 .board .me { background: var(--brand-soft); } .board .me small, .board .me .rank, .board .me .name span { color: var(--ink); }
 .board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
 @media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } }
+.how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
+/* At most 75 characters a line (Baymard: 50 to 75), counted on the rendered lines: 1ch is the "0", wider than an
+   average letter. 56ch holds 69 at most in the ranking's note, 52ch 66 in "How the house works" (its list, with the
+   bullets' indent). Narrower already up to 1187 px. */
+@media (min-width: 900px) { .how-ranked { max-width: 56ch; } .how ul { max-width: 52ch; } }
 @media (min-width: 900px) {
   .hero.one { grid-template-columns: 1fr auto; padding-top: 14px; row-gap: 4px; } .hour { height: 260px; } .hour .high, .hour .low { font-size: 14px; } .hours { font-size: 14px; }
   .list.rounds li { grid-template-columns: 70px 1fr 110px 40px; font-size: 16px; } .board li { grid-template-columns: 30px 1fr auto 130px; padding: 8px 16px; min-height: 66px; } .board .staked { display: block; color: var(--soft); } .board .net { text-align: right; font-size: 20px; }
@@ -1559,7 +1568,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       <section class="panel how"><details><summary>How the house works</summary><ul>
         <li>It takes the other side of every bet. A win is paid 1.70 times the stake; a lost stake stays in it.</li>
         <li>On all the rounds closing together, it can lose 0.5% of its free money at most.</li>
-        <li>Deposits and withdrawals wait for the rounds already closed, so that nobody steps in knowing a result: 5 to 10 minutes, up to 40 if a price is missing. They cannot be cancelled.</li>
+        <li>Deposits and withdrawals wait for the rounds already closed, so that nobody steps in knowing a result. That takes 5 to 10 minutes, up to 40 if a price is missing. They cannot be cancelled.</li>
         <li>Nova put in the first $300,000 of test money. Demo accounts run by Nova bet when nobody else does.</li>
       </ul></details></section>
     </div>`;
@@ -1730,7 +1739,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const DEMO_DAY = -96.4;
   let span = "all";
   $("#screen-leaderboard").innerHTML = `
-    <div class="col"><section class="panel"><div class="choice"><button data-span="all">Since the start</button><button data-span="day">Last 24 hours</button></div><ol class="board num" id="board"></ol></section></div>
+    <div class="col"><section class="panel"><div class="choice"><button data-span="all">Since the start</button><button data-span="day">Last 24 hours</button></div><ol class="board num" id="board"></ol><p class="quiet-line how-ranked" id="how-ranked"></p></section></div>
     <div class="col side-col"><section class="panel"><h2>Be the house</h2><p>A stake lost goes to the house. A win, it pays. <b>The house can lose.</b></p><button class="main" data-go="House">See the house</button></section></div>`;
 
   function drawBoard() {
@@ -1751,6 +1760,9 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     $("#board").innerHTML = line("", "The house", "everyone who deposited", "", houseNet, "house")
       + rows.map((one, index) => line(index + 1, one.me ? `You <span>${one.name}</span>` : one.name, one.won === null ? `${one.bets} bet${one.bets === 1 ? "" : "s"}` : `${one.won} won of ${one.bets}`, `${short(one.staked)} staked`, one.net, one.me ? "me" : "")).join("")
       + (history.length ? "" : `<li class="none">Your first result puts you here.</li>`);
+    $("#how-ranked").textContent = span === "all" // the build's words, web/board.tsx
+      ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
+      : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked.";
   }
 
   // ---- Events ----
