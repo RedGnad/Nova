@@ -125,13 +125,12 @@ export function App() {
               </a>
             ))}
           </nav>
-          {/* Before the balance, as in the side bar. Its name is the words it shows (WCAG 2.5.3): "How it works" on a
-              phone; on a computer "How a round works", read only where the bar draws "?" alone (play.css). */}
+          {/* Before the balance, as in the side bar. Its name is the words it shows (WCAG 2.5.3), "How it works" at
+              every width; where the bar draws "?" alone, those words are still read (play.css). */}
           {tab === "Play" && market < 0 ? (
             <button type="button" className="help" onClick={() => setHelp(true)}>
               <i aria-hidden="true">?</i>
-              <span className="phone-words">How it works</span>
-              <span className="rail-words">How a round works</span>
+              <span className="help-words">How it works</span>
             </button>
           ) : null}
           <p className="purse">
