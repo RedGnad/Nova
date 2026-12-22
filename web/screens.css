@@ -63,6 +63,9 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .hours span { position: absolute; top: 0; translate: -50% 0; } .two .hours span:last-child { translate: -100% 0; }
 .two .list.rounds li { grid-template-columns: 44px minmax(0, 1fr) auto 32px; padding: 4px 0; font-size: 14px; }
 .two .rounds li > :last-child { display: grid; place-items: center end; min-height: 40px; color: inherit; text-decoration: none; }
+/* The settlement's link: the arrow drawn as before, a touch area of 48 px around its right edge (Apple: 44 pt). */
+.two .rounds li > a:last-child { position: relative; }
+.two .rounds li > a:last-child::before { content: ""; position: absolute; top: 50%; right: 0; width: 48px; height: 48px; translate: 0 -50%; }
 .two .rounds .higher { color: var(--higher); } .two .rounds .lower { color: var(--lower); }
 
 /* Leaderboard: the house on its own row, then the players ranked, yours tinted */
@@ -75,6 +78,10 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .board .me { background: var(--brand-soft); } .two .board .me small, .two .board .me .rank, .two .board .me .name span { color: var(--ink); }
 .two .board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
 .two .how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
+/* At most 75 characters a line (Baymard: 50 to 75), counted on the rendered lines: 1ch is the "0", wider than an
+   average letter. 56ch holds 69 at most in the ranking's note, 52ch 66 in "How the house works" (its list, with the
+   bullets' indent). Narrower already up to 1187 px. */
+@media (min-width: 900px) { .two .how-ranked { max-width: 56ch; } .two .how ul { max-width: 52ch; } }
 
 @media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } .two .list.rounds li { grid-template-columns: 38px minmax(0, 1fr) auto 24px; column-gap: 6px; font-size: 13px; } }
 @media (max-width: 899px) { .two .panel.how { order: 5; } }

@@ -349,8 +349,8 @@ function How({ house }: { house: House }) {
           <li>It takes the other side of every bet. A win is paid {times} times the stake; a lost stake stays in it.</li>
           <li>On all the rounds closing together, it can lose {cap}% of its free money at most.</li>
           <li>
-            Deposits and withdrawals wait for the rounds already closed, so that nobody steps in knowing a result: {minutes} to {2 * minutes} minutes,
-            up to {(2 + PATIENCE_STEPS) * minutes} if a price is missing. They cannot be cancelled.
+            Deposits and withdrawals wait for the rounds already closed, so that nobody steps in knowing a result. That takes {minutes} to{" "}
+            {2 * minutes} minutes, up to {(2 + PATIENCE_STEPS) * minutes} if a price is missing. They cannot be cancelled.
           </li>
           <li>
             Nova put in the first {dollars(house.state.totals.seeded, 0)} of test money. Demo accounts run by Nova bet when nobody else does.

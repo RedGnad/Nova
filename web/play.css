@@ -192,7 +192,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 
 /* ---- Stake ---- */
 .dock { display: grid; grid-template-columns: repeat(3, 1fr) 1.5fr; gap: 8px; align-items: center; margin: 0 -12px; padding: 8px 12px 10px; position: sticky; z-index: 10; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); background: var(--ground); }
-.coin { height: 42px; border-radius: var(--r-control); background: var(--surface); font-weight: 740; font-size: 17px; box-shadow: 0 4px 0 #d3d7e4; transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
+.coin { height: 44px; border-radius: var(--r-control); background: var(--surface); font-weight: 740; font-size: 17px; box-shadow: 0 4px 0 #d3d7e4; transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
 .coin:active { transform: translateY(4px) scale(1.04, .9); box-shadow: none; transition-duration: .05s; }
 .coin.on { transform: translateY(4px); box-shadow: none; background: var(--ink); color: #fff; }
 .dock p { font-size: 13px; color: var(--soft); line-height: 1.3; } .dock p b { color: var(--ink); font-size: 15px; }
