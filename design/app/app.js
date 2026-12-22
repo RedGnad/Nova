@@ -147,7 +147,7 @@
       if (!last || last.status !== "holding") undo?.remove();
       else if (!undo || undo.dataset.stamp !== String(last.heldAt)) {
         undo?.remove();
-        holder.append(make(`<button class="undo" data-back="${last.id}" data-stamp="${last.heldAt}">Undo<i></i></button>`));
+        holder.append(make(`<button class="undo" data-back="${last.id}" data-stamp="${last.heldAt}">Undo<span class="drain"><i></i></span></button>`));
       }
     });
   }
