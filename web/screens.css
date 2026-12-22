@@ -47,6 +47,9 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .list .mark { --m: 28px; grid-row: 1 / 3; } .two .list b { font-weight: 720; } .two .list .net { min-height: 1lh; text-align: right; font-size: 17px; font-weight: var(--heavy); }
 .two .list small { min-height: 1lh; font-size: 13px; color: var(--soft); } .two .list small:last-child { text-align: right; }
 .two .list small a { padding: 8px 0 8px 8px; margin: -8px 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+/* A result's link on You: the arrow drawn as before, a touch area of 48 px around its right edge (Apple: 44 pt). */
+.two .list small a { position: relative; }
+.two .list small a::before { content: ""; position: absolute; top: 50%; right: 0; width: 48px; height: 48px; translate: 0 -50%; }
 .two .list.flying-bets li { grid-template-columns: 28px 1fr; } .two .list.flying-bets small { text-align: left; }
 .two .more { justify-self: center; min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); background: var(--ground); font-size: 14px; font-weight: 700; }
 .two .money { color: var(--brand); } .two .empty { color: var(--soft); }
