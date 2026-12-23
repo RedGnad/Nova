@@ -7,7 +7,7 @@
    neither figure moves. Touched on 48 px of height and 4 px more on each side. */
 .fact.to-play-row { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 10px; }
 .fact.to-play-row > span { grid-area: 1 / 1; } .fact.to-play-row > b { grid-area: 2 / 1 / 3 / 3; } .fact.to-play-row .roll { justify-content: start; }
-.to-play { grid-area: 1 / 2; justify-self: start; position: relative; margin-block: -4px; padding: 3px 9px; border-radius: var(--r-pill); background: var(--face, #fff); color: var(--brand); font-size: 13px; font-weight: 720; white-space: nowrap; text-decoration: none; transition: transform .4s var(--spring); }
+.to-play { grid-area: 1 / 2; justify-self: start; position: relative; margin-block: -4px; padding: 3px 9px; border-radius: var(--r-pill); background: #fff; color: var(--brand); font-size: 13px; font-weight: 720; white-space: nowrap; text-decoration: none; transition: transform .4s var(--spring); }
 .to-play::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
 .to-play:active { transform: scale(.94); }
 @media (min-width: 900px) {
@@ -29,9 +29,9 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .amount { display: flex; align-items: baseline; justify-content: center; font-size: 44px; font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; line-height: 1.1; }
 .two .amount input { font: inherit; letter-spacing: inherit; color: inherit; min-width: 1ch; padding: 0; border: 0; border-radius: var(--r-small); background: none; outline-offset: 4px; }
 .two .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 4px; }
-.two .chips .coin { background: var(--face, var(--ground)); } .two .chips .coin.on { background: var(--ink); }
+.two .chips .coin { background: var(--ground); } .two .chips .coin.on { background: var(--ink); }
 .two .risk { font-size: var(--t-body); } .two .risk b { display: block; font-size: 18px; font-weight: var(--heavy); }
-.two .main { min-height: 56px; border-radius: var(--r-control); background: var(--face, var(--brand)); color: var(--on-brand); font-size: var(--t-button); font-weight: var(--heavy); box-shadow: 0 var(--travel) 0 var(--brand-edge); transition: transform .5s var(--spring), box-shadow .5s var(--spring); }
+.two .main { min-height: 56px; border-radius: var(--r-control); background: var(--brand); color: var(--on-brand); font-size: var(--t-button); font-weight: var(--heavy); box-shadow: 0 var(--travel) 0 var(--brand-edge); transition: transform .5s var(--spring), box-shadow .5s var(--spring); }
 .two .main:active { transform: translateY(var(--travel)) scale(1.02, .92); box-shadow: none; transition-duration: .05s; }
 .two .main:disabled { background: var(--well); color: var(--soft); box-shadow: none; transform: translateY(var(--travel)); cursor: default; }
 .two .quiet-line { margin-top: 2px; font-size: 13px; color: var(--soft); text-align: center; }
@@ -135,29 +135,27 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 @media (min-width: 900px) { .toast { left: calc(var(--side) + 16px); bottom: calc(var(--proto) + 16px + env(safe-area-inset-bottom)); translate: none; width: min(560px, calc(100vw - var(--side) - 32px)); } }
 
 /* ---- How a control answers, from the notes (23 Dec 2026, after the operator: the buttons give no feedback on
-   hover). Hover, only where a pointer hovers: the face changes colour, never the layout. A coloured face darkens toward
-   its own edge; a light face takes a layer of brand blue; on the blue, a layer of white; words that act turn blue, or on
-   the blue are underlined. The press keeps what was validated (the travel onto the ledge, the shrink); a flat control
-   that had none takes a deeper layer, with a mouse only. A face reads `var(--face, its colour)` and a hover sets
-   `--face`, so a full side, a locked card, a chosen chip or a disabled button keeps the face it paints. Focus: one ring,
-   ink on light grounds, white on the blue. A phone is unchanged at rest and on press. ---- */
+   hover; then, on the live link:). A face keeps its colour: hover answers by motion, never by the layout. What stands on a ledge rises on it;
+   a white pill grows; a flat control's words or ring go to ink; on the blue, a layer of white; words that act turn
+   blue, or on the blue are underlined. The press keeps what was validated (the travel onto the ledge, the shrink).
+   Focus: one ring, ink on light grounds, white on the blue. A control that cannot act has no hand and no hover. A phone
+   is unchanged at rest and on press. ---- */
 @media (hover: hover) and (pointer: fine) {
-  /* A coloured face: 35 % of the way to its own edge colour (at 50 % it merges with its ledge). The bet buttons keep
-     their rise of 2 px, never while pressed (by the pointer or by a key), so that the press always goes down; the side
-     of a bet keeps its white ring; a side that cannot take a bet keeps its place down on its ledge. */
-  .btn:hover { --face: color-mix(in srgb, var(--c) 65%, var(--e)); } .btn:hover:not(:active, .pressed) { transform: translateY(-2px); box-shadow: 0 calc(var(--travel) + 2px) 0 var(--e); }
-  .btn.mine:hover:not(:active, .pressed) { box-shadow: 0 calc(var(--travel) + 2px) 0 var(--e), inset 0 0 0 3px rgb(255 255 255 / .9); }
+  /* On a ledge: the control rises and its ledge grows as much, 3 px for the bet and blue buttons, 2 px for a stake chip
+     (the chosen one stays down); never while pressed, by the pointer or by a key, so that the press goes down. The
+     side of a bet keeps its white ring; a side, a button that cannot act stays where it is. */
+  .btn:hover:not(:active, .pressed) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e); }
+  .btn.mine:hover:not(:active, .pressed) { box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e), inset 0 0 0 3px rgb(255 255 255 / .9); }
   .btn.full:hover, .locked .btn:hover, .checking .btn:not(.mine):hover { transform: translateY(var(--travel)); box-shadow: none; }
-  .two .main:hover { --face: color-mix(in srgb, var(--brand) 65%, var(--brand-edge)); }
-  .go:hover:not(:disabled) { background: color-mix(in srgb, var(--go) 65%, var(--go-edge)); }
-  /* A light face: a layer of brand blue, 18 %, so that a white chip on the grey ground stands out more, not less (the
-     one chosen does not change) */
-  .coin:hover { --face: color-mix(in srgb, var(--surface) 82%, var(--brand)); }
-  .two .chips .coin:hover { --face: color-mix(in srgb, var(--ground) 82%, var(--brand)); }
-  .quiet:hover, .two .choice button:not(.on):hover { background: color-mix(in srgb, var(--brand) 18%, transparent); color: var(--ink); }
-  .two .choice button:not(.on):active { background: color-mix(in srgb, var(--brand) 26%, transparent); }
-  /* A white pill on the blue: the same layer, and its growth of 6 %; the press, on every device, shrinks it */
-  .them:hover > i, .to-play:hover { --face: color-mix(in srgb, #fff 82%, var(--brand)); }
+  .two .main:hover:not(:active, :disabled) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--brand-edge); }
+  .go:hover:not(:active, :disabled) { transform: translateY(-3px); box-shadow: 0 8px 0 var(--go-edge); }
+  .coin:not(.on):hover:not(:active) { transform: translateY(-2px); box-shadow: 0 6px 0 #d3d7e4; }
+  /* Flat: the side not chosen of a two-way choice, its words to ink, and it gives a little when pressed; the quiet
+     button, its ring to ink */
+  .two .choice button { transition: transform .4s var(--spring); }
+  .two .choice button:not(.on):hover { color: var(--ink); } .two .choice button:not(.on):active { transform: scale(.96); transition-duration: .05s; }
+  .quiet:hover { box-shadow: inset 0 0 0 2px currentColor; }
+  /* A white pill on the blue: it grows 6 %, still white; the press, on every device, shrinks it */
   .them:hover:not(:active) > i, .to-play:hover:not(:active) { transform: scale(1.06); }
   /* On the blue: a layer of white, 12 % (the market picks, already 14 %, go to 20 %: at 24 % their white words fell to
      4.36:1) */

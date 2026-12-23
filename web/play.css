@@ -91,7 +91,7 @@ h1 b { font-weight: var(--heavy); display: block; }
 .them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; text-align: left; transition: transform .4s var(--spring); transform-origin: left; }
 .them > span:first-child { grid-column: 1 / -1; font-size: var(--t-label); font-weight: 560; }
 .them b { font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; }
-.them > i { font-style: normal; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: var(--face, #fff); color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
+.them > i { font-style: normal; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: #fff; color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
 /* The pill alone answers, as House's "Play": the label and the figure stay still, since a figure that changes size
    reads as a figure that changes value (the operator, 23 Dec 2026). The whole block stays one control, for its large
    touch area. From the notes "How a control answers". */
@@ -168,7 +168,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: var(--travel); }
 .side.higher { --c: var(--higher); --e: var(--higher-edge); } .side.lower { --c: var(--lower); --e: var(--lower-edge); }
-.btn { position: relative; width: 100%; height: 50px; border-radius: var(--r-control); background: var(--face, var(--c)); color: var(--on-side); box-shadow: 0 var(--travel) 0 var(--e); line-height: 1.1; transition: transform .5s var(--spring), box-shadow .5s var(--spring), background-color .2s; }
+.btn { position: relative; width: 100%; height: 50px; border-radius: var(--r-control); background: var(--c); color: var(--on-side); box-shadow: 0 var(--travel) 0 var(--e); line-height: 1.1; transition: transform .5s var(--spring), box-shadow .5s var(--spring), background-color .2s; }
 .btn b { display: block; font-size: var(--t-button); font-weight: var(--heavy); font-stretch: 106%; }
 .btn span { font-size: 13px; font-weight: 640; }
 .btn:active, .btn.pressed { transform: translateY(var(--travel)) scale(1.03, .9); box-shadow: 0 0 0 var(--e); transition-duration: .05s; }
@@ -207,7 +207,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 
 /* ---- Stake ---- */
 .dock { display: grid; grid-template-columns: repeat(3, 1fr) 1.5fr; gap: 8px; align-items: center; margin: 0 -12px; padding: 8px 12px 10px; position: sticky; z-index: 10; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); background: var(--ground); }
-.coin { height: 44px; border-radius: var(--r-control); background: var(--face, var(--surface)); font-weight: 740; font-size: 17px; box-shadow: 0 4px 0 #d3d7e4; transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
+.coin { height: 44px; border-radius: var(--r-control); background: var(--surface); font-weight: 740; font-size: 17px; box-shadow: 0 4px 0 #d3d7e4; transition: transform .4s var(--spring), box-shadow .4s var(--spring); }
 .coin:active { transform: translateY(4px) scale(1.04, .9); box-shadow: none; transition-duration: .05s; }
 .coin.on { transform: translateY(4px); box-shadow: none; background: var(--ink); color: #fff; }
 .dock p { font-size: 13px; color: var(--soft); line-height: 1.3; } .dock p b { color: var(--ink); font-size: 15px; }
@@ -291,7 +291,10 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .purse { padding: 14px 16px 12px; text-align: left; } .purse b { font-size: 24px; } .purse > span { font-size: 13px; }
   .who { display: block; width: 100%; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .22); color: inherit; font-size: 14px; font-weight: 600; text-align: left; text-decoration: none; }
 }
-@media (min-width: 900px) and (max-height: 820px) { .hero, .hero:has(> h1) { padding-block: 18px 84px; } .chart { height: 52px; } .btn { height: 72px; } .card { gap: 14px; padding: 18px; } }
+/* Under 900 px of window height, every screen's band takes 18 px at its top and 84 at its foot (under 821 px until
+   23 Dec 2026: a screen of 1440 x 900 leaves the page less than 900, see "Play in a laptop's window" below). */
+@media (min-width: 900px) and (max-height: 899px) { .hero, .hero:has(> h1) { padding-block: 18px 84px; } }
+@media (min-width: 900px) and (max-height: 820px) { .chart { height: 52px; } .btn { height: 72px; } .card { gap: 14px; padding: 18px; } }
 @media (max-width: 899px) {
   .checking-note { bottom: calc(var(--proto) + var(--nav) + 8px + env(safe-area-inset-bottom)); } /* the other screens stay within reach */
   .card:has(.undo) .price, .rides .chart { visibility: hidden; }
@@ -352,7 +355,23 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .five > .feed { grid-area: 3 / 3; flex-direction: column; align-items: start; height: 0; min-height: 100%; -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
   .five > .feed li { height: 38px; } .five > .feed li:nth-child(n + 4) { display: none; }
 }
-@media (min-width: 900px) and (max-height: 1059px) { .five .chart { height: 52px; } .five .btn { height: 72px; } .five .card { gap: 14px; padding: 18px; } }
+@media (min-width: 900px) and (max-height: 1059px) { .five .btn { height: 72px; } }
+@media (min-width: 900px) and (min-height: 900px) and (max-height: 1059px) { .five .chart { height: 52px; } .five .card { gap: 14px; padding: 18px; } }
+/* ---- Play in a laptop's window, from the notes (23 Dec 2026, the operator:). A screen of 1440 x 900 leaves the page less than 900 px: the menu bar and the browser's bars take their
+   share, and Play ran past the window by nothing but blank (the second row's card feet and the page's foot). Under 900
+   px of window height the page takes that room from what is blank first, then from the chart: the page's foot 18 px,
+   the card's inner spaces 16 and 12 px, the strips' place 40 px, which still holds a strip's two lines; the chart keeps
+   what is left of the window, from 52 px down to 34 px, the phone's. The buttons (72 px from 1059 px down), the
+   figures, the words and the stake bar keep their size. The rest of the page, measured on Play from 900 to 1920 px
+   wide: 719 px with the opening sentence (714 under 1440 px, where it is smaller), 680 px without; 4 px kept for the
+   browsers (the prototype's 720 and 681). ---- */
+@media (min-width: 900px) and (max-height: 899px) {
+  main.play.five { padding-bottom: 18px; }
+  .five .card { gap: 12px; padding: 16px; }
+  .five .way, .five .ride { height: 40px; }
+  .five .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
+  .returning .five .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }
+}
 @media (min-width: 900px) and (max-width: 1187px) { .five > .dock { gap: 8px; } .five > .feed li { font-size: 14px; padding: 0 12px 0 8px; gap: 5px; } .five .key { margin-left: 12px; } }
 
 /* ---- Five markets: on Play from 900 px the second row reaches the bottom of the window, so what rises from the bottom
