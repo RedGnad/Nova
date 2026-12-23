@@ -2,8 +2,8 @@
 
 **Everyone bets against the house. Here, you can be the house.**
 
-Will stellar, bitcoin, ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap. A depositor
-puts dollars in the house, which takes the other side of every bet, and shares what it wins or loses. The
+Will stellar, bitcoin, ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap.
+A depositor puts dollars in the house, which takes the other side of every bet, and shares what it wins or loses. The
 [Reflector](https://reflector.network) oracle on Stellar sets both prices of a round: nobody signs the result, and
 anyone can trigger the settlement.
 
@@ -53,7 +53,12 @@ results, your bets in play and your share of the house.
 
 ## How to run
 
-You need Node 22.12 or later. Nothing to sign up for, and no key to ask us for.
+You need Node 22.12 or later. Nothing to sign up for, no environment variable to set, and no key to ask us for.
+
+```
+git clone https://github.com/RedGnad/Nova.git
+cd Nova
+```
 
 **On a network inside your machine** (Docker required): a whole round lasts about a minute. The prices are made up by
 a stand-in for the oracle, and the page says so at the foot of every page. This needs neither testnet nor us.
@@ -180,7 +185,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Criterion | What Nova shows | Where to check it |
 |---|---|---|
 | Working product | A bet from a fingerprint to its payout on testnet, against the real oracle, and a house that takes deposits and withdrawals | The live link above; `npm run verify`; the transactions of "Proven on testnet"; `npm run local`, which needs neither testnet nor us |
-| Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. Of the 380 entries listed on 18 Dec 2026, read by their descriptions, none presents such a house | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs`; the reading of the field in [docs/facts.md](docs/facts.md) |
+| Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. Of the 802 entries listed on 23 Dec 2026, the first 533 read by their descriptions and the later ones searched by words, none presents such a house for short bets on a price | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs`; the reading of the field in [docs/facts.md](docs/facts.md) |
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
