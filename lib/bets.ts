@@ -172,7 +172,7 @@ export function stakeOn(reading: Reading, bets: Bet[], time: number, market: num
 /** True while a bet's fate is unknown: nothing new may be signed. */
 export const blocked = (bets: Bet[]) => bets.some((bet) => bet.phase === "checking");
 
-export type Refusal = "wait" | "closed" | "max" | "min" | "notEnough";
+export type Refusal = "wait" | "closed" | "max" | "min" | "notEnough" | "full";
 
 export interface Tap {
   time: number;
@@ -182,6 +182,11 @@ export interface Tap {
   now: number;
   /** A new id, used only if the tap starts a bet. */
   id: string;
+  /**
+   * What that side can still take in the round, by the contract's rule, the page's own bets on their way counted:
+   * a tap past it would be refused by the contract. Unknown (undefined) until the round is read.
+   */
+  room?: bigint;
 }
 
 const GOING: Phase[] = ["held", "waiting", "sending", "again", "opening", "checking"];
@@ -227,21 +232,36 @@ export function ask(
 
 /**
  * A tap on a side. It adds to the bet held on that side of that round, or holds a new one. Refused before anything
- * is called when a fate is unknown, in a round's last seconds, past the largest bet or beyond the balance.
+ * is called when a fate is unknown, in a round's last seconds, past the largest bet, beyond the balance, or past what
+ * the side can still take ("full"), so that no tray and no signature start for a bet the contract would refuse.
  */
 export function tap(bets: Bet[], reading: Reading, limits: Limits, tapped: Tap): { bets: Bet[]; refused?: Refusal } {
-  const { time, market, side, stake, now, id } = tapped;
+  const { time, market, side, stake, now, id, room } = tapped;
   if (blocked(bets)) return { bets, refused: "wait" };
   if (now >= time * 1000 - CLOSING_MS) return { bets, refused: "closed" };
   if (stake < limits.minBet || stake % (DOLLAR / 100n) !== 0n) return { bets, refused: "min" };
   if (available(reading, bets) < stake) return { bets, refused: "notEnough" };
   const held = bets.find((bet) => bet.phase === "held" && bet.time === time && bet.market === market && bet.side === side);
+  // The held bet is not on its way yet: the room it is checked against does not count it.
+  if (room !== undefined && (held?.amount ?? 0n) + stake > room) return { bets, refused: "full" };
   if (held) {
     if (held.amount + stake > limits.maxBet) return { bets, refused: "max" };
     return { bets: bets.map((bet) => (bet === held ? { ...bet, amount: bet.amount + stake, tappedAt: now } : bet)) };
   }
   if (stake > limits.maxBet) return { bets, refused: "max" };
   return { bets: [...bets, { id, time, market, side, amount: stake, phase: "held", tappedAt: now, mine: true }] };
+}
+
+/**
+ * Of the bets that came back because their round closed while the account was being opened, those still to offer in
+ * the open round `open`: none once this page holds a bet there, held, waiting, on its way or in, or the reading shows
+ * a stake there. The player has chosen again, and a press would bet a second time.
+ */
+export function offeredAgain(missed: Bet[], bets: Bet[], reading: Reading | null, open: number): Bet[] {
+  const chosen =
+    bets.some((bet) => bet.mine && bet.market >= 0 && bet.time === open && bet.phase !== "back") ||
+    (reading?.seats ?? []).some((seat) => seat.time === open && [...seat.higher, ...seat.lower].some((stake) => stake > 0n));
+  return chosen ? [] : missed;
 }
 
 /** Takes back a bet still in its Undo time. */

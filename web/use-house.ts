@@ -770,7 +770,11 @@ const REFUSALS: Record<number, string> = {
 /** True when the contract refused a bet because its side is full. */
 export const sideFull = (reason: unknown) => reason instanceof ChainError && reason.contractCode === HouseError.SideFull;
 
-export function explain(reason: unknown): string {
+/**
+ * A failed call in the page's own words, never the node's. `unsent`: the caller knows nothing left (a bet: anything
+ * after its sending is "unconfirmed", lib/deliver.ts), so the sentence may say nothing was taken.
+ */
+export function explain(reason: unknown, unsent = false): string {
   if (reason instanceof ChainError && reason.contractCode && REFUSALS[reason.contractCode]) {
     return REFUSALS[reason.contractCode]!;
   }
@@ -785,7 +789,7 @@ export function explain(reason: unknown): string {
   if (error?.name === "NotAllowedError" || /NotAllowedError|timed out or was not allowed/.test(message)) {
     return "The fingerprint was cancelled. Nothing was done.";
   }
-  // Never a transaction's encoded result or any other long code: only the words around it.
-  const words = message.replace(/\S{40,}/g, "…").slice(0, 160);
-  return `It did not go through: ${words}`;
+  // The node's own words (a ledger it could not read, a limit it reached) stay in the console.
+  console.warn("Not through:", message.slice(0, 300));
+  return unsent ? "Stellar could not take it just now. Nothing was taken. Try again." : "It did not go through. Try again.";
 }

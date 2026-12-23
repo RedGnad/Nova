@@ -134,6 +134,15 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .feed .mark { --m: 24px; } .feed span:not(.mark) { color: var(--soft); }
 .feed em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: var(--r-small); color: var(--soft); background: var(--well); }
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
+.feed li.oracle { background: var(--well); }
+
+/* ---- A late price: the card says it in the words of a bet's strip, in grey, never red: nobody did anything wrong.
+   From 900 px under the buttons, in the place a bet's strip takes, while no strip is there; on a phone after the
+   market's name, the price in its place, unless a strip of the player's on that card already says it. Over the chart
+   it would hide the last steps whenever the price ended high. ---- */
+.late-tag { display: none; padding: 4px 8px; border-radius: var(--r-pill); background: var(--well); color: var(--soft); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; }
+@media (max-width: 899px) { .card.price-late:not(:has(.ride.late)) .top > .late-tag { display: block; } }
+@media (min-width: 900px) { .card.price-late .way:not(:has(.ride)) > .late-tag { display: block; position: absolute; left: 0; top: 50%; translate: 0 -50%; } }
 
 /* ---- Market cards ---- */
 .cards { display: grid; gap: 10px; }
@@ -153,7 +162,9 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .times { display: none; }
 .top .price { margin-left: auto; font-size: 15px; font-weight: 640; }
 
-.stakes { display: grid; grid-template-columns: 30px 1fr 30px; gap: 8px; align-items: center; font-size: 13px; font-weight: 720; }
+/* A side's total takes its column's width and more when it needs it ($300 and up at 1440, $1,000 and up at 390): the
+   bar gives the room, the figure is never cut. */
+.stakes { display: grid; grid-template-columns: minmax(30px, max-content) 1fr minmax(30px, max-content); gap: 8px; align-items: center; font-size: 13px; font-weight: 720; }
 .stakes .h { color: var(--higher); } .stakes .r { color: var(--lower); text-align: right; }
 /* Blank until the round is read: the blank keeps the line of its figure, so that the buttons never move at that read. */
 .stakes > span:empty::before { content: "\200b"; }
@@ -190,7 +201,7 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 @keyframes pop { 0% { transform: scale(.4); } }
 
 /* ---- Bets on their way: one strip per round still to be paid, oldest first, filling up to its result ---- */
-.way { height: 34px; }
+.way { position: relative; height: 34px; }
 .way > div { display: flex; gap: 6px; }
 .place { flex: 1 1 0; min-width: 0; container-type: inline-size; transition: flex-basis .4s var(--spring), flex-grow .4s var(--spring); } .place:not(.has) { display: none; }
 .way:has(.wide) .place:not(.wide) { flex: 0 0 24%; }
@@ -234,7 +245,7 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .card { padding: 22px; gap: 18px; }
   .card { grid-template-areas: "top" "chart" "stakes" "pair" "foot"; } .chart { grid-area: chart; height: 88px; } .line { stroke-width: 2.5; }
   .top { height: 44px; gap: 14px; } .top .mark { --m: 44px; } .top .price { font-size: 18px; }
-  .stakes { font-size: 16px; grid-template-columns: 38px 1fr 38px; } .meter { height: 20px; }
+  .stakes { font-size: 16px; grid-template-columns: minmax(38px, max-content) 1fr minmax(38px, max-content); } .meter { height: 20px; }
   .pair { gap: 14px; } .btn { height: 92px; } .btn span { font-size: 15px; }
   .side { position: relative; } .undo { right: 50%; top: calc(100% + 14px); translate: 50% 0; height: 42px; padding: 0 24px; }
   .way, .ride { height: 48px; } .ride { font-size: 15px; padding: 0 14px; } .ride.won .what, .ride.lost .what { font-size: 22px; } .ride.refund .what { font-size: 17px; } .ride.won .moves, .ride.refund .what { font-size: 15px; }

@@ -16,6 +16,7 @@ import {
   type Kept,
   Ledger,
   nothingLeft,
+  offeredAgain,
   onItsWay,
   openFates,
   prune,
@@ -553,4 +554,39 @@ test("eight dollars and a ten dollar stake: the tap is refused, but the account 
   assert.equal(press([], read, 0, Side.Higher, 10, T0).refused, "notEnough");
   assert.equal(nothingLeft(read, 0, [], LIMITS.minBet), false);
   assert.equal(press([], read, 0, Side.Higher, 8, T0).refused, undefined);
+});
+
+test("a side that cannot take the smallest bet refuses the tap before anything is held, so no tray and no signature", () => {
+  // Filled to $428.50 in cents: half a cent of room is left, never 0.
+  const halfCent = DOLLAR / 200n;
+  const tapped = (dollars: number, room: bigint, bets: Bet[] = []) =>
+    tap(bets, reading(100), LIMITS, { time: TIME, market: 1, side: Side.Higher, stake: usd(dollars), now: T0, id: `r${(ids += 1)}`, room });
+  assert.deepEqual(tapped(5, halfCent), { bets: [], refused: "full" });
+  // A room above the smallest bet but under the stake: refused the same way, nothing held.
+  assert.deepEqual(tapped(5, usd(3) + DOLLAR / 2n), { bets: [], refused: "full" });
+  // A second tap on a held bet counts what is held: $5 held, $5 more, $8 of room.
+  const held = tapped(5, usd(8)).bets;
+  assert.equal(held.length, 1);
+  assert.deepEqual(tapped(5, usd(8), held), { bets: held, refused: "full" });
+  // Room enough: the tap holds its bet. A room not read yet decides nothing.
+  assert.equal(tapped(5, usd(5)).bets[0]?.phase, "held");
+  assert.equal(press([], reading(100), 1, Side.Higher, 5, T0).bets[0]?.phase, "held");
+});
+
+test("a bet whose round closed while the account opened is offered again only if the player has not bet again", () => {
+  const OPEN = TIME + 300;
+  const missed: Bet = { id: "m", time: TIME, market: 1, side: Side.Higher, amount: usd(5), phase: "back", back: "closed", tappedAt: T0, mine: true };
+  // Nothing in the open round yet: the offer stands.
+  assert.deepEqual(offeredAgain([missed], [missed], reading(100), OPEN), [missed]);
+  // The player tapped again in the open round, and that bet went in: a press would bet $5 more.
+  const again: Bet = { ...missed, id: "n", time: OPEN, phase: "in", back: undefined, inLedger: 12 };
+  assert.deepEqual(offeredAgain([missed], [missed, again], reading(100), OPEN), []);
+  // Still held or on its way: the same.
+  assert.deepEqual(offeredAgain([missed], [missed, { ...again, phase: "held" }], reading(100), OPEN), []);
+  assert.deepEqual(offeredAgain([missed], [missed, { ...again, phase: "sending" }], reading(100), OPEN), []);
+  // The page lost that bet (a reload) but the reading shows a stake in the open round.
+  const seat = { time: OPEN, higher: [0n, usd(5), 0n, 0n, 0n], lower: [0n, 0n, 0n, 0n, 0n] };
+  assert.deepEqual(offeredAgain([missed], [missed], reading(95, 12, [seat]), OPEN), []);
+  // A bet undone in the open round leaves the offer.
+  assert.deepEqual(offeredAgain([missed], [missed, { ...again, phase: "back", back: "undone" }], reading(100), OPEN), [missed]);
 });

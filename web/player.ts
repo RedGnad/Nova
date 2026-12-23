@@ -19,7 +19,7 @@ import {
   simulate,
   TransactionFailed,
 } from "../lib/chain.js";
-import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent } from "../lib/deliver.js";
+import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent, TOO_MANY_ACCOUNTS_WORDS } from "../lib/deliver.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
 import { afterOpening, type Entry, heldOf, type Lookup, lookupOf, type Opening } from "../lib/opening.js";
@@ -185,7 +185,12 @@ export class PlayerAccount {
     report(FINGERPRINT);
     this.afterFingerprint = () => report("Creating your account on Stellar");
     const created = await this.kit.createWallet("Nova", `Nova ${new Date().toISOString().slice(0, 10)}`, { autoSubmit: true });
-    if (!created.submitResult?.success) throw created.submitResult?.error ?? new Error("The account was not created");
+    if (!created.submitResult?.success) {
+      const error = created.submitResult?.error;
+      // Our relay's limit on new accounts from one address: its own sentence, nothing sent.
+      if (error instanceof Error && error.message.startsWith(TOO_MANY_ACCOUNTS_WORDS)) throw new Plain(error.message);
+      throw error ?? new Error("The account was not created");
+    }
     await this.connected(created.contractId);
     this.opening = { kind: "open", address: created.contractId };
   }

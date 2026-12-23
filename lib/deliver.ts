@@ -188,6 +188,13 @@ async function watch(way: Way, hash: string | null, { expiration, readableUntil 
  * What our relay's answer says of one sending. Our server marks `nothingSent: true` only with a proof; every other
  * failure, and any answer that is not our server's, leaves the call's fate unknown.
  */
+/**
+ * Our relay's own code when an address has opened its share of new accounts in the last hour: nothing was sent. The
+ * account kit hands the page only the answer's words, so they start the same way each time.
+ */
+export const TOO_MANY_ACCOUNTS = "tooManyAccounts";
+export const TOO_MANY_ACCOUNTS_WORDS = "Too many new accounts from here";
+
 export function readRelayAnswer(status: number, body: unknown): Sent | { kind: "plain"; detail: string } {
   const answer = (body && typeof body === "object" ? body : null) as {
     success?: boolean;

@@ -138,20 +138,20 @@ its operator.
 | Info.2 | The secrets go from the operator's machine to the host through standard input, never printed, never in the repository | **Guard** `scripts/live-keys.ts`, `store` |
 | Info.3 | The browser makes the key as not extractable: a script can ask it to sign, not read it | **Guard** `web/second-key.ts`, `makeKeys` |
 | Info.4 | A path is made absolute and normalised before it is joined to the built page's folder, so it cannot climb out of it | **Guard** `server/main.ts`, `page` |
-| Info.5 | A visitor's address is kept in memory for one minute to count its calls, never written | **Guard** `server/api.ts`, `tooMany` |
+| Info.5 | A visitor's address is kept in memory to count its calls, for one minute, and on our host its account creations, for one hour; never written | **Guard** `server/api.ts`, `tooMany`, `creationWait` |
 
 ### Denial of service
 
 | Issue | What answers it | Ends in |
 |---|---|---|
 | DoS.1 | 30 calls a minute per visitor, the visitor named by Railway's proxy and not by the caller's headers | **Guard** `server/api.ts`, `tooMany`, with `server/main.ts`, `visitorOf` |
-| DoS.2 | The count is per visitor; many visitors, or more than 10,000 at once (the count then starts again), are not limited together. Left open: the fees are test XLM, from the hosted relay and a spare account | **Open** |
+| DoS.2 | The count is per visitor; many visitors, or more than 10,000 at once (the count then starts again), are not limited together. An account creation costs the most of any call and needs no tap once scripted: on our host, 10 an hour per address, counted once handed to the network, refused with a code of its own and nothing sent (not on a clone, where every visitor is the same address). Left open: many addresses together; the fees are test XLM, from the hosted relay and a spare account | **Test** `ten new accounts an hour per address on our host`, in `server/http.test.ts`; **Open** for many addresses |
 | DoS.3 | A call the hosted relay did not send goes to the spare account | **Guard** `server/payer.ts`, `FallbackPayer` |
 | DoS.4 | Settling, paying and collecting take no signature: anyone can do them | **Guard** `contracts/house/src/lib.rs`, `House::settle`, `House::pay`, `House::collect` |
 | DoS.5 | A missing record means "wait" for 30 minutes, then that market's round refunds | **Test** `a_market_without_a_record_waits_then_refunds_alone` |
 | DoS.6 | A product too large to count is taken as a move too far: that round refunds, the settlement goes on | **Test** `a_price_too_large_to_count_refunds_and_does_not_stop_settlement` |
 | DoS.7 | One call pays 25 seats; anyone can call again. With five markets, 25 seats and a request use 69.8 % of the tightest limit, the event bytes (measured on a local network whose limits equal testnet's) | **Test** `a_full_time_is_paid_over_several_calls_each_seat_once` |
-| DoS.8 | One person can open many accounts, each with 100 welcome dollars, and stake them on one side until it is full | **Limits** "One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open." |
+| DoS.8 | One person can open many accounts, each with 100 welcome dollars, and stake them on one side until it is full; through our host, from one address, 10 new accounts an hour at most (DoS.2), so $1,000 of welcome dollars | **Limits** "One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open." |
 | DoS.9 | A pause stops new bets and deposits only | **Limits** "The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal." |
 | DoS.10 | A bet is refused when the house could not pay the worst of every open time and every waiting withdrawal | **Test** `the_rules_hold_over_random_play` (rule 3); at the exact boundary, `a_bet_may_take_the_last_of_the_free_money_and_no_more` and `a_withdrawal_may_leave_the_free_money_at_zero_never_below` |
 | DoS.11 | An account can wait for at most 12 times at once | **Guard** `contracts/house/src/lib.rs`, `House::bet` (`TooManyOpenBets`) |

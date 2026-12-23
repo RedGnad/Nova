@@ -5,7 +5,8 @@ import { BoardHero, BoardScreen } from "./board.js";
 import { clock, countdown, dollars, nameOf, price, shortAddress } from "./format.js";
 import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
-import { CheckingNote, FirstBet, Help, Mark, PlayHero, PlayScreen, PRICE_LATE, Roll, useTick, type Wanted } from "./play.js";
+import { CheckingNote, FirstBet, Help, Mark, PlayHero, PlayScreen, Roll, useTick, type Wanted } from "./play.js";
+import { priceLate } from "./strips.js";
 import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
@@ -218,8 +219,7 @@ function MarketHero({ house, market }: { house: House; market: number }) {
   const open = openTime(now, house.step);
   const closing = now >= open - 5;
   const left = closing ? open - now : open - 5 - now;
-  // Not said in a tab just shown again until the oracle is read again: its last record may be old news.
-  const late = house.caughtUp && last !== undefined && now - (last.timestamp + house.step) >= PRICE_LATE;
+  const late = priceLate(house, name, now);
   return (
     <section className="hero one">
       {/* The markets in the contract's order, the one shown in white; on a phone the logos alone, each named for a screen reader. */}

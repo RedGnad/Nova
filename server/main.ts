@@ -9,7 +9,7 @@ import { Keypair, rpc } from "@stellar/stellar-sdk";
 import type { Network } from "../lib/network.js";
 import { readHouseConfig } from "../lib/house.js";
 import { readKey } from "../scripts/home.js";
-import { createApi } from "./api.js";
+import { createApi, CREATIONS_PER_HOUR } from "./api.js";
 import { listener, securityHeaders } from "./http.js";
 import { EventFeed } from "./events.js";
 import { HouseKeeper } from "./house-keeper.js";
@@ -31,7 +31,8 @@ const payerKey = NOVA_PAYER_SECRET ? Keypair.fromSecret(NOVA_PAYER_SECRET) : NOV
 const accountPayer = payerKey ? new AccountPayer(server, network, payerKey) : null;
 const payer = await choosePayer();
 let feed: EventFeed | null = null;
-const handle = createApi(server, network, payer, () => feed?.view() ?? null);
+// On a clone every visitor is this machine's own address: account creations are counted on our host only.
+const handle = createApi(server, network, payer, () => feed?.view() ?? null, { creationsPerHour: isPublic ? CREATIONS_PER_HOUR : null });
 
 createServer(listener(handle, PAGE, visitorOf, securityHeaders(network))).listen(port, isPublic ? "0.0.0.0" : "127.0.0.1", () => {
   console.log(`\n  Nova on ${network.label}: http://localhost:${port}`);

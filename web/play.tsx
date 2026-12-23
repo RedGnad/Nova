@@ -3,15 +3,18 @@
  * for the latest line and the demo part of the bars.
  */
 import { type CSSProperties, type ReactElement, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
-import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
+import { type Bet, offeredAgain, type Phase, type Reading, stakeOn } from "../lib/bets.js";
+import { DOLLAR, Outcome, payoutOf, type Round, type Side } from "../lib/house.js";
 import { firstView } from "../lib/opening.js";
 import { lastResult } from "../lib/times.js";
-import { openTime, type RideBet } from "./blocks.js";
-import { capOf, paidBets, roomFor } from "./derive.js";
+import { openTime } from "./blocks.js";
+import { capOf, roomFor } from "./derive.js";
+import { latestOf, PRICE_LATE, priceLate, type Shown, type Strip, stripsOf } from "./strips.js";
+
+export { PRICE_LATE };
 import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
 import { type Bets, coming, refusalWord } from "./use-bets.js";
-import type { Feed, FeedEvent } from "./use-feed.js";
+import type { Feed } from "./use-feed.js";
 import type { House } from "./use-house.js";
 import { type Landing, resultKey, type Stage } from "./use-landing.js";
 import { bump, buzz, calm, fly } from "./motion.js";
@@ -26,13 +29,6 @@ const BAR_FLOOR = 40n * DOLLAR;
 const CLOSING = 5;
 /** Measured on the live page: 34 to 39 s from the final price's time to the payment. Only the "Paying" count uses it. */
 export const PAYING = 40;
-/**
- * Seconds past its time before a record still unread is said late: on a bet's strip, a request's strip and a market's
- * band. On testnet the oracle's records were readable 29.8 and 30.9 s after their time (measured on 18 Dec 2026) and
- * the page reads every 5 s, so it sees them 31 to 37 s after: at 40 s, a record or a read a few seconds slow would show
- * "late" for nothing. A wrong "late" is worse than none. Wording only: no amount and no call depend on it.
- */
-export const PRICE_LATE = 60;
 export const arrow = (side: Side) => (side === 0 ? "↑" : "↓");
 const sideName = (side: Side) => (side === 0 ? "Higher" : "Lower");
 
@@ -178,16 +174,6 @@ const onCard = new Set<string>();
 const LATEST_SHOWN = 2;
 
 /**
- * Whether a result of this account is, or is about to be, on its card: its seat still read (the strip waits for its
- * payment), or a strip of that market standing at its time (the three strips of the open round's past, or a late
- * round's result kept on the first strip).
- */
-function cardShows(house: House, bets: Bets, now: number, time: number, market: number): boolean {
-  const held = bets.reading?.seats.some((seat) => seat.time === time && (seat.higher[market] ?? 0n) + (seat.lower[market] ?? 0n) > 0n);
-  return Boolean(held) || stripsOf(house, bets, market, now).some((strip) => strip.time === time);
-}
-
-/**
  * What the others do, two events at most: demo accounts and other players. The house's result is the band's label. The
  * player's own bets are on their buttons, strips and balance, and live on You: their placed bets never come in, and a
  * result only when its card could not show it (a payment older than the strips, read on arrival). A line names its
@@ -195,16 +181,9 @@ function cardShows(house: House, bets: Bets, now: number, time: number, market: 
  */
 export function Latest({ house, feed, bets, now }: { house: House; feed: Feed | null; bets: Bets; now: number }) {
   const list = useRef<HTMLOListElement>(null);
-  const items = (feed?.latest ?? [])
-    .filter((event): event is Shown => {
-      if (event.kind === "settled") return false;
-      if (event.account !== house.address) return true;
-      if (event.kind === "placed") return false;
-      const key = `${event.account}-${event.time}-${event.market}`;
-      if (cardShows(house, bets, now, event.time, event.market)) onCard.add(key);
-      return !onCard.has(key);
-    })
-    .slice(0, LATEST_SHOWN);
+  // Every price late: the cause is the oracle's, not a market's. Said once, first, taking one of the places.
+  const oracleLate = house.config.markets.every((name) => priceLate(house, name, now));
+  const items = latestOf(feed?.latest ?? [], house, bets, now, onCard, oracleLate ? LATEST_SHOWN - 1 : LATEST_SHOWN);
   const first = items[0] ? keyOf(items[0]) : null;
   const before = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -226,6 +205,11 @@ export function Latest({ house, feed, bets, now }: { house: House; feed: Feed | 
   // The row is always there, empty if need be: its first line must never push the buttons down.
   return (
     <ol className="feed" ref={list} aria-label="Latest on the contract">
+      {oracleLate ? (
+        <li key="oracle" className="oracle">
+          <b>The oracle's prices are late</b>
+        </li>
+      ) : null}
       {items.map((event) => (
         <li key={keyOf(event)} className="num">
           <FeedLine house={house} event={event} />
@@ -234,9 +218,6 @@ export function Latest({ house, feed, bets, now }: { house: House; feed: Feed | 
     </ol>
   );
 }
-
-/** An event the line shows: a bet placed or a payment. */
-type Shown = Exclude<FeedEvent, { kind: "settled" }>;
 
 const keyOf = (event: Shown) =>
   event.kind === "paid"
@@ -307,6 +288,23 @@ function demoOn(house: House, feed: Feed | null, agreed: Map<string, [bigint, bi
   return read?.complete ? (agreed.get(key) ?? [0n, 0n]) : [0n, 0n];
 }
 
+/**
+ * What a side of the open round can still take, by the contract's rule: the round's entry with this page's bets on
+ * their way and not yet in it, held ones left out (they may be undone). Unknown until the round's entry is read.
+ */
+export function roomOn(house: House, bets: Bets, open: number, market: number, side: Side): bigint | undefined {
+  if (!house.timesRead.has(open)) return undefined;
+  const entry = house.times.get(open);
+  const round = entry?.rounds[market];
+  const inEntry = { ledger: house.state.ledger, went: bets.reading?.went };
+  const onWay = (one: Side) =>
+    coming(bets.bets, inEntry, open, market, one)
+      .filter((bet) => bet.phase !== "held")
+      .reduce((sum, bet) => sum + bet.amount, 0n);
+  const totals = { higher: (round?.higher ?? 0n) + onWay(0), lower: (round?.lower ?? 0n) + onWay(1) };
+  return roomFor(side, round ? { ...round, ...totals } : (totals as Round), capOf(entry, house.state), house.config);
+}
+
 export function Card({ house, bets, market, now, feed, onTap, agreed, landing, alone = false }: CardProps & { alone?: boolean }) {
   const name = house.config.markets[market]!;
   const { step } = house;
@@ -336,9 +334,11 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing, a
   // On a phone the strips take the chart's place: it must not show between them.
   const strips = stripsOf(house, bets, market, now);
   const rides = strips.some((strip) => strip.stakes[0] + strip.stakes[1] > 0n);
+  // The card keeps its last price and its chart the gap; play.css says where the words go and when a strip says it.
+  const late = priceLate(house, name, now);
 
   return (
-    <article className={`card${closing ? " locked" : ""}${rides ? " rides" : ""}`} data-market={market} aria-label={nameOf(name)}>
+    <article className={`card${closing ? " locked" : ""}${rides ? " rides" : ""}${late ? " price-late" : ""}`} data-market={market} aria-label={nameOf(name)}>
       <div className="top">
         <Mark market={name} />
         <h2>
@@ -347,6 +347,7 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing, a
             <i aria-hidden="true">›</i>
           </a>
         </h2>
+        <span className="late-tag">Price late</span>
         <Roll text={last ? price(last.price, name) : ""} className="price" />
       </div>
       <Chart house={house} market={name} />
@@ -367,7 +368,9 @@ export function Card({ house, bets, market, now, feed, onTap, agreed, landing, a
           const going = comingOn(side).filter((bet) => bet.phase !== "back");
           const latest = going.at(-1);
           const held = going.find((bet) => bet.phase === "held");
-          const full = roomFor(side, round, capOf(entry, house.state), house.config) === 0n;
+          // Full when not even the smallest bet fits: stakes in cents can leave a room of half a cent, never 0.
+          const room = roomOn(house, bets, open, market, side);
+          const full = room !== undefined && room < house.config.terms.min_bet;
           const note = bets.notes.find((one) => one.market === market && one.side === side);
           const word = latest ? (STATE_WORDS[latest.phase] ?? "") : mine > 0n ? " in" : "";
           const label = note?.text ?? (mine > 0n ? `${shortDollars(mine)}${word}` : full ? "Full" : "");
@@ -444,71 +447,6 @@ function Chart({ house, market }: { house: House; market: string }) {
   );
 }
 
-// ---- Bets on their way: one strip per round still to be paid, oldest first ----
-
-export interface Strip {
-  time: number;
-  stakes: [bigint, bigint];
-  unsure: "Sending" | "Checking" | null;
-  paid: { back: bigint } | null;
-}
-
-/** What a strip says while one of its bets is signed and sent, or its fate is unknown. */
-export function unsureOn(bets: Bets, times: number[], market: number): Strip["unsure"] {
-  const onWay = bets.bets.filter(
-    (bet) =>
-      times.includes(bet.time) &&
-      bet.market === market &&
-      bets.reading !== null &&
-      (bet.phase === "sending" || bet.phase === "again" || bet.phase === "opening" || bet.phase === "checking"),
-  );
-  return onWay.some((bet) => bet.phase === "checking") ? "Checking" : onWay.length ? "Sending" : null;
-}
-
-function stripsOf(house: House, bets: Bets, market: number, now: number): Strip[] {
-  const { step } = house;
-  const open = openTime(now, step);
-  const reading = bets.reading;
-  // A result whose time is not read since its settlement is not shown until it is: never as a refund.
-  const results = paidBets(house.paid, house.times, house.config, house.landing).filter(
-    (bet): bet is RideBet & { paid: { back: bigint } } => bet.market === market && bet.paid?.back != null,
-  );
-  const first = open - 3 * step;
-  // Rounds older than the first strip still unpaid on this market: their price is late, and the contract can wait 30
-  // minutes. They share the first strip, oldest first, until each is paid or refunded; the contract settles in order,
-  // so a newer round is never paid before them.
-  const late = (reading?.seats ?? [])
-    .filter((seat) => seat.time < first && (seat.higher[market] ?? 0n) + (seat.lower[market] ?? 0n) > 0n)
-    .map((seat) => seat.time)
-    .sort((left, right) => left - right);
-  const seen = (time: number, side: Side) => {
-    const seat = reading?.seats.find((one) => one.time === time);
-    return reading ? stakeOn(reading, bets.bets, time, market, side) : ((side === 0 ? seat?.higher : seat?.lower)?.[market] ?? 0n);
-  };
-  const unsureOf = (times: number[]) => unsureOn(bets, times, market);
-  return [3, 2, 1].map((back): Strip => {
-    const time = open - back * step;
-    if (back === 3 && late.length > 0) {
-      const times = [...late, time];
-      const sum = (side: Side) => times.reduce((total, one) => total + seen(one, side), 0n);
-      return { time: late[0]!, stakes: [sum(0), sum(1)], unsure: unsureOf(times), paid: null };
-    }
-    // A late round paid since: its result stays in the first strip until the round open at its settlement closes,
-    // unless the first strip's own round has a stake to show.
-    if (back === 3 && seen(time, 0) + seen(time, 1) === 0n) {
-      const shown = results.find((bet) => {
-        const settled = Number(house.times.get(bet.time)?.settled_at ?? 0n);
-        return bet.time < first && settled > 0 && openTime(settled, step) === open && !reading?.seats.some((seat) => seat.time === bet.time);
-      });
-      if (shown?.paid) return { time: shown.time, stakes: [shown.higher, shown.lower], unsure: null, paid: { back: shown.paid.back } };
-    }
-    // A result counts once the reading shows its payment (its seat gone): the balance and the strip then agree.
-    const result = reading?.seats.some((seat) => seat.time === time) ? undefined : results.find((bet) => bet.time === time);
-    const stakes: [bigint, bigint] = result ? [result.higher, result.lower] : [seen(time, 0), seen(time, 1)];
-    return { time, stakes, unsure: unsureOf([time]), paid: result?.paid ? { back: result.paid.back } : null };
-  });
-}
-
 /** `times`: on a market's page, when the open round's prices come, shown until a strip takes the place. */
 function Way({
   house,
@@ -541,6 +479,7 @@ function Way({
           );
         })}
       </div>
+      <span className="late-tag">Price late</span>
     </div>
   );
 }
@@ -607,15 +546,18 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
   }
 
   const left = finalAt - now;
-  // Past its final price's time, what the strip says hangs on records and a settlement: in a tab just shown again,
-  // not read since, it says "Checking" until they are, never "late" nor a count from what it read before.
-  const unread = left <= 0 && !house.caughtUp;
-  const late =
-    !unread &&
-    left <= -PRICE_LATE &&
-    (recordAt(finalAt) === undefined || recordAt(startAt) === undefined) &&
-    !(entry && entry.settled_at !== 0n);
+  const settled = Boolean(entry && entry.settled_at !== 0n);
+  const startMissing = from === undefined || from === 0n;
+  // A start price missing past its time is said at once: no count to a final time that cannot settle the round.
+  const startLate = startMissing && now - startAt >= PRICE_LATE;
+  // Past a price's time, what the strip says hangs on records and a settlement: in a tab just shown again, not read
+  // since, it says "Checking" until they are, never "late" nor a count from what it read before.
+  const unread = (left <= 0 || startLate) && !house.caughtUp;
+  const late = !unread && !settled && (startLate || (left <= -PRICE_LATE && (to === undefined || to === 0n)));
   const paying = left <= 0;
+  // The contract settles times in order: an earlier time still open past its own prices holds this one, however
+  // ready its prices are. Said by its time, with no count of seconds.
+  const behind = paying && !late && !unread && !settled ? house.state.openTimes.find((time) => time < strip.time && now - (time + 2 * step) >= PRICE_LATE) : undefined;
   const tens = Math.ceil((PAYING + left) / 10) * 10;
   return (
     <div
@@ -637,6 +579,10 @@ export function Ride({ house, market, name, strip, now, stage }: { house: House;
         ) : !paying ? (
           <>
             <i>Result in</i> {countdown(left).replace(/^0(\d:)/, "$1")}
+          </>
+        ) : behind !== undefined ? (
+          <>
+            After {clock(behind)}<i>, its price late</i>
           </>
         ) : (
           <>
@@ -835,15 +781,18 @@ export function FirstBet({
     done?.();
     setStep(null);
   };
+  // Never a button that bets twice: once the player has bet again in the open round, nothing is offered.
+  const offered = offeredAgain(bets.missed, bets.bets, bets.reading, open);
   const again = () => {
-    for (const bet of bets.missed) bets.tap(open, bet.market, bet.side, bet.amount);
+    for (const bet of offered) bets.tap(open, bet.market, bet.side, bet.amount, roomOn(house, bets, open, bet.market, bet.side));
     bets.clearMissed();
     setStep(null);
   };
 
   if (!step) return null;
-  const back = bets.missed.reduce((sum, bet) => sum + bet.amount, 0n);
-  const gone = bets.missed.length ? <p>That round closed, so your {shortDollars(back)} came back.</p> : null;
+  // Those bets were never signed: no dollar left the account, so nothing "came back".
+  const notBet = bets.missed.reduce((sum, bet) => sum + bet.amount, 0n);
+  const gone = bets.missed.length ? <p>That round closed first: your {shortDollars(notBet)} was not bet.</p> : null;
   const list = bets.missed.map((bet) => `${shortDollars(bet.amount)} on ${nameOf(house.config.markets[bet.market]!)} ${sideName(bet.side)}`).join(", ");
   const locked = now >= open - CLOSING;
   const views: Record<FirstStep, ReactElement> = {
@@ -994,16 +943,16 @@ export function FirstBet({
     ),
     closed: (
       <>
-        <h2>
-          That round closed. {shortDollars(back)} came back.
-        </h2>
-        <p>{list}.</p>
+        <h2>That round closed before your account was open.</h2>
+        <p>{list}: not bet.</p>
         <div className="row">
-          <button type="button" className="go" disabled={locked || !bets.ready} onClick={again}>
-            {locked ? "Next round opens now" : "Bet it in this round"}
-          </button>
+          {offered.length > 0 ? (
+            <button type="button" className="go" disabled={locked || !bets.ready} onClick={again}>
+              {locked ? "Next round opens now" : "Bet it in this round"}
+            </button>
+          ) : null}
           <button type="button" className="quiet" onClick={cancel}>
-            Not now
+            {offered.length > 0 ? "Not now" : "OK"}
           </button>
         </div>
       </>
@@ -1111,7 +1060,8 @@ export function PlayScreen({
       return;
     }
     const amount = stake * DOLLAR;
-    const refused = bets.tap(openTime(house.now(), house.step), market, side, amount);
+    const open = openTime(house.now(), house.step);
+    const refused = bets.tap(open, market, side, amount, roomOn(house, bets, open, market, side));
     if (refused) {
       bets.noteNow(market, side, refusalWord(refused, house));
       bump(button, "no");

@@ -68,7 +68,8 @@ export interface Bets {
   /** Bets of the first visit that came back because their round closed while the account was being made. */
   missed: Bet[];
   clearMissed: () => void;
-  tap: (time: number, market: number, side: Side, stake: bigint) => Refusal | null;
+  /** `room`: what the side can still take (lib/bets.ts, `Tap`), unknown until the round is read. */
+  tap: (time: number, market: number, side: Side, stake: bigint, room?: bigint) => Refusal | null;
   undo: (id: string) => void;
   /** Gives back every bet still waiting for the account. */
   cancelWaiting: () => void;
@@ -90,6 +91,7 @@ const WORDS: Record<Refusal, (house: House) => string> = {
   max: (house) => `Max $${house.config.terms.max_bet / DOLLAR}`,
   min: (house) => `Min $${house.config.terms.min_bet / DOLLAR}`,
   notEnough: () => "Not enough",
+  full: () => "Full",
 };
 export const refusalWord = (refusal: Refusal, house: House) => WORDS[refusal](house);
 
@@ -176,9 +178,10 @@ export function useBets(house: House | null): Bets {
         }
         console.error(reason);
         if (kept) ledger.drop((kept as Kept).nonce);
-        change((all) => update(all, id, { phase: "back", back: "notTaken", why: explain(reason) }));
+        // Every failure that reaches here left nothing on its way: one whose fate is unknown is "checking" above.
+        change((all) => update(all, id, { phase: "back", back: "notTaken", why: explain(reason, true) }));
         note(bet, sideFull(reason) ? "Full. Nothing taken" : "Nothing taken");
-        say(explain(reason));
+        say(explain(reason, true));
       } finally {
         if (kept) ledger.sent((kept as Kept).nonce);
       }
@@ -312,7 +315,7 @@ export function useBets(house: House | null): Bets {
   }, [address, set]);
 
   const tap = useCallback(
-    (time: number, market: number, side: Side, stake: bigint): Refusal | null => {
+    (time: number, market: number, side: Side, stake: bigint, room?: bigint): Refusal | null => {
       const current = houseRef.current;
       const read = readingRef.current;
       if (!current) return "wait";
@@ -325,6 +328,7 @@ export function useBets(house: House | null): Bets {
         stake,
         now: current.now() * 1000,
         id: `tap-${crypto.randomUUID()}`,
+        room,
       });
       if (answer.refused) return answer.refused;
       set(answer.bets);
