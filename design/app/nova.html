@@ -447,20 +447,6 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   #cards .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
   .returning #cards .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }
 }
-
-/* ---- With ?browser: the first bet opens an account in this browser by itself. The note that says so carries
-   the account's 20 seconds as a bar, as a tray does; You says where the account lives and offers to keep it. ---- */
-.later .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / .25); overflow: hidden; }
-.later .bar i { display: block; height: 100%; background: #fff; transform-origin: left; animation: fill linear both; } /* fill: shell.css */
-.later b { display: block; }
-#account .keep-why { margin: 12px 0 14px; color: var(--soft); }
-#account .link { display: block; margin-top: 12px; }
-/* On a phone the first bet's notes lie exactly over the stake bar, no taller, so that none covers a card's buttons. */
-@media (max-width: 899px) {
-  .later.first-note { display: grid; align-content: center; min-height: 62px; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 8px 14px; font-size: 14px; line-height: 1.3; }
-  .later .bar { margin-top: 6px; }
-}
-
 </style>
 <style>/* The House, You, one market and Leaderboard screens. Same cards, same buttons, same strips as Play. */
 .fact > span { display: block; font-size: var(--t-label); font-weight: 560; }
@@ -679,9 +665,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const LATE = 200; // simulated seconds, shortened: the contract waits up to 30 minutes for a missing price
   const ACCOUNT_OPENS = 18000; // ms, measured on testnet on 15 Dec 2026
   const ACCOUNT_FOUND = 2500; // ms, example
-  const KEEPS = 6000; // ms, example: keeping an account with a fingerprint is one transaction, as a bet is
-  // With ?browser in the address, the first bet opens an account in this browser by itself, with no fingerprint.
-  let alone = /[?&]browser\b/.test(location.search);
 
   const GONE = ["refused", "undone", "missed"];
   const zero = () => MARKETS.map(() => ({ higher: 0, lower: 0 }));
@@ -712,9 +695,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       state = {
         now, speed: state ? state.speed : 10, paused: false, balance: 100, house: 300412.3,
         account: "none", // none, opening, ready
-        first: null, // the step of the first bet: explain, window, opening, explain2, window2, declined, closed;
-        // with an account that opens by itself: keep, keepWindow, keeping, keepDeclined
-        kept: !alone, offered: false, openingSince: 0,
+        first: null, // the step of the first bet: explain, window, opening, explain2, window2, declined, closed
         firstDone: false, secondByTap: state ? state.secondByTap : false, locked: false,
         betCount: 0, refuseNext: false, lostNext: false, backNext: null, // backNext: equal, none or moved
          unknownNext: false, checking: null,
@@ -930,7 +911,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
         return emit("waiting", placed);
       }
       placed.status = "waiting";
-      if (alone) { if (state.account === "none") openAlone(); return emit("waiting", placed); }
       if (!state.first || state.first === "declined" || state.first === "closed") setFirst("explain");
       emit("waiting", placed);
     }
@@ -997,46 +977,15 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       emit("first");
     }
 
-    // ---- With ?browser: the account opens in this browser by itself, at the pace measured for an account today ----
-    function openAlone() {
-      state.account = "opening";
-      state.found = false;
-      state.opensIn = ACCOUNT_OPENS;
-      state.openingSince = performance.now();
-      emit("account");
-      later(() => {
-        state.account = "ready";
-        state.kept = false;
-        // Too late for this round: the stake comes back and the person is asked, the bet is never moved.
-        if (state.locked && waiting().length) {
-          const late = waiting();
-          state.missed = late.map((one) => ({ market: one.market, side: one.side, amount: one.amount }));
-          late.forEach((one) => give(one, "missed"));
-          setFirst("closed");
-        }
-        waiting().forEach(send);
-        emit("account");
-      }, ACCOUNT_OPENS);
-    }
-
     // ---- The first bet: two fingerprints, at their measured pace ----
 
     function setFirst(step) { state.first = step; state.firstAt = performance.now(); emit("first"); }
 
     const first = {
-      begin: () => (alone ? state.account === "none" && openAlone() : setFirst("explain")),
-      // Offered once, after the first result has landed: from then on the account has something to keep.
-      offerKeep: () => { if (alone && !state.kept && !state.offered && !state.first && state.account === "ready") { state.offered = true; setFirst("keep"); } },
-      keep: () => setFirst("keepWindow"),
-      // An account kept nowhere is left when the person opens the one they kept: asked first, never by surprise.
-      found: () => (alone && state.account === "ready" && !state.kept ? setFirst("switch") : first.open(true)),
+      begin: () => setFirst("explain"),
       // The browser's window opens only after the reason has been read and tapped.
       open: (found) => { state.found = Boolean(found); setFirst("window"); },
       accept: () => {
-        if (state.first === "keepWindow") {
-          setFirst("keeping");
-          return later(() => { state.kept = true; setFirst(null); emit("kept"); }, KEEPS);
-        }
         if (state.first === "window") {
           state.account = "opening";
           setFirst("opening");
@@ -1044,7 +993,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
           later(() => setFirst(state.secondByTap ? "explain2" : "window2"), state.opensIn);
         } else {
           state.account = "ready";
-          state.kept = true; // an account opened or found with a fingerprint is kept by it
           // Too late for this round: the stake comes back and the person is asked, the bet is never moved.
           if (state.locked && waiting().length) {
             const late = waiting();
@@ -1057,12 +1005,11 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       },
       openSecond: () => setFirst("window2"),
       refuse: () => {
-        if (state.first === "keepWindow") return setFirst("keepDeclined");
         waiting().forEach((one) => give(one, "undone"));
         state.declinedAt = state.first === "window2" ? 2 : 1;
         setFirst("declined");
       },
-      retry: () => setFirst(state.first === "keepDeclined" ? "keepWindow" : state.declinedAt === 2 ? "window2" : "window"),
+      retry: () => setFirst(state.declinedAt === 2 ? "window2" : "window"),
       cancel: () => { waiting().forEach((one) => give(one, "undone")); state.missed = null; setFirst(null); },
       // Places again, in the round now open, what the close gave back. Only ever after a tap.
       again: () => {
@@ -1082,9 +1029,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       backNext: (why) => { state.backNext = why; emit("speed"); },
       lostNext: () => { state.lostNext = true; emit("speed"); },
       nearClose: () => { state.now = open().close - edge() - 10 * pace(); emit("tick"); },
-      ready: () => { state.account = "ready"; state.kept = !alone; state.firstDone = true; state.first = null; emit("first"); },
-      get alone() { return alone; }, ACCOUNT_OPENS,
-      setAlone: (value) => { alone = value; reset(); },
+      ready: () => { state.account = "ready"; state.firstDone = true; state.first = null; emit("first"); },
       listen: (listener) => { listeners.add(listener); },
       setSpeed: (speed) => { state.speed = speed; emit("speed"); },
       togglePause: () => { state.paused = !state.paused; emit("speed"); },
@@ -1211,7 +1156,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     const step = state.first;
     const tray = $("#tray");
     const browser = $("#browser");
-    browser.hidden = !(step === "window" || step === "window2" || step === "keepWindow");
+    browser.hidden = !(step === "window" || step === "window2");
     tray.hidden = !step || !browser.hidden;
     document.body.classList.toggle("has-tray", Boolean(step));
     if (!browser.hidden) $(".touch", browser).focus({ preventScroll: true });
@@ -1228,19 +1173,12 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       declined: state.declinedAt === 2
         ? `<h2>Your account is open. Nothing was bet.</h2><p>Bets need that second touch.</p><div class="row"><button class="go" data-do="retry">Try again</button><button class="quiet" data-do="cancel">Not now</button></div>`
         : `<h2>No account was made. Nothing was taken.</h2><div class="row"><button class="go" data-do="retry">Try again</button><button class="quiet" data-do="cancel">Not now</button></div>`,
-      // With ?browser: the account opened by itself; kept with a fingerprint, or left in this browser.
-      keep: `<h2>Keep this account?</h2><p>It lives in this browser only. Erase this browser's data and it is gone, with its test dollars.</p>
-        <div class="row"><button class="go" data-do="keep">Use my fingerprint</button><button class="quiet" data-do="cancel">Not now</button></div>`,
-      keeping: `<h2>Keeping your account</h2><p>On Stellar, a few seconds. You can keep betting.</p><div class="bar"><i style="animation-duration:6000ms"></i></div>`,
-      switch: `<h2>Use the account you kept?</h2><p>This browser then opens it instead. This one is left, with its ${money(state.balance)} in test dollars${state.rounds.some((round) => !round.settled && round.bets.some((bet) => bet.status === "placed")) ? " and its bets in play" : ""}.</p>
-        <div class="row"><button class="go" data-do="found">Use my fingerprint</button><button class="quiet" data-do="cancel">Not now</button></div><p class="sim">The other account's figures are not in this prototype.</p>`,
-      keepDeclined: `<h2>Not kept. It stays in this browser.</h2><div class="row"><button class="go" data-do="retry">Try again</button><button class="quiet" data-do="cancel">Not now</button></div>`,
       closed: `<h2>That round closed. ${short(back)} came back.</h2><p>${listBets(missed)}.</p><div class="row"><button class="go" data-do="again" ${state.locked ? "disabled" : ""}>${state.locked ? "Next round opens now" : "Bet it in this round"}</button><button class="quiet" data-do="cancel">Not now</button></div>`,
     };
     tray.innerHTML = views[step] || "";
     say($("h2", tray)?.textContent || "");
   }
-  const steps = { keep: () => game.first.keep(), open: () => game.first.open(false), found: () => game.first.open(true), second: () => game.first.openSecond(), retry: () => game.first.retry(), cancel: () => game.first.cancel(), again: () => game.first.again() };
+  const steps = { open: () => game.first.open(false), found: () => game.first.open(true), second: () => game.first.openSecond(), retry: () => game.first.retry(), cancel: () => game.first.cancel(), again: () => game.first.again() };
 
   // ---- Frame around the app ----
   function frame(letter) {
@@ -1256,7 +1194,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       <span class="speeds"><button data-speed="1">1×</button><button data-speed="10">10×</button><button data-speed="30">30×</button></span>
       <button data-opt="refuse">Refuse the next bet</button><button data-opt="lost">Next bet: not taken</button><button data-back-why="equal">Next result: equal prices</button><button data-back-why="none">No price</button><button data-back-why="moved">Moved past 10%</button><button data-opt="unknown">Next bet: no answer</button>
       <button data-opt="near">10 s left to bet</button><button data-opt="second"></button>
-      <button data-opt="solana">Solana: logo or letter</button><button data-opt="alone">First bet: no fingerprint</button><button data-opt="ready">Skip the account</button><button data-opt="reset">Start over</button>
+      <button data-opt="solana">Solana: logo or letter</button><button data-opt="ready">Skip the account</button><button data-opt="reset">Start over</button>
       <p>Nothing here touches Stellar. Prices and stakes are examples. Scripted: the first bet wins, the second leaves again by itself and loses, the third is refused. Network delays keep their real length, except the seconds at each end of a round: 3 when rounds run faster, instead of about 12 and 5. A bet with no answer is settled in 15 s here, up to two minutes for real. A missing price is waited for 200 s here, up to 30 minutes for real.</p></div></details></aside>`));
 
     document.addEventListener("click", (event) => {
@@ -1272,7 +1210,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       if (target.matches("[data-side]")) tap(Number(target.closest("[data-market]").dataset.market), target.dataset.side);
       if (speed) game.setSpeed(Number(speed));
       if (target.dataset.backWhy) game.backNext(target.dataset.backWhy);
-      if (opt) ({ skip: game.skip, pause: game.togglePause, refuse: game.refuseNext, lost: game.lostNext, unknown: game.unknownNext, near: game.nearClose, solana: () => document.body.classList.toggle("no-solana"), alone: () => game.setAlone(!game.alone), second: () => game.setSecondByTap(!game.state.secondByTap), ready: game.ready, reset: game.reset })[opt]();
+      if (opt) ({ skip: game.skip, pause: game.togglePause, refuse: game.refuseNext, lost: game.lostNext, unknown: game.unknownNext, near: game.nearClose, solana: () => document.body.classList.toggle("no-solana"), second: () => game.setSecondByTap(!game.state.secondByTap), ready: game.ready, reset: game.reset })[opt]();
     });
   }
 
@@ -1282,7 +1220,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     $("[data-opt=pause]").textContent = state.paused ? "Resume" : "Pause";
     $("[data-opt=second]").textContent = `2nd fingerprint: ${state.secondByTap ? "after a tap" : "opens by itself"}`;
     $("[data-opt=refuse]").classList.toggle("on", state.refuseNext);
-    $("[data-opt=alone]").classList.toggle("on", game.alone);
     $("[data-opt=lost]").classList.toggle("on", state.lostNext);
     $$("[data-back-why]").forEach((button) => button.classList.toggle("on", button.dataset.backWhy === state.backNext));
     $("[data-opt=unknown]").classList.toggle("on", state.unknownNext);
@@ -1412,16 +1349,14 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   };
   $("#nav").innerHTML = Object.entries(ICONS).map(([name, icon]) => `<button${name === "Play" ? ' class="on" aria-current="page" data-go="Play"' : ` data-go="${name}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${name}</button>`).join("");
   document.addEventListener("click", (event) => {
-    // The first bet's notes lie over the stake bar on a phone: a tap on one closes it at once.
-    if (event.target.closest(".later.first-note")) return event.target.closest(".later").remove();
     const target = event.target.closest("[data-go], [data-tell]");
     if (!target) return;
     if (target.dataset.go) return S.go(target.dataset.go, Number(target.dataset.of));
     S.tell(target.dataset.tell);
   });
-  S.tell = (text, ms = 2600, kind = "") => {
+  S.tell = (text, ms = 2600) => {
     $(".later")?.remove();
-    document.body.append(make(`<p class="later${kind ? ` ${kind}` : ""}" role="status">${text}</p>`));
+    document.body.append(make(`<p class="later" role="status">${text}</p>`));
     setTimeout(() => $(".later")?.remove(), ms);
   };
   S.screen = "play";
@@ -1581,9 +1516,9 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       }
       if (!ride.classList.contains("over")) {
         const left = round.close + 2 * game.STEP - now;
-        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status) || (status === "waiting" && game.alone));
+        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status));
         const missing = round.final?.[market] === null || round.start?.[market] === null;
-        $(".moves", ride).innerHTML = unsure ? ({ checking: "Checking", waiting: "Opening account" }[unsure] || "Sending") : S.sayLeft(left, missing);
+        $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, missing);
         ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in web/
         ride.classList.toggle("paying", left <= 0);
         ride.style.setProperty("--done", Math.min(1, 1 - left / (2 * game.STEP)).toFixed(3));
@@ -1643,7 +1578,6 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
         if (!ride) report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span class="unseen">${S.name(market)}</span>`);
       }
       sayHouse();
-      if (game.alone && mineRun === run) setTimeout(() => game.first.offerKeep(), 1200); // once the result has been read
     });
   }
 
@@ -1673,18 +1607,11 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
   // The account's state, under the balance in the side bar: the page in web/ reads the address from the chain.
-  // With ?browser, an account that opened by itself says where it lives until a fingerprint keeps it.
-  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA", browser: "Only in this browser" };
-  const drawWho = () => { const node = $(".who"); const { account, kept } = game.state; const text = WHO[account === "ready" && !kept ? "browser" : account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
-  let told = false; // the first bet's two notes, once a game
+  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
+  const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
   S.start("", (type, detail) => {
     S.refresh?.(type, detail);
     drawWho();
-    if (type === "reset") told = false;
-    if (type === "account" && game.state.account === "opening") S.tell(`<b>Opening your test account on Stellar</b>About 20 seconds. No sign‑up.<span class="bar"><i style="animation-duration:${game.ACCOUNT_OPENS}ms"></i></span>`, game.ACCOUNT_OPENS + 400, "first-note");
-    if (type === "account") drawAll();
-    if (type === "confirmed" && game.alone && !game.state.kept && !told) { told = true; S.tell(`Your ${short(detail.amount)} is in: a real bet on Stellar's test network.`, 4200, "first-note"); }
-    if (type === "kept") S.tell("Kept. Your fingerprint opens it from now on.", 4200, "first-note");
     if (type === "reset") { run += 1; document.body.classList.toggle("returning", !started && Boolean(memory.get())); if (started) memory.set(false); started = true; }
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();
@@ -1817,7 +1744,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     <div class="col"><section class="panel"><h2>Results</h2><div id="history"></div></section></div>
     <div class="col side-col">
       <section class="panel" id="playing"></section>
-      <section class="panel" id="account"></section>
+      <section class="panel"><h2>Account</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>C7QF…X2MA</dd></div><div><dt>One-tap bets until</dt><dd>24 Dec</dd></div></dl>
+        <p class="empty">Test dollars are worth nothing and stay inside Nova.</p></section>
     </div>`;
 
   const coin = (one) => S.mark(one.market);
@@ -1828,21 +1756,11 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     $("#screen-you").classList.toggle("empty-you", account !== "ready");
     $("#no-account").innerHTML = account === "opening"
       ? `<h2>${game.state.found ? "Finding your account" : "Opening your account on Stellar"}</h2><p>It shows here once it is open.</p>`
-      : game.alone ? `<h2>No account yet</h2><p>Your first bet opens one, in this browser. No sign‑up.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`
       : `<h2>No account yet</h2><p>Your first bet opens one, with your fingerprint. No email, no password.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`;
-  }
-
-  // With ?browser: an account opened by itself lives in this browser until a fingerprint keeps it.
-  function drawAccount() {
-    const kept = game.state.kept;
-    $("#account").innerHTML = `<h2>Account</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>C7QF…X2MA</dd></div>${kept ? `<div><dt>One-tap bets until</dt><dd>24 Dec</dd></div>` : `<div><dt>Kept</dt><dd>In this browser only</dd></div>`}</dl>
-      ${kept ? "" : `<p class="keep-why">Erase this browser's data and it is gone, with its test dollars.</p><button class="main" data-do="keep"${game.state.first === "keeping" ? " disabled" : ""}>${game.state.first === "keeping" ? "Keeping it" : "Keep it with my fingerprint"}</button><button class="link" data-found>I already have an account</button>`}
-      <p class="empty">Test dollars are worth nothing and stay inside Nova.</p>`;
   }
 
   function drawYou() {
     drawNoAccount();
-    drawAccount();
     const { state } = game;
     const { history } = state; // Paid events, seven days on testnet
     const net = cents(history.reduce((sum, one) => sum + one.paid - one.stake, 0)); // account.returned − account.staked
@@ -1968,7 +1886,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   document.addEventListener("click", (event) => {
     const target = event.target.closest("[data-mode], [data-chip], [data-span], [data-found], #ask");
     if (!target) return;
-    if (target.dataset.found !== undefined) return game.first.found();
+    if (target.dataset.found !== undefined) return game.first.open(true);
     if (target.dataset.span) { span = target.dataset.span; return drawBoard(); }
     if (target.dataset.mode) { mode = target.dataset.mode; amount = mode === "deposit" ? 25 : share(); drawAsk(); return drawWait(); }
     if (target.dataset.chip) { amount = target.dataset.chip === "All" ? (mode === "deposit" ? game.state.balance : share()) : Number(target.dataset.chip); $("#amount").blur(); return drawAsk(); }

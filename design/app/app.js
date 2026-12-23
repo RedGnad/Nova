@@ -34,16 +34,14 @@
   };
   $("#nav").innerHTML = Object.entries(ICONS).map(([name, icon]) => `<button${name === "Play" ? ' class="on" aria-current="page" data-go="Play"' : ` data-go="${name}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${name}</button>`).join("");
   document.addEventListener("click", (event) => {
-    // The first bet's notes lie over the stake bar on a phone: a tap on one closes it at once.
-    if (event.target.closest(".later.first-note")) return event.target.closest(".later").remove();
     const target = event.target.closest("[data-go], [data-tell]");
     if (!target) return;
     if (target.dataset.go) return S.go(target.dataset.go, Number(target.dataset.of));
     S.tell(target.dataset.tell);
   });
-  S.tell = (text, ms = 2600, kind = "") => {
+  S.tell = (text, ms = 2600) => {
     $(".later")?.remove();
-    document.body.append(make(`<p class="later${kind ? ` ${kind}` : ""}" role="status">${text}</p>`));
+    document.body.append(make(`<p class="later" role="status">${text}</p>`));
     setTimeout(() => $(".later")?.remove(), ms);
   };
   S.screen = "play";
@@ -203,9 +201,9 @@
       }
       if (!ride.classList.contains("over")) {
         const left = round.close + 2 * game.STEP - now;
-        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status) || (status === "waiting" && game.alone));
+        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status));
         const missing = round.final?.[market] === null || round.start?.[market] === null;
-        $(".moves", ride).innerHTML = unsure ? ({ checking: "Checking", waiting: "Opening account" }[unsure] || "Sending") : S.sayLeft(left, missing);
+        $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, missing);
         ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in web/
         ride.classList.toggle("paying", left <= 0);
         ride.style.setProperty("--done", Math.min(1, 1 - left / (2 * game.STEP)).toFixed(3));
@@ -265,7 +263,6 @@
         if (!ride) report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span class="unseen">${S.name(market)}</span>`);
       }
       sayHouse();
-      if (game.alone && mineRun === run) setTimeout(() => game.first.offerKeep(), 1200); // once the result has been read
     });
   }
 
@@ -295,18 +292,11 @@
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
   // The account's state, under the balance in the side bar: the page in web/ reads the address from the chain.
-  // With ?browser, an account that opened by itself says where it lives until a fingerprint keeps it.
-  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA", browser: "Only in this browser" };
-  const drawWho = () => { const node = $(".who"); const { account, kept } = game.state; const text = WHO[account === "ready" && !kept ? "browser" : account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
-  let told = false; // the first bet's two notes, once a game
+  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
+  const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
   S.start("", (type, detail) => {
     S.refresh?.(type, detail);
     drawWho();
-    if (type === "reset") told = false;
-    if (type === "account" && game.state.account === "opening") S.tell(`<b>Opening your test account on Stellar</b>About 20 seconds. No sign‑up.<span class="bar"><i style="animation-duration:${game.ACCOUNT_OPENS}ms"></i></span>`, game.ACCOUNT_OPENS + 400, "first-note");
-    if (type === "account") drawAll();
-    if (type === "confirmed" && game.alone && !game.state.kept && !told) { told = true; S.tell(`Your ${short(detail.amount)} is in: a real bet on Stellar's test network.`, 4200, "first-note"); }
-    if (type === "kept") S.tell("Kept. Your fingerprint opens it from now on.", 4200, "first-note");
     if (type === "reset") { run += 1; document.body.classList.toggle("returning", !started && Boolean(memory.get())); if (started) memory.set(false); started = true; }
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();

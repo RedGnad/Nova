@@ -347,17 +347,3 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   #cards .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
   .returning #cards .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }
 }
-
-/* ---- With ?browser: the first bet opens an account in this browser by itself. The note that says so carries
-   the account's 20 seconds as a bar, as a tray does; You says where the account lives and offers to keep it. ---- */
-.later .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / .25); overflow: hidden; }
-.later .bar i { display: block; height: 100%; background: #fff; transform-origin: left; animation: fill linear both; } /* fill: shell.css */
-.later b { display: block; }
-#account .keep-why { margin: 12px 0 14px; color: var(--soft); }
-#account .link { display: block; margin-top: 12px; }
-/* On a phone the first bet's notes lie exactly over the stake bar, no taller, so that none covers a card's buttons. */
-@media (max-width: 899px) {
-  .later.first-note { display: grid; align-content: center; min-height: 62px; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 8px 14px; font-size: 14px; line-height: 1.3; }
-  .later .bar { margin-top: 6px; }
-}
-
