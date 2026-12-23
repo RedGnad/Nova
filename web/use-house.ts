@@ -32,6 +32,7 @@ import {
 import { markRead, missingTimes } from "../lib/times.js";
 import type { Network } from "../lib/network.js";
 import type { Opening } from "../lib/opening.js";
+import { readTrialAccounts } from "../lib/trial.js";
 import { NotOpenYet, NotTaken, type Placed, Plain, PlayerAccount, type Signed, type Step, Unconfirmed } from "./player.js";
 import { keptCalls, settleKept } from "./kept.js";
 
@@ -71,6 +72,8 @@ export interface Board {
   accounts: { address: string; account: Account }[];
   /** Per account, the rounds closed in the last 24 hours and paid: bets settled, staked, paid back. */
   lastDay: Map<string, { bets: number; staked: bigint; returned: bigint }>;
+  /** The accounts read as trial accounts, never ranked. One whose first signer could not be read is not among them. */
+  trial: Set<string>;
   readAt: number;
 }
 
@@ -96,6 +99,8 @@ export interface House {
   address: string | null;
   /** Whether this browser's account is open, absent, or made here and not opened now: see lib/opening.ts. */
   opening: Opening;
+  /** True while the account open is this browser's trial account: not ranked, kept in this browser only. */
+  trial: boolean;
   needsFingerprint: boolean;
   /** When the second key stops signing, in seconds, or null when there is none. */
   secondKeyUntil: number | null;
@@ -137,6 +142,11 @@ export interface House {
    * which may still be the one of the account open before.
    */
   open: (found: boolean, report: (step: string) => void) => Promise<boolean>;
+  /**
+   * No fingerprint: opens this browser's trial account. Throws, and the page says what happened; see
+   * PlayerAccount.openTrial.
+   */
+  openTrial: (report: (step: string) => void) => Promise<void>;
   /** Tries again to open the account this browser made, without a fingerprint. Never throws. */
   reopen: () => Promise<Opening>;
   allow: (report: (step: string) => void) => Promise<void>;
@@ -183,6 +193,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
   const [state, setState] = useState<HouseState | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [opening, setOpening] = useState<Opening>({ kind: "none" });
+  const [trial, setTrial] = useState(false);
   const [needsFingerprint, setNeedsFingerprint] = useState(true);
   const [secondKeyUntil, setSecondKeyUntil] = useState<number | null>(null);
   const [me, setMe] = useState<AccountView | null>(null);
@@ -282,6 +293,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
     const { account, server } = base;
     setAddress(account.address);
     setOpening(account.opening);
+    setTrial(account.trial);
     setNeedsFingerprint(await account.needsFingerprint().catch(() => true));
     const until = account.secondKeyUntil;
     if (until !== null && ledgerRef.current.sequence === 0) {
@@ -525,6 +537,8 @@ export function useHouse(): { house: House | null; running: Running | null; erro
 
   // ---- The leaderboard, only while someone looks at it ----
   const boardFrom = useRef<{ through: number; events: PaidEvent[] }>({ through: 0, events: [] });
+  // Whether each account read is a trial account: its first signer is set at its creation, so read once.
+  const trialKinds = useRef(new Map<string, boolean>());
   const loadBoard = useCallback(() => {
     if (!base) return;
     void (async () => {
@@ -552,7 +566,18 @@ export function useHouse(): { house: House | null; running: Running | null; erro
         row.returned += event.amount;
         lastDay.set(event.account, row);
       }
-      setBoard({ accounts, lastDay, readAt: Date.now() });
+      const kinds = trialKinds.current;
+      const unknown = [...new Set([...accounts.map((entry) => entry.address), ...lastDay.keys()])].filter((one) => !kinds.has(one));
+      if (unknown.length) {
+        // Unread, an account is not said to be a trial account, and is read again at the next load.
+        const trial = await readTrialAccounts(base.server, base.network, unknown).catch((reason: Error) => {
+          console.warn("Trial accounts:", reason.message);
+          return null;
+        });
+        if (trial) for (const one of unknown) kinds.set(one, trial.has(one));
+      }
+      const trial = new Set([...kinds].filter(([, isTrial]) => isTrial).map(([one]) => one));
+      setBoard({ accounts, lastDay, trial, readAt: Date.now() });
     })().catch((reason: Error) => console.warn("Leaderboard:", reason.message));
   }, [base, now]);
 
@@ -645,6 +670,7 @@ export function useHouse(): { house: House | null; running: Running | null; erro
       state,
       address,
       opening,
+      trial,
       needsFingerprint,
       secondKeyUntil,
       me,
@@ -672,6 +698,11 @@ export function useHouse(): { house: House | null; running: Running | null; erro
         await syncAccount();
         await refresh().catch(() => undefined);
         return account.needsFingerprint().catch(() => true);
+      },
+      openTrial: async (tell) => {
+        await base.account.openTrial(tell);
+        await syncAccount();
+        await refresh().catch(() => undefined);
       },
       reopen: async () => {
         const opened = await base.account.restore();

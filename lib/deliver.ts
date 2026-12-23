@@ -195,12 +195,16 @@ async function watch(way: Way, hash: string | null, { expiration, readableUntil 
 export const TOO_MANY_ACCOUNTS = "tooManyAccounts";
 export const TOO_MANY_ACCOUNTS_WORDS = "Too many new accounts from here";
 
-export function readRelayAnswer(status: number, body: unknown): Sent | { kind: "plain"; detail: string } {
+/** A sentence of our server's for the player, with its own code when it has one, such as `TOO_MANY_ACCOUNTS`. */
+export type Plainly = { kind: "plain"; detail: string; code?: string };
+
+export function readRelayAnswer(status: number, body: unknown): Sent | Plainly {
   const answer = (body && typeof body === "object" ? body : null) as {
     success?: boolean;
     data?: { hash?: unknown };
     error?: unknown;
     nothingSent?: unknown;
+    code?: unknown;
   } | null;
   if (!answer) return { kind: "unknown", detail: `status ${status}` };
   if (answer.success === true && typeof answer.data?.hash === "string") return { kind: "taken", hash: answer.data.hash };
@@ -209,6 +213,6 @@ export function readRelayAnswer(status: number, body: unknown): Sent | { kind: "
   if (ENTRY_USED.test(detail)) return { kind: "used" };
   if (answer.nothingSent !== true) return { kind: "unknown", detail };
   // A sentence of our server's for the player: its limit on calls, or what it does not pay for.
-  if (status === 403 || status === 429) return { kind: "plain", detail };
+  if (status === 403 || status === 429) return typeof answer.code === "string" ? { kind: "plain", detail, code: answer.code } : { kind: "plain", detail };
   return { kind: "refused", code: chainError(detail).contractCode, detail };
 }

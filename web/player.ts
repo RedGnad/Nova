@@ -1,4 +1,7 @@
-/** The player's account: created by a fingerprint, then used through the browser's second key. */
+/**
+ * The player's account: created by a fingerprint, then used through the browser's second key; or a trial account,
+ * opened with no fingerprint by a key of the browser's alone (lib/trial.ts), until an account that lasts replaces it.
+ */
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { Address, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import {
@@ -19,11 +22,22 @@ import {
   simulate,
   TransactionFailed,
 } from "../lib/chain.js";
-import { type Check, deliver, type Delivered, PASSING_LEDGERS, readRelayAnswer, type Sent, TOO_MANY_ACCOUNTS_WORDS } from "../lib/deliver.js";
+import {
+  type Check,
+  deliver,
+  type Delivered,
+  PASSING_LEDGERS,
+  readRelayAnswer,
+  type Sent,
+  TOO_MANY_ACCOUNTS,
+  TOO_MANY_ACCOUNTS_WORDS,
+} from "../lib/deliver.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
-import { afterOpening, type Entry, heldOf, type Lookup, lookupOf, type Opening } from "../lib/opening.js";
+import { afterOpening, creationOnItsWay, type Entry, heldOf, type Lookup, lookupOf, type Opening, trialOpening, UNREACHABLE } from "../lib/opening.js";
+import { signedTrialCreation, TRIAL_SIGNATURE_LEDGERS, trialAddress } from "../lib/trial.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
+import { loadTrialKey, oneTabAtATime, saveTrialKey, type TrialKey } from "./trial-key.js";
 
 /** Seven days of five-second ledgers: the length of the kit's own stored session. */
 const SECOND_KEY_LEDGERS = 7 * 17_280;
@@ -36,6 +50,9 @@ const LEDGER_MARGIN = 12;
 const SIGNATURE_LEDGERS = 24;
 const LEDGER_LOOK_MS = 500;
 const LEDGER_WAIT_MS = 10_000;
+/** How often a trial account's entry is read while its creation may go in, and for how long at most. */
+const TRIAL_LOOK_MS = 1_000;
+const TRIAL_WAIT_MS = 180_000;
 
 /** A credential's id, which the browser gives in base64url, in lowercase hex. */
 function hexOf(base64url: string): string {
@@ -49,6 +66,8 @@ export type Report = (step: string) => void;
 
 /** A sentence our server wrote for the player, such as its limit on calls. Nothing was sent. */
 export class Plain extends Error {}
+/** Our server's limit on new accounts from one address was reached. Nothing was sent: the page words it. */
+export class TooManyAccounts extends Plain {}
 /** The chain has not opened the round yet, after a few ledgers. Nothing was sent. */
 export class NotOpenYet extends Error {}
 /** Not placed, and it can no longer be: it failed each time, or its signature expired unused. Nothing was taken. */
@@ -98,7 +117,11 @@ export class PlayerAccount {
   /** What the kit's indexer held for the last fingerprint, read before the kit looked for its account. */
   private lookup: Lookup | null = null;
   private secondKey: SecondKey | null = null;
+  /** This browser's trial key, while its account is the one open. */
+  private trialKey: TrialKey | null = null;
   private kept: Promise<number> | null = null;
+  /** Where this browser keeps its accounts apart: the network, or on a local network its contract. */
+  private readonly place: string;
 
   /** `contract` is the one contract the second key may call: Nova's. */
   constructor(
@@ -107,8 +130,8 @@ export class PlayerAccount {
     private readonly contract: string,
   ) {
     // A local network starts empty each time: its accounts must not be mistaken for those of the last one.
-    const place = network.name === "local" ? network.house : network.name;
-    this.storage = new IndexedDBStorage(`nova-account-${place}`);
+    this.place = network.name === "local" ? network.house : network.name;
+    this.storage = new IndexedDBStorage(`nova-account-${this.place}`);
     this.kit = new SmartAccountKit({
       rpcUrl: network.rpcUrl,
       networkPassphrase: network.passphrase,
@@ -159,7 +182,105 @@ export class PlayerAccount {
     // The kit says "not found on-chain" whether the account's entry is absent or could not be read: read it here.
     const entry = !this.address && held ? await this.entryOf(held.contractId) : null;
     this.opening = afterOpening(held, this.address, failure, entry);
+    // No account made with a fingerprint here: a trial account, if this browser opened one.
+    if (this.opening.kind === "none") this.opening = await this.restoreTrial();
     return this.opening;
+  }
+
+  /** True while the account open is this browser's trial account. */
+  get trial(): boolean {
+    return this.address !== null && this.trialKey?.address === this.address;
+  }
+
+  private async restoreTrial(): Promise<Opening> {
+    const held = (await loadTrialKey(this.place).catch(() => undefined)) ?? null;
+    const opening = trialOpening(held, held && !held.left ? await this.entryOf(held.address) : null);
+    if (held && opening.kind === "open") await this.useTrial(held);
+    return opening;
+  }
+
+  /**
+   * No fingerprint: opens this browser's trial account, making its key first when it has none. One key per browser
+   * and network, made by one tab at a time, decides one address: a creation sent again, from a page closed while
+   * opening or from another tab, can only open that same account. Throws `TooManyAccounts` or `Plain` when our server
+   * refused it, `NotTaken` when its creation did not go in, `Unconfirmed` when that could not be read: nothing is
+   * said open before its entry is read on the chain.
+   */
+  async openTrial(report: Report): Promise<void> {
+    await oneTabAtATime(this.place, async () => {
+      let key = (await loadTrialKey(this.place)) ?? null;
+      if (!key || key.left) {
+        const made = await makeKeys();
+        key = { place: this.place, address: trialAddress(this.network, made.publicKey), ...made, seen: false, sentUntil: null, left: false };
+        await saveTrialKey(key);
+      }
+      report("Opening a trial account on Stellar");
+      const there = (await this.entryOf(key.address)) === "exists" || (creationOnItsWay(key, await this.latestLedger()) && (await this.trialThere(key)));
+      if (!there) await this.sendTrialCreation(key);
+      await this.useTrial(key);
+      this.opening = { kind: "open", address: key.address };
+    });
+  }
+
+  /** Hands the trial account's creation to our relay, then waits for its entry until its signature ends. */
+  private async sendTrialCreation(key: TrialKey): Promise<void> {
+    const latest = await this.latestLedger();
+    const { func, auth } = await signedTrialCreation(this.network, key.publicKey, latest);
+    const unsent = { ...key, sentUntil: null };
+    const sent = { ...key, sentUntil: latest + TRIAL_SIGNATURE_LEDGERS };
+    // Kept before it leaves: a page closed from here on waits for this creation instead of sending another.
+    await saveTrialKey(sent);
+    let answer: Sent;
+    try {
+      answer = await this.send(func, auth[0]!);
+    } catch (error) {
+      // Our server's sentence, its limit on new accounts or a call it does not pay for: nothing was sent.
+      await saveTrialKey(unsent);
+      throw error;
+    }
+    if (answer.kind === "refused") {
+      // Nothing sent: the account may already be there, opened by another tab or an earlier sending.
+      if ((await this.entryOf(key.address)) === "exists") return;
+      await saveTrialKey(unsent);
+      throw new NotTaken(answer.detail);
+    }
+    if (answer.kind === "taken") await confirm(this.server, answer.hash).catch(() => undefined);
+    if (!(await this.trialThere(sent))) throw new NotTaken("The trial account was not opened");
+  }
+
+  /**
+   * Whether the trial account is on the chain, read again while a creation of it may still go in. Throws
+   * `Unconfirmed` when the chain could not be read until its signature ended.
+   */
+  private async trialThere(key: TrialKey): Promise<boolean> {
+    const deadline = Date.now() + TRIAL_WAIT_MS;
+    for (;;) {
+      const entry = await this.entryOf(key.address);
+      if (entry === "exists") return true;
+      const latest = await this.latestLedger().catch(() => null);
+      if (latest !== null && !creationOnItsWay(key, latest)) {
+        if (entry === "absent") return false;
+        throw new Unconfirmed(UNREACHABLE);
+      }
+      if (Date.now() > deadline) throw new Unconfirmed(UNREACHABLE);
+      await new Promise((resolve) => setTimeout(resolve, TRIAL_LOOK_MS));
+    }
+  }
+
+  /** The trial account is open: its key signs every call, under the account's first rule, with no end date. */
+  private async useTrial(key: TrialKey): Promise<void> {
+    const opened = { ...key, seen: true, sentUntil: null };
+    if (!key.seen || key.sentUntil !== null) await saveTrialKey(opened).catch((error: Error) => console.warn("Trial key:", error.message));
+    this.trialKey = opened;
+    this.address = opened.address;
+    this.secondKey = { player: opened.address, nova: this.contract, keys: opened.keys, publicKey: opened.publicKey, ruleId: 0, validUntil: Number.MAX_SAFE_INTEGER };
+  }
+
+  /** An account that lasts replaces the trial one in this browser, for good; its money stays in it. */
+  private async leaveTrial(): Promise<void> {
+    const key = this.trialKey ?? (await loadTrialKey(this.place).catch(() => undefined)) ?? null;
+    this.trialKey = null;
+    if (key && !key.left) await saveTrialKey({ ...key, left: true }).catch((error: Error) => console.warn("Trial key:", error.message));
   }
 
   /** The account's own entry on the chain, the one the kit reads to open it: there, not there, or no answer. */
@@ -188,9 +309,10 @@ export class PlayerAccount {
     if (!created.submitResult?.success) {
       const error = created.submitResult?.error;
       // Our relay's limit on new accounts from one address: its own sentence, nothing sent.
-      if (error instanceof Error && error.message.startsWith(TOO_MANY_ACCOUNTS_WORDS)) throw new Plain(error.message);
+      if (error instanceof Error && error.message.startsWith(TOO_MANY_ACCOUNTS_WORDS)) throw new TooManyAccounts(error.message);
       throw error ?? new Error("The account was not created");
     }
+    await this.leaveTrial();
     await this.connected(created.contractId);
     this.opening = { kind: "open", address: created.contractId };
   }
@@ -211,6 +333,7 @@ export class PlayerAccount {
       throw reason;
     }
     if (!found) throw new Error("No account was found for this fingerprint");
+    await this.leaveTrial();
     await this.connected(found.contractId);
     this.opening = { kind: "open", address: found.contractId };
   }
@@ -285,9 +408,9 @@ export class PlayerAccount {
     return result.hash;
   }
 
-  /** The last ledger at which the second key still signs, or null when there is none. */
+  /** The last ledger at which the second key still signs, or null when there is none: a trial key has no end. */
   get secondKeyUntil(): number | null {
-    return this.secondKey?.validUntil ?? null;
+    return this.trial ? null : (this.secondKey?.validUntil ?? null);
   }
 
   /**
@@ -437,7 +560,7 @@ export class PlayerAccount {
       return { kind: "unknown", detail: (error as Error).message };
     }
     const read = readRelayAnswer(response.status, await response.json().catch(() => null));
-    if (read.kind === "plain") throw new Plain(read.detail);
+    if (read.kind === "plain") throw read.code === TOO_MANY_ACCOUNTS ? new TooManyAccounts(read.detail) : new Plain(read.detail);
     return read;
   }
 

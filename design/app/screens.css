@@ -98,7 +98,7 @@
 .board .net { font-size: 17px; font-weight: var(--heavy); } .board .staked { display: none; }
 .board .house { grid-template-columns: 1fr auto; background: var(--ground); margin-bottom: 4px; } .board .house .rank { display: none; }
 .board .me { background: var(--brand-soft); } .board .me small, .board .me .rank, .board .me .name span { color: var(--ink); }
-.board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
+.board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; white-space: normal; } /* a sentence, in a list of figures */
 @media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } }
 .how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
 /* At most 75 characters a line (Baymard: 50 to 75), counted on the rendered lines: 1ch is the "0", wider than an

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   afterOpening,
+  creationOnItsWay,
   type Entry,
   firstView,
   heldOf,
@@ -9,6 +10,7 @@ import {
   lookupOf,
   NOT_CONFIRMED,
   NOT_FOUND,
+  trialOpening,
   UNREACHABLE,
   whyNotOpened,
 } from "./opening.js";
@@ -124,4 +126,25 @@ test("the indexer's record says whether an account is found, too recent to be fo
   assert.equal(lookupOf([]), "none");
   assert.equal(lookupOf([{ ...recent, derived_address: false }]), "none");
   assert.equal(lookupOf([{ ...recent, collision: true }]), "none");
+});
+
+test("a trial account is open only when its entry is read on the chain; one seen once or unread is never no account", () => {
+  const trial = { address: ADDRESS, seen: false, sentUntil: null, left: false };
+  assert.deepEqual(trialOpening(null, null), { kind: "none" });
+  assert.deepEqual(trialOpening(trial, "exists"), { kind: "open", address: ADDRESS });
+  // A key whose account never went in: the next tap sends its creation again, to the same address.
+  assert.deepEqual(trialOpening(trial, "absent"), { kind: "none" });
+  assert.deepEqual(trialOpening({ ...trial, sentUntil: 900 }, "absent"), { kind: "none" });
+  assert.deepEqual(trialOpening({ ...trial, seen: true }, "absent"), { kind: "unopened", address: ADDRESS, why: NOT_FOUND, another: true });
+  assert.deepEqual(trialOpening(trial, "unread"), { kind: "unopened", address: ADDRESS, why: UNREACHABLE, another: false });
+  assert.deepEqual(trialOpening({ ...trial, seen: true }, "unread"), { kind: "unopened", address: ADDRESS, why: UNREACHABLE, another: false });
+  // Left for an account that lasts: never opened again here, whatever the chain holds.
+  assert.deepEqual(trialOpening({ ...trial, seen: true, left: true }, "exists"), { kind: "none" });
+});
+
+test("a creation handed to the relay is waited for until its signature ends, never sent beside", () => {
+  assert.equal(creationOnItsWay({ sentUntil: null }, 100), false);
+  assert.equal(creationOnItsWay({ sentUntil: 124 }, 100), true);
+  assert.equal(creationOnItsWay({ sentUntil: 124 }, 124), true);
+  assert.equal(creationOnItsWay({ sentUntil: 124 }, 125), false);
 });

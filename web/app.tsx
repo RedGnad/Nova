@@ -7,6 +7,7 @@ import { HouseHero, HouseScreen } from "./house.js";
 import { MarketPanels } from "./market.js";
 import { CheckingNote, FirstBet, Help, Mark, PlayHero, PlayScreen, Roll, useTick, type Wanted } from "./play.js";
 import { priceLate } from "./strips.js";
+import { TrialOpener } from "./trial.js";
 import { RunningSheet } from "./sheets.js";
 import { useBets } from "./use-bets.js";
 import { useFeed } from "./use-feed.js";
@@ -64,6 +65,7 @@ export function App() {
   // account already made. And, while an account is being opened, whether it is one already made.
   const [opening, setOpening] = useState<Wanted | null>(null);
   const [accountOpening, setAccountOpening] = useState<boolean | null>(null);
+  const [trialOpening, setTrialOpening] = useState(false);
   // Decided when the page loads, never during a visit.
   const [returning] = useState(remembered);
   const bets = useBets(house);
@@ -98,9 +100,11 @@ export function App() {
     } else if (tab === "House") {
       screen = <HouseScreen house={house} bets={bets} running={running?.step ?? null} openAccount={() => setOpening("explain")} />;
     } else if (tab === "Leaderboard") {
-      screen = <BoardScreen house={house} />;
+      screen = <BoardScreen house={house} lasting={() => setOpening("lasting")} />;
     } else if (tab === "You") {
-      screen = <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} ask={setOpening} />;
+      screen = (
+        <YouScreen house={house} bets={bets} opening={accountOpening} findAccount={() => setOpening("found")} ask={setOpening} trialOpening={trialOpening} />
+      );
     } else {
       screen = <PlayScreen house={house} bets={bets} feed={feed} stake={stake} setStake={setStake} landing={landing} openAccount={() => setOpening("explain")} startOver={() => setOpening("fresh")} />;
     }
@@ -138,7 +142,7 @@ export function App() {
             <Roll text={bets.balance === null ? "$…" : dollars(bets.balance - landing.held)} />
             <span>Test dollars</span>
             <a className="who" href="#/you">
-              {accountLine(house, accountOpening)}
+              {accountLine(house, accountOpening, trialOpening)}
             </a>
           </p>
         </header>
@@ -171,6 +175,7 @@ export function App() {
         <>
           <Title house={house} />
           <FirstBet house={house} bets={bets} wanted={opening} done={() => setOpening(null)} opening={setAccountOpening} />
+          <TrialOpener house={house} bets={bets} find={() => setOpening("found")} onOpening={setTrialOpening} />
           <CheckingNote bets={bets} />
           {bets.tell ? (
             <p className="later" role="status">
@@ -203,9 +208,12 @@ export function App() {
  * once this browser was read and holds none, an account it made and could not open is never shown as none, and
  * nothing is said before the reading. `opening`: while an account is being opened, whether it is one already made.
  */
-function accountLine(house: House | null, opening: boolean | null): string {
+function accountLine(house: House | null, opening: boolean | null, trialOpening: boolean): string {
   if (opening !== null) return opening ? "Finding your account" : "Opening your account";
+  if (trialOpening) return "Opening a trial account";
   if (!house) return "Reading your account";
+  // A trial account says where it lives; an account that lasts shows its address.
+  if (house.trial) return "Only in this browser";
   if (house.address) return shortAddress(house.address);
   if (house.opening.kind === "unopened") return "Account not opened";
   return "No account yet";

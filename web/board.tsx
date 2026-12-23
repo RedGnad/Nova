@@ -1,7 +1,7 @@
 /**
  * Leaderboard: the band, players, demo accounts and the house, which always
  * add up to zero; then the house on its own row and the players ranked, yours tinted; since the start, or the last 24
- * hours. Demo accounts are never ranked. Every figure is read on the chain.
+ * hours. Demo accounts and trial accounts are never ranked. Every figure is read on the chain.
  */
 import { useEffect, useState } from "react";
 import { net, shortAddress, shortDollars } from "./format.js";
@@ -59,14 +59,14 @@ function rankOf(board: Board, span: Span, houseSince: bigint): { rows: Row[]; ho
   let house = houseSince;
   if (span === "all") {
     for (const { address, account } of board.accounts) {
-      if (account.demo || account.bets === 0) continue;
+      if (account.demo || account.bets === 0 || board.trial.has(address)) continue;
       rows.push({ address, bets: account.bets, won: account.won, staked: account.staked, result: account.returned - account.staked });
     }
   } else {
     house = 0n;
     for (const [address, day] of board.lastDay) {
       house -= day.returned - day.staked;
-      if (!demo.has(address)) rows.push({ address, bets: day.bets, won: null, staked: day.staked, result: day.returned - day.staked });
+      if (!demo.has(address) && !board.trial.has(address)) rows.push({ address, bets: day.bets, won: null, staked: day.staked, result: day.returned - day.staked });
     }
   }
   rows.sort((left, right) => (right.result > left.result ? 1 : right.result < left.result ? -1 : right.bets - left.bets));
@@ -75,7 +75,8 @@ function rankOf(board: Board, span: Span, houseSince: bigint): { rows: Row[]; ho
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-export function BoardScreen({ house }: { house: House }) {
+/** `lasting`: offers an account that lasts in place of the trial one. */
+export function BoardScreen({ house, lasting }: { house: House; lasting: () => void }) {
   const [span, setSpan] = useState<Span>("all");
   const { loadBoard, board, address, config } = house;
   useEffect(() => {
@@ -145,16 +146,25 @@ export function BoardScreen({ house }: { house: House }) {
                 {between > 0 ? <li className="none">{plural(between, "player")} between</li> : null}
                 {mine >= TOP ? line(rows[mine]!, mine + 1) : null}
                 {after > 0 ? <li className="none">{plural(after, "more player")}</li> : null}
-                {mine < 0 ? (
+                {mine >= 0 ? null : house.trial ? (
+                  <li className="none">
+                    Your trial account is not ranked. An account that lasts is, from its first result.{" "}
+                    <button type="button" className="link" onClick={lasting}>
+                      Open one
+                    </button>
+                  </li>
+                ) : !address ? (
+                  <li className="none">An account that lasts is ranked here, from its first result.</li>
+                ) : (
                   <li className="none">{span === "day" && hasResults ? "No result of yours in the last 24 hours." : "Your first result puts you here."}</li>
-                ) : null}
+                )}
               </>
             )}
           </ol>
           <p className="quiet-line how-ranked">
             {span === "all"
-              ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
-              : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked."}
+              ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked, nor are trial accounts."
+              : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked. Trial accounts are not ranked."}
           </p>
         </section>
       </div>

@@ -18,7 +18,8 @@ import type { Feed } from "./use-feed.js";
 import type { House } from "./use-house.js";
 import { type Landing, resultKey, type Stage } from "./use-landing.js";
 import { bump, buzz, calm, fly } from "./motion.js";
-import { Plain } from "./player.js";
+import { Plain, TooManyAccounts } from "./player.js";
+import { leftWithTrial, stakedInPlay } from "./trial.js";
 import { duration } from "./words.js";
 
 export const STAKES = [5n, 10n, 25n];
@@ -655,16 +656,40 @@ export function CheckingNote({ bets }: { bets: Bets }) {
 // ---- The first bet ----
 
 /** Why the account tray was opened on purpose: see FirstBet. */
-export type Wanted = "explain" | "found" | "retry" | "fresh";
+export type Wanted = "explain" | "found" | "retry" | "fresh" | "lasting";
 
-type FirstStep = "explain" | "opening" | "explain2" | "allowing" | "declined1" | "declined2" | "closed" | "unopened" | "fresh";
+type FirstStep =
+  | "explain"
+  | "opening"
+  | "explain2"
+  | "allowing"
+  | "declined1"
+  | "declined2"
+  | "closed"
+  | "unopened"
+  | "fresh"
+  | "lasting"
+  | "switch"
+  | "limit";
+
+/** After a result, the moment an account that lasts is offered in place of a trial one. */
+const OFFER_AFTER_MS = 1_200;
+/** How long the note that the account that lasts is open stays up. */
+const SWITCHED_NOTE_MS = 4_200;
+/** The trial accounts this browser was offered an account that lasts for, once each. */
+const OFFERED_KEY = "nova-lasting-offered";
 
 /**
  * `wanted`: opened on purpose, with no bet behind it: at its first step (House's "Open my account"), or looking for an
  * account already made (You's "I already have an account"), or for the account this browser made and could not open:
- * trying it again (`retry`) or, as a separate choice asked twice, starting a different one (`fresh`). `done` says it is over; `opening` says, while an account
+ * trying it again (`retry`) or, as a separate choice asked twice, starting a different one (`fresh`), or with a trial
+ * account, an account that lasts in its place (`lasting`). `done` says it is over; `opening` says, while an account
  * is being opened, whether it is one already made (`true`), a new one (`false`), or none (`null`). Once the account is
  * open, nothing is bet or deposited by itself.
+ *
+ * With a trial account (web/trial.tsx), an account that lasts is offered once by itself, after a result and with
+ * nothing in play. What is left with the trial account is said before the fingerprint, and the person's own account
+ * replaces it only when asked; while it opens, a tap waits for it, and comes back when it is not opened.
  */
 export function FirstBet({
   house,
@@ -686,10 +711,17 @@ export function FirstBet({
   const [why, setWhy] = useState<string | null>(null);
   // A different account being started while one is open: the sheet stays up until the new one has its second key.
   const [switching, setSwitching] = useState(false);
+  // An account that lasts replacing the trial one: said once it can bet ("found": one made before).
+  const leftTrial = useRef<"opened" | "found" | null>(null);
+  const [switched, setSwitched] = useState<string | null>(null);
   // An account made here and not opened raises the tray once by itself; after "Not now", only a tap raises it.
   const told = useRef(false);
   const latest = useRef(house);
   latest.current = house;
+  const latestBets = useRef(bets);
+  latestBets.current = bets;
+  const stepRef = useRef(step);
+  stepRef.current = step;
   // The tray rises once a bet waits for the account, not during its Undo time: on a phone it would cover the third
   // card's button and its Undo.
   const waiting = bets.bets.some((bet) => bet.mine && bet.phase === "waiting");
@@ -698,11 +730,18 @@ export function FirstBet({
 
   useEffect(() => {
     // An open account with nothing left asks for a different one: its sheet is not closed by the account being ready.
-    const startingOver = switching || (wanted === "fresh" && bets.nothingLeft);
+    // A trial account is ready too: what is asked about leaving it stays until answered.
+    const leavingTrial = step === "lasting" || step === "switch" || step === "limit" || step === "declined1";
+    const trialAsks = house.trial && (wanted === "lasting" || wanted === "found" || leavingTrial);
+    const startingOver = switching || (wanted === "fresh" && bets.nothingLeft) || trialAsks;
     if (bets.ready && !startingOver) {
       if (step !== null && step !== "closed") setStep(bets.missed.length ? "closed" : null);
       else if (step === null && bets.missed.length) setStep("closed");
       if (wanted) done?.();
+      return;
+    }
+    if (step === null && house.trial && (wanted === "lasting" || wanted === "found")) {
+      setStep(wanted === "found" ? "switch" : "lasting");
       return;
     }
     if (step === null && wanted === "found" && !house.address) {
@@ -722,13 +761,43 @@ export function FirstBet({
       setStep("unopened");
       return;
     }
-    if (step === null && (waiting || wanted)) setStep(house.address ? "explain2" : (firstView(house.opening) ?? "explain"));
+    // A bet waiting in a browser with no account opens a trial account by itself (web/trial.tsx), and one waiting for
+    // the trial account goes on it: no fingerprint asked.
+    const trialOpens = house.trial || (!house.address && house.opening.kind === "none");
+    if (step === null && (wanted || (waiting && !trialOpens))) setStep(house.address ? "explain2" : (firstView(house.opening) ?? "explain"));
     if (step === null && bets.missed.length) setStep("closed");
     // Its only bet taken back: nothing is behind it any more, unless the player is already asked something (a
     // fingerprint, the account that could not be opened, a different account), which stays until answered.
-    const asking = step === "opening" || step === "allowing" || step === "closed" || step === "unopened" || step === "fresh";
+    const asking =
+      step === "opening" || step === "allowing" || step === "closed" || step === "unopened" || step === "fresh" || step === "limit" || (house.trial && leavingTrial);
     if (step !== null && !asking && !pending && !wanted && !bets.missed.length) setStep(null);
-  }, [bets.ready, waiting, pending, wanted, done, step, house.address, house.opening, bets.missed.length, bets.nothingLeft, switching]);
+  }, [bets.ready, waiting, pending, wanted, done, step, house.address, house.opening, house.trial, bets.missed.length, bets.nothingLeft, switching]);
+
+  // Offered once per trial account, 1.2 s after a result has landed and while nothing is in play: then nothing is
+  // left behind but dollars and a share of the house.
+  const results = house.paid?.length ?? null;
+  const resultsBefore = useRef<number | null>(null);
+  useEffect(() => {
+    const before = resultsBefore.current;
+    resultsBefore.current = results;
+    if (!house.trial || !house.address || results === null || before === null || results <= before) return;
+    const address = house.address;
+    const timer = setTimeout(() => {
+      const current = latest.current;
+      const offered = (localStorage.getItem(OFFERED_KEY) ?? "").split(" ");
+      if (!current.trial || current.address !== address || offered.includes(address) || stepRef.current !== null) return;
+      if ((stakedInPlay(latestBets.current, current.config.markets.length) ?? 1n) > 0n) return;
+      localStorage.setItem(OFFERED_KEY, [...offered.filter(Boolean).slice(-9), address].join(" "));
+      setStep("lasting");
+    }, OFFER_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [results, house.trial, house.address]);
+
+  useEffect(() => {
+    if (!switched) return;
+    const timer = setTimeout(() => setSwitched(null), SWITCHED_NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [switched]);
 
   const accountOpening = step === "opening" && !house.address;
   useEffect(() => opening?.(accountOpening ? found : null), [opening, accountOpening, found]);
@@ -738,13 +807,23 @@ export function FirstBet({
     try {
       await latest.current.allow(() => undefined);
       setStep(null);
+      sayLeft();
     } catch (reason) {
       console.warn("Second fingerprint:", (reason as Error).message);
       // Opened by itself, it may be refused by a browser that wants a tap first: then it asks for one.
       setStep(byTap ? "declined2" : "explain2");
     }
   };
+  /** The account that lasts can bet: said once, when it replaced a trial account. */
+  const sayLeft = () => {
+    if (!leftTrial.current) return;
+    setSwitched(leftTrial.current === "found" ? "This browser now opens your account." : "Your account is open, with $100 in test dollars.");
+    leftTrial.current = null;
+  };
   const openAccount = async (existing: boolean) => {
+    // Leaving a trial account: a tap waits for the new account, and comes back when it is not opened.
+    const leaving = latest.current.trial;
+    if (leaving) latestBets.current.holdForAccount(true);
     setSwitching(Boolean(latest.current.address));
     setFound(existing);
     setWhy(null);
@@ -754,15 +833,29 @@ export function FirstBet({
       needs = await latest.current.open(existing, () => undefined);
     } catch (reason) {
       console.warn("Account:", (reason as Error).message);
-      setWhy(reason instanceof Plain ? reason.message : null);
-      setStep("declined1");
+      if (leaving) {
+        latestBets.current.giveBackWaiting();
+        latestBets.current.holdForAccount(false);
+      }
+      // Our server's limit on new accounts from one connection: its own tray, which does not offer to try again.
+      setWhy(reason instanceof Plain && !(reason instanceof TooManyAccounts) ? reason.message : null);
+      setStep(reason instanceof TooManyAccounts ? "limit" : "declined1");
       setSwitching(false);
       return;
     }
+    if (leaving) {
+      leftTrial.current = existing ? "found" : "opened";
+      latestBets.current.holdForAccount(false);
+    }
     if (needs) await allow(false);
-    else setStep(null);
+    else {
+      setStep(null);
+      sayLeft();
+    }
     setSwitching(false);
   };
+  /** "I already have an account": with a trial account, what is left with it is said first. */
+  const findAccount = () => (latest.current.trial ? setStep("switch") : void openAccount(true));
   /** Opens again the account this browser made, with no fingerprint and never a new account. */
   const reopen = async () => {
     setFound(true);
@@ -789,8 +882,14 @@ export function FirstBet({
     setStep(null);
   };
 
-  if (!step) return null;
+  const note = switched ? (
+    <p className="later first-note" role="status">
+      {switched}
+    </p>
+  ) : null;
+  if (!step) return note;
   // Those bets were never signed: no dollar left the account, so nothing "came back".
+  const leaves = house.trial ? leftWithTrial(house, bets) : "";
   const notBet = bets.missed.reduce((sum, bet) => sum + bet.amount, 0n);
   const gone = bets.missed.length ? <p>That round closed first: your {shortDollars(notBet)} was not bet.</p> : null;
   const list = bets.missed.map((bet) => `${shortDollars(bet.amount)} on ${nameOf(house.config.markets[bet.market]!)} ${sideName(bet.side)}`).join(", ");
@@ -814,6 +913,51 @@ export function FirstBet({
           </button>
         </div>
         <button type="button" className="link" onClick={() => void openAccount(true)}>
+          I already have an account
+        </button>
+      </>
+    ),
+    // With a trial account: an account that lasts is offered in its place, never as the same account carried over.
+    lasting: (
+      <>
+        <h2>Open an account that lasts?</h2>
+        <p>Your fingerprint opens it again, and it is ranked. It starts at $100 in test dollars.</p>
+        <p>{leaves}</p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(false)}>
+            Use my fingerprint
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Not now
+          </button>
+        </div>
+      </>
+    ),
+    switch: (
+      <>
+        <h2>Use your account?</h2>
+        <p>This browser then opens it instead. {leaves}</p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(true)}>
+            Use my fingerprint
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Not now
+          </button>
+        </div>
+      </>
+    ),
+    // Our server's limit on new accounts from one connection. An account already made is not limited.
+    limit: (
+      <>
+        <h2>Many accounts were just opened from this connection.</h2>
+        <p>Try again within the hour. {house.trial ? "Your trial account plays on." : "Nothing was taken."}</p>
+        <div className="row">
+          <button type="button" className="quiet" onClick={cancel}>
+            Close
+          </button>
+        </div>
+        <button type="button" className="link" onClick={findAccount}>
           I already have an account
         </button>
       </>
@@ -914,7 +1058,21 @@ export function FirstBet({
         </div>
       </>
     ),
-    declined1: (
+    // No fingerprint on the device, or none given: a trial account plays on, never a dead end.
+    declined1: house.trial ? (
+      <>
+        <h2>{why ?? (found ? "No account was found." : "No account was opened.")}</h2>
+        <p>Your trial account plays on, with its {dollars(bets.balance ?? 0n)}.</p>
+        <div className="row">
+          <button type="button" className="go" onClick={() => void openAccount(found)}>
+            Try again
+          </button>
+          <button type="button" className="quiet" onClick={cancel}>
+            Not now
+          </button>
+        </div>
+      </>
+    ) : (
       <>
         <h2>{why ?? (found ? "No account was found. Nothing was taken." : "No account was made. Nothing was taken.")}</h2>
         <div className="row">
@@ -959,9 +1117,12 @@ export function FirstBet({
     ),
   };
   return (
-    <section className="tray" aria-label={pending || bets.missed.length ? "Your first bet" : "Your account"} role="dialog">
-      {views[step]}
-    </section>
+    <>
+      <section className="tray" aria-label={pending || bets.missed.length ? "Your first bet" : "Your account"} role="dialog">
+        {views[step]}
+      </section>
+      {note}
+    </>
   );
 }
 

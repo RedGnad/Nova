@@ -64,6 +64,9 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .more { justify-self: center; min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); background: var(--ground); font-size: 14px; font-weight: 700; }
 .two .money { color: var(--brand); } .two .empty { color: var(--soft); }
 .two a.main { display: grid; place-items: center; text-decoration: none; }
+/* A trial account: why it may be lost, then the account that lasts offered in its place. */
+#account .keep-why { margin: 12px 0 14px; color: var(--soft); }
+#account .main { width: 100%; }
 .two .lines dd a { color: inherit; }
 
 /* One market: Play's own card, without its small chart, then the last hour, large, and the last rounds */

@@ -104,8 +104,7 @@
     <div class="col"><section class="panel"><h2>Results</h2><div id="history"></div></section></div>
     <div class="col side-col">
       <section class="panel" id="playing"></section>
-      <section class="panel"><h2>Account</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>C7QF…X2MA</dd></div><div><dt>One-tap bets until</dt><dd>24 Dec</dd></div></dl>
-        <p class="empty">Test dollars are worth nothing and stay inside Nova.</p></section>
+      <section class="panel" id="account"></section>
     </div>`;
 
   const coin = (one) => S.mark(one.market);
@@ -115,12 +114,22 @@
     const { account } = game.state;
     $("#screen-you").classList.toggle("empty-you", account !== "ready");
     $("#no-account").innerHTML = account === "opening"
-      ? `<h2>${game.state.found ? "Finding your account" : "Opening your account on Stellar"}</h2><p>It shows here once it is open.</p>`
-      : `<h2>No account yet</h2><p>Your first bet opens one, with your fingerprint. No email, no password.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`;
+      ? `<h2>${game.state.found ? "Finding your account" : game.state.opening === "trial" ? "Opening a trial account on Stellar" : "Opening your account on Stellar"}</h2><p>It shows here once it is open.</p>`
+      : `<h2>No account yet</h2><p>Your first bet opens a trial account, in this browser. No sign‑up.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`;
+  }
+
+  // A trial account lives in this browser only and is never kept: You says so, and offers an account that lasts in its
+  // place, which starts from $100. Addresses are examples.
+  function drawAccount() {
+    const trial = game.state.kind === "trial";
+    $("#account").innerHTML = `<h2>${trial ? "Trial account" : "Account"}</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>${trial ? "CA3T…R9LM" : "C7QF…X2MA"}</dd></div>${trial ? `<div><dt>Lives</dt><dd>In this browser only</dd></div><div><dt>Ranked</dt><dd>No</dd></div>` : `<div><dt>One-tap bets until</dt><dd>24 Dec</dd></div>`}</dl>
+      ${trial ? `<p class="keep-why">Erase this browser's data and it is gone, with its test dollars.</p><button class="main" data-do="lasting">Open an account that lasts</button><button class="link" data-found>I already have an account</button>` : ""}
+      <p class="empty">Test dollars are worth nothing and stay inside Nova.</p>`;
   }
 
   function drawYou() {
     drawNoAccount();
+    drawAccount();
     const { state } = game;
     const { history } = state; // Paid events, seven days on testnet
     const net = cents(history.reduce((sum, one) => sum + one.paid - one.stake, 0)); // account.returned − account.staked
@@ -219,17 +228,19 @@
     read("playersNet", signed(cents(-houseAll - state.demoNet))); // totals().players_net
     $$("[data-span]").forEach((node) => { node.classList.toggle("on", node.dataset.span === span); node.setAttribute("aria-pressed", node.dataset.span === span); });
     const rows = PLAYERS[span].map(([name, won, bets, staked, net]) => ({ name, won, bets, staked, net }));
-    if (history.length) rows.push({ name: "C7QF…X2MA", me: true, won: span === "all" ? history.filter((one) => one.paid > one.stake).length : null, bets: history.length, staked: history.reduce((sum, one) => sum + one.stake, 0), net: mine });
+    const trial = state.kind === "trial"; // a trial account is not ranked
+    if (history.length && !trial) rows.push({ name: "C7QF…X2MA", me: true, won: span === "all" ? history.filter((one) => one.paid > one.stake).length : null, bets: history.length, staked: history.reduce((sum, one) => sum + one.stake, 0), net: mine });
     rows.sort((a, b) => b.net - a.net || b.bets - a.bets);
     const ranked = cents(rows.reduce((sum, one) => sum + one.net, 0));
     const houseNet = span === "all" ? houseAll : cents(-ranked - DEMO_DAY);
     const line = (rank, name, sub, staked, net, kind = "") => `<li class="${kind}"><span class="rank">${rank}</span><span class="name"><b>${name}</b><small>${sub}</small></span><span class="staked">${staked}</span><b class="net${net > 0 ? " money" : ""}">${signed(net)}</b></li>`;
     $("#board").innerHTML = line("", "The house", "everyone who deposited", "", houseNet, "house")
       + rows.map((one, index) => line(index + 1, one.me ? `You <span>${one.name}</span>` : one.name, one.won === null ? `${one.bets} bet${one.bets === 1 ? "" : "s"}` : `${one.won} won of ${one.bets}`, `${short(one.staked)} staked`, one.net, one.me ? "me" : "")).join("")
-      + (history.length ? "" : `<li class="none">Your first result puts you here.</li>`);
+      + (trial ? `<li class="none">Your trial account is not ranked. An account that lasts is, from its first result. <button class="link" data-do="lasting">Open one</button></li>`
+        : history.length ? "" : state.account === "ready" ? `<li class="none">Your first result puts you here.</li>` : `<li class="none">An account that lasts is ranked here, from its first result.</li>`);
     $("#how-ranked").textContent = span === "all" // the words of web/board.tsx
-      ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
-      : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked.";
+      ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked, nor are trial accounts."
+      : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked. Trial accounts are not ranked.";
   }
 
   // ---- Events ----
@@ -246,7 +257,7 @@
   document.addEventListener("click", (event) => {
     const target = event.target.closest("[data-mode], [data-chip], [data-span], [data-found], #ask");
     if (!target) return;
-    if (target.dataset.found !== undefined) return game.first.open(true);
+    if (target.dataset.found !== undefined) return game.first.found();
     if (target.dataset.span) { span = target.dataset.span; return drawBoard(); }
     if (target.dataset.mode) { mode = target.dataset.mode; amount = mode === "deposit" ? 25 : share(); drawAsk(); return drawWait(); }
     if (target.dataset.chip) { amount = target.dataset.chip === "All" ? (mode === "deposit" ? game.state.balance : share()) : Number(target.dataset.chip); $("#amount").blur(); return drawAsk(); }

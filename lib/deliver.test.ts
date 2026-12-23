@@ -14,6 +14,7 @@ import {
   type Landing,
   PASSING_LEDGERS,
   readRelayAnswer,
+  TOO_MANY_ACCOUNTS,
   RESENDS,
   type Sent,
   type Way,
@@ -401,6 +402,12 @@ test("the relay's answer: a refusal counts only with the server's proof that not
   });
   assert.deepEqual(readRelayAnswer(429, { success: false, error: "Too many", nothingSent: true }), { kind: "plain", detail: "Too many" });
   assert.deepEqual(readRelayAnswer(403, { success: false, error: "Not paid for", nothingSent: true }), { kind: "plain", detail: "Not paid for" });
+  // Our limit on new accounts carries its own code, which the page words for where the player is.
+  assert.deepEqual(readRelayAnswer(429, { success: false, code: TOO_MANY_ACCOUNTS, error: "Too many new accounts", nothingSent: true }), {
+    kind: "plain",
+    detail: "Too many new accounts",
+    code: TOO_MANY_ACCOUNTS,
+  });
   // Not our server's answer: a proxy's page, or none.
   assert.equal(readRelayAnswer(403, { success: false, error: "Forbidden" }).kind, "unknown");
   assert.equal(readRelayAnswer(504, null).kind, "unknown");

@@ -136,6 +136,16 @@ main.play { max-width: 1280px; margin: 0 auto; padding: 8px 12px 0; display: gri
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
 .feed li.oracle { background: var(--well); }
 
+/* ---- A first tap with no account: a trial account opens by itself. Its note carries the measured wait as a bar,
+   as a tray does; on a phone the first bet's notes lie exactly over the stake bar, no taller, covering no button. ---- */
+.later .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / .25); overflow: hidden; }
+.later .bar i { display: block; height: 100%; background: #fff; transform-origin: left; animation: fill linear both; }
+.later b { display: block; }
+@media (max-width: 899px) {
+  .later.first-note { display: grid; align-content: center; min-height: 62px; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 8px 14px; font-size: 14px; line-height: 1.3; }
+  .later .bar { margin-top: 6px; }
+}
+
 /* ---- A late price: the card says it in the words of a bet's strip, in grey, never red: nobody did anything wrong.
    From 900 px under the buttons, in the place a bet's strip takes, while no strip is there; on a phone after the
    market's name, the price in its place, unless a strip of the player's on that card already says it. Over the chart

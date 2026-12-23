@@ -105,3 +105,34 @@ export function lookupOf(contracts: { derived_address?: boolean; collision?: boo
   if (ours.some((contract) => contract.incompleteReasons?.includes("missing_birth"))) return "tooRecent";
   return "none";
 }
+
+// ---- A trial account (lib/trial.ts): its key decides its address, so one key never opens two accounts ----
+
+/** The trial account this browser holds, as much of its record as the page decides on (web/trial-key.ts). */
+export interface TrialHeld {
+  address: string;
+  /** Seen on the chain once. */
+  seen: boolean;
+  /** The last ledger at which its creation, once handed to the relay, may still go in; null when none is on its way. */
+  sentUntil: number | null;
+  /** Left for an account that lasts: this browser never opens it again. */
+  left: boolean;
+}
+
+/**
+ * Where the page stands with this browser's trial account, once the chain was asked for its entry (`entry`, read
+ * only when there is one held). A key whose account never went in is no account yet: the next tap sends its creation
+ * again, to the same address. An account seen once and now absent, or one not read, is never shown as no account.
+ */
+export function trialOpening(held: TrialHeld | null, entry: Entry | null): Opening {
+  if (!held || held.left) return { kind: "none" };
+  const { address } = held;
+  if (entry === "exists") return { kind: "open", address };
+  if (entry === "absent") return held.seen ? { kind: "unopened", address, why: NOT_FOUND, another: true } : { kind: "none" };
+  return { kind: "unopened", address, why: UNREACHABLE, another: false };
+}
+
+/** Whether a creation handed to the relay may still go in at `latest`: then the page waits for it, sends no other. */
+export function creationOnItsWay(held: Pick<TrialHeld, "sentUntil">, latest: number): boolean {
+  return held.sentUntil !== null && latest <= held.sentUntil;
+}

@@ -457,6 +457,20 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   #cards .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
   .returning #cards .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }
 }
+
+/* ---- With ?browser: the first bet opens an account in this browser by itself. The note that says so carries
+   the account's 20 seconds as a bar, as a tray does; You says where the account lives and offers to keep it. ---- */
+.later .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / .25); overflow: hidden; }
+.later .bar i { display: block; height: 100%; background: #fff; transform-origin: left; animation: fill linear both; } /* fill: shell.css */
+.later b { display: block; }
+#account .keep-why { margin: 12px 0 14px; color: var(--soft); }
+#account .link { display: block; margin-top: 12px; }
+/* On a phone the first bet's notes lie exactly over the stake bar, no taller, so that none covers a card's buttons. */
+@media (max-width: 899px) {
+  .later.first-note { display: grid; align-content: center; min-height: 62px; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 8px 14px; font-size: 14px; line-height: 1.3; }
+  .later .bar { margin-top: 6px; }
+}
+
 </style>
 <style>/* The House, You, one market and Leaderboard screens. Same cards, same buttons, same strips as Play. */
 .fact > span { display: block; font-size: var(--t-label); font-weight: 560; }
@@ -558,7 +572,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 .board .net { font-size: 17px; font-weight: var(--heavy); } .board .staked { display: none; }
 .board .house { grid-template-columns: 1fr auto; background: var(--ground); margin-bottom: 4px; } .board .house .rank { display: none; }
 .board .me { background: var(--brand-soft); } .board .me small, .board .me .rank, .board .me .name span { color: var(--ink); }
-.board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
+.board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; white-space: normal; } /* a sentence, in a list of figures */
 @media (max-width: 389px) { .hero.three .fact b { font-size: 20px; } }
 .how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
 /* At most 75 characters a line (Baymard: 50 to 75), counted on the rendered lines: 1ch is the "0", wider than an
@@ -677,8 +691,10 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const LATE_MARKETS = [[], [1], [0, 1, 2, 3, 4]]; // Options, "Prices late": none, Bitcoin, all five
   const ACCOUNT_OPENS = 18000; // ms, measured on testnet on 15 Dec 2026
   const ACCOUNT_FOUND = 2500; // ms, example
+  const TRIAL_OPENS = 15000; // ms: the page's own timing, 11.7 to 15.7 s from "waiting" to "in" in ten fresh browsers, 23 Dec 2026
+  const REFUSED_AFTER = 3000; // ms, example: the relay's answer when new accounts from one connection reach their limit
 
-  const GONE = ["refused", "undone", "missed"];
+  const GONE = ["refused", "undone", "missed", "left"]; // left: in play on a trial account the person left
   const zero = () => MARKETS.map(() => ({ higher: 0, lower: 0 }));
   const cents = (value) => Math.round(value * 100) / 100;
 
@@ -707,7 +723,10 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       state = {
         now, speed: state ? state.speed : 10, paused: false, balance: 100, house: 300412.3,
         account: "none", // none, opening, ready
-        first: null, // the step of the first bet: explain, window, opening, explain2, window2, declined, closed
+        first: null, // the step of an account opened with a fingerprint: window, opening, explain2, window2, declined, closed;
+        // with a trial account: lasting (the offer of an account that lasts), lastingDeclined, switch, limit
+        kind: null, offered: false, openingSince: 0, limitNext: false, // kind: trial (this browser only) or lasting
+        opening: null, fromTrial: false, secondDue: false, // opening: trial, or fingerprint
         firstDone: false, secondByTap: state ? state.secondByTap : false, locked: false,
         betCount: 0, refuseNext: false, lostNext: false, backNext: null, // backNext: equal, none or moved
          unknownNext: false, checking: null, lateOption: 0, // lateOption: an index in LATE_MARKETS
@@ -919,13 +938,15 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       if (placed.status !== "holding") return;
       clearTimeout(placed.timer);
       if (state.checking) return give(placed, "refused", "held"); // never signed later than its tap
-      if (state.account === "ready") {
+      // While an account that lasts opens, a bet waits for it: it goes on the new account, never on the one left.
+      if (state.account === "ready" && !FINGERPRINT.includes(state.first)) {
         if (state.now - (open().close - STEP) >= opens()) return send(placed);
         placed.status = "early";
         return emit("waiting", placed);
       }
       placed.status = "waiting";
-      if (!state.first || state.first === "declined" || state.first === "closed") setFirst("explain");
+      if (state.account === "none" && !FINGERPRINT.includes(state.first)) openTrial();
+      else if (state.secondDue && !FINGERPRINT.includes(state.first)) setFirst("explain2"); // the second touch, refused before
       emit("waiting", placed);
     }
 
@@ -991,22 +1012,92 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       emit("first");
     }
 
-    // ---- The first bet: two fingerprints, at their measured pace ----
+    // ---- The first bet: a trial account opens in this browser by itself, with no fingerprint and no sign-up ----
+    const FINGERPRINT = ["window", "opening", "explain2", "window2"]; // the steps of an account opened with a fingerprint
+    function openTrial() {
+      state.account = "opening";
+      state.found = false;
+      state.opensIn = TRIAL_OPENS;
+      state.opening = "trial";
+      state.openingSince = performance.now();
+      emit("account");
+      const refused = state.limitNext;
+      state.limitNext = false;
+      later(() => {
+        // Ten new accounts an hour from one connection, on the live link: the relay says so, and nothing was taken.
+        if (refused) {
+          state.account = "none";
+          waiting().forEach((one) => give(one, "refused", "accounts"));
+          emit("account");
+          return setFirst("limit");
+        }
+        state.account = "ready";
+        state.kind = "trial";
+        // Too late for this round: the stake comes back and the person is asked, the bet is never moved.
+        if (state.locked && waiting().length) {
+          const late = waiting();
+          state.missed = late.map((one) => ({ market: one.market, side: one.side, amount: one.amount }));
+          late.forEach((one) => give(one, "missed"));
+          setFirst("closed");
+        }
+        waiting().forEach(send);
+        emit("account");
+      }, refused ? REFUSED_AFTER : TRIAL_OPENS);
+    }
+    // What stays with a trial account when the person leaves it: its balance, its share of the house, its bets in play
+    // (settled and paid to it) and its results. The account that lasts starts from $100, nothing carried over.
+    const inPlay = () => state.rounds.filter((round) => !round.settled).flatMap((round) => round.bets).filter((one) => !GONE.includes(one.status) && one.status !== "waiting");
+    function leaveTrial() {
+      // Its bets, in play or with a result on a strip, are the trial account's: none shows on the new one.
+      state.rounds.flatMap((round) => round.bets).filter((one) => !GONE.includes(one.status) && one.status !== "waiting").forEach((one) => { one.status = "left"; });
+      const waits = waiting().reduce((sum, one) => sum + one.amount, 0);
+      state.balance = cents(100 - waits);
+      state.history = [];
+      state.rounds.forEach((round) => { if (round.results) round.results = []; }); // the strips' results were the trial's
+      state.myShares = 0;
+      state.put = 0;
+      state.request = null;
+    }
+
+    // ---- An account that lasts: two fingerprints, at their measured pace ----
 
     function setFirst(step) { state.first = step; state.firstAt = performance.now(); emit("first"); }
 
     const first = {
-      begin: () => setFirst("explain"),
+      begin: () => state.account === "none" && openTrial(),
+      // Offered once, after a result has landed and while nothing is in play: then nothing is left behind but dollars.
+      offerLasting: () => { if (state.kind === "trial" && !state.offered && !state.first && state.account === "ready" && !inPlay().length) { state.offered = true; setFirst("lasting"); } },
+      lasting: () => setFirst("lasting"),
+      // A trial account is left when the person opens the account they have: asked first, never by surprise.
+      found: () => (state.kind === "trial" ? setFirst("switch") : first.open(true)),
       // The browser's window opens only after the reason has been read and tapped.
       open: (found) => { state.found = Boolean(found); setFirst("window"); },
       accept: () => {
         if (state.first === "window") {
+          // An account opened with a fingerprint meets the same limit of new accounts; one already open never does.
+          if (state.limitNext && !state.found) {
+            state.limitNext = false;
+            setFirst("opening");
+            state.opensIn = REFUSED_AFTER;
+            return later(() => {
+              waiting().forEach((one) => give(one, "refused", "accounts"));
+              if (state.kind !== "trial") state.account = "none";
+              emit("account");
+              setFirst("limit");
+            }, REFUSED_AFTER);
+          }
+          // The account kit connects the new account at the first fingerprint: the trial account is left there.
+          if (state.kind === "trial") { leaveTrial(); state.kind = null; state.fromTrial = true; emit("account"); }
           state.account = "opening";
+          state.opening = "fingerprint";
           setFirst("opening");
           state.opensIn = state.found ? ACCOUNT_FOUND : ACCOUNT_OPENS;
-          later(() => setFirst(state.secondByTap ? "explain2" : "window2"), state.opensIn);
+          later(() => { state.secondDue = true; setFirst(state.secondByTap ? "explain2" : "window2"); }, state.opensIn);
         } else {
           state.account = "ready";
+          state.kind = "lasting";
+          state.secondDue = false;
+          if (state.fromTrial) { state.fromTrial = false; emit("lasting", { found: state.found }); }
           // Too late for this round: the stake comes back and the person is asked, the bet is never moved.
           if (state.locked && waiting().length) {
             const late = waiting();
@@ -1019,6 +1110,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       },
       openSecond: () => setFirst("window2"),
       refuse: () => {
+        // No fingerprint, or no wish to give one: the trial account plays on, never a dead end.
+        if (state.kind === "trial") { state.declinedAt = state.first === "window2" ? 2 : 1; return setFirst("lastingDeclined"); }
         waiting().forEach((one) => give(one, "undone"));
         state.declinedAt = state.first === "window2" ? 2 : 1;
         setFirst("declined");
@@ -1053,7 +1146,9 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       backNext: (why) => { state.backNext = why; emit("speed"); },
       lostNext: () => { state.lostNext = true; emit("speed"); },
       nearClose: () => { state.now = open().close - edge() - 10 * pace(); emit("tick"); },
-      ready: () => { state.account = "ready"; state.firstDone = true; state.first = null; emit("first"); },
+      ready: () => { state.account = "ready"; state.kind = "lasting"; state.firstDone = true; state.first = null; emit("first"); },
+      inPlay, TRIAL_OPENS,
+      limitNext: () => { state.limitNext = !state.limitNext; emit("speed"); },
       listen: (listener) => { listeners.add(listener); },
       setSpeed: (speed) => { state.speed = speed; emit("speed"); },
       togglePause: () => { state.paused = !state.paused; emit("speed"); },
@@ -1175,6 +1270,14 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   });
 
   // ---- The first bet ----
+  // What stays with a trial account the person leaves: its balance, its share of the house, its bets in play.
+  function leaves() {
+    const { state } = game;
+    const share = state.myShares * game.value();
+    const playing = game.inPlay().reduce((sum, one) => sum + one.amount, 0);
+    return `You leave this trial account and its ${money(state.balance)} in test dollars${share >= 0.01 ? `, with its ${money(share)} in the house` : ""}.`
+      + (playing ? ` Its ${short(playing)} in play is still settled, and paid to the trial account.` : "");
+  }
   const listBets = (bets) => bets.map((bet) => `${short(bet.amount)} on ${name(bet.market)} ${sideName(bet.side)}`).join(", ");
   function drawFirst() {
     const { state } = game;
@@ -1190,20 +1293,30 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     const back = missed.reduce((sum, bet) => sum + bet.amount, 0);
     const gone = missed.length ? `<p>That round closed, so your ${short(back)} came back.</p>` : "";
     const views = {
-      explain: `<h2>Your fingerprint opens your account.</h2><p>No email, no password. Your browser asks twice, this first time only.</p>${game.open().close - state.now < 30 ? "<p><b>This round closes first.</b> You will be asked before betting in the next one.</p>" : ""}
-        <div class="row"><button class="go" data-do="open">Use my fingerprint</button><button class="quiet" data-do="cancel">${game.open().bets.some((one) => one.status === "waiting") ? "Take my bet back" : "Not now"}</button></div>
-        <button class="link" data-do="found">I already have an account</button>`,
       opening: `<h2>${state.found ? "Finding your account" : "Opening your account on Stellar"}</h2>${gone || (state.found ? "<p>Then one last touch.</p>" : "<p>About 20 seconds, then one last touch. You can keep betting.</p>")}<div class="bar"><i style="animation-duration:${state.opensIn || 18000}ms"></i></div>`,
       explain2: `<h2>One last touch.</h2>${gone}<p>After it, every bet is a single tap.</p><div class="row"><button class="go" data-do="second">Use my fingerprint</button></div>`,
       declined: state.declinedAt === 2
         ? `<h2>Your account is open. Nothing was bet.</h2><p>Bets need that second touch.</p><div class="row"><button class="go" data-do="retry">Try again</button><button class="quiet" data-do="cancel">Not now</button></div>`
         : `<h2>No account was made. Nothing was taken.</h2><div class="row"><button class="go" data-do="retry">Try again</button><button class="quiet" data-do="cancel">Not now</button></div>`,
+      // With a trial account: an account that lasts is offered in its place, never as the same account carried over;
+      // what is left with the trial account is said before the fingerprint.
+      lasting: `<h2>Open an account that lasts?</h2><p>Your fingerprint opens it again, and it is ranked. It starts at $100 in test dollars.</p><p>${leaves()}</p>
+        <div class="row"><button class="go" data-do="open">Use my fingerprint</button><button class="quiet" data-do="cancel">Not now</button></div>`,
+      // No fingerprint on the device, or none given at the first touch: the trial account plays on. At the second touch
+      // it is already left (the account kit connects the new account at the first): today's "declined" says it.
+      lastingDeclined: `<h2>No account was opened.</h2><p>Your trial account plays on, with its ${money(state.balance)}.</p><div class="row"><button class="go" data-do="retry">Try again</button><button class="quiet" data-do="cancel">Not now</button></div>`,
+      switch: `<h2>Use your account?</h2><p>This browser then opens it instead. ${leaves()}</p>
+        <div class="row"><button class="go" data-do="found">Use my fingerprint</button><button class="quiet" data-do="cancel">Not now</button></div><p class="sim">The other account's figures are not in this prototype.</p>`,
+      // Ten new accounts an hour from one connection, on the live link. A fingerprint meets the same limit, so it is not
+      // offered here; an account already open is not limited.
+      limit: `<h2>Many accounts were just opened from this connection.</h2><p>Try again within the hour. ${state.kind === "trial" ? "Your trial account plays on." : "Nothing was taken."}</p>
+        <div class="row"><button class="quiet" data-do="cancel">Close</button></div><button class="link" data-do="have">I already have an account</button>`,
       closed: `<h2>That round closed. ${short(back)} came back.</h2><p>${listBets(missed)}.</p><div class="row"><button class="go" data-do="again" ${state.locked ? "disabled" : ""}>${state.locked ? "Next round opens now" : "Bet it in this round"}</button><button class="quiet" data-do="cancel">Not now</button></div>`,
     };
     tray.innerHTML = views[step] || "";
     say($("h2", tray)?.textContent || "");
   }
-  const steps = { open: () => game.first.open(false), found: () => game.first.open(true), second: () => game.first.openSecond(), retry: () => game.first.retry(), cancel: () => game.first.cancel(), again: () => game.first.again() };
+  const steps = { lasting: () => game.first.lasting(), have: () => game.first.found(), open: () => game.first.open(false), found: () => game.first.open(true), second: () => game.first.openSecond(), retry: () => game.first.retry(), cancel: () => game.first.cancel(), again: () => game.first.again() };
 
   // ---- Frame around the app ----
   function frame(letter) {
@@ -1217,10 +1330,10 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     document.body.append(make(`<aside class="proto"><details><summary><b>Prototype${letter ? ` ${letter}` : ""}</b> <span id="pace"></span><span class="more">Options</span></summary><div class="options">
       <button data-opt="skip">Jump to the next event</button><button data-opt="pause"></button>
       <span class="speeds"><button data-speed="1">1×</button><button data-speed="10">10×</button><button data-speed="30">30×</button></span>
-      <button data-opt="refuse">Refuse the next bet</button><button data-opt="lost">Next bet: not taken</button><button data-back-why="equal">Next result: equal prices</button><button data-back-why="none">No price</button><button data-back-why="moved">Moved past 10%</button><button data-opt="unknown">Next bet: no answer</button><button data-opt="late"></button>
+      <button data-opt="refuse">Refuse the next bet</button><button data-opt="lost">Next bet: not taken</button><button data-back-why="equal">Next result: equal prices</button><button data-back-why="none">No price</button><button data-back-why="moved">Moved past 10%</button><button data-opt="unknown">Next bet: no answer</button><button data-opt="late"></button><button data-opt="accounts">Next account: limit reached</button>
       <button data-opt="near">10 s left to bet</button><button data-opt="second"></button>
       <button data-opt="solana">Solana: logo or letter</button><button data-opt="ready">Skip the account</button><button data-opt="reset">Start over</button>
-      <p>Nothing here touches Stellar. Prices and stakes are examples. Scripted: the first bet wins, the second leaves again by itself and loses, the third is refused. Network delays keep their real length, except the seconds at each end of a round: 3 when rounds run faster, instead of about 12 and 5. A bet with no answer is settled in 15 s here, up to two minutes for real. A missing price is waited for 200 s here, up to 30 minutes for real. Prices late: the oracle's records stop coming, for Bitcoin or for all five; a card says it 60 s after one was due.</p></div></details></aside>`));
+      <p>Nothing here touches Stellar. Prices and stakes are examples. Scripted: the first bet wins, the second leaves again by itself and loses, the third is refused. Network delays keep their real length, except the seconds at each end of a round: 3 when rounds run faster, instead of about 12 and 5. A bet with no answer is settled in 15 s here, up to two minutes for real. A missing price is waited for 200 s here, up to 30 minutes for real. Prices late: the oracle's records stop coming, for Bitcoin or for all five; a card says it 60 s after one was due. Next account, limit reached: the relay refuses the next new account, as it does past ten an hour from one connection on the live link. The trial account opens in 15 s here, as the page measured it.</p></div></details></aside>`));
 
     document.addEventListener("click", (event) => {
       const target = event.target.closest("button, a");
@@ -1235,7 +1348,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       if (target.matches("[data-side]")) tap(Number(target.closest("[data-market]").dataset.market), target.dataset.side);
       if (speed) game.setSpeed(Number(speed));
       if (target.dataset.backWhy) game.backNext(target.dataset.backWhy);
-      if (opt) ({ skip: game.skip, pause: game.togglePause, refuse: game.refuseNext, lost: game.lostNext, unknown: game.unknownNext, near: game.nearClose, solana: () => document.body.classList.toggle("no-solana"), second: () => game.setSecondByTap(!game.state.secondByTap), late: () => game.setLate((game.state.lateOption + 1) % 3), ready: game.ready, reset: game.reset })[opt]();
+      if (opt) ({ skip: game.skip, pause: game.togglePause, refuse: game.refuseNext, lost: game.lostNext, unknown: game.unknownNext, near: game.nearClose, solana: () => document.body.classList.toggle("no-solana"), second: () => game.setSecondByTap(!game.state.secondByTap), late: () => game.setLate((game.state.lateOption + 1) % 3), accounts: game.limitNext, ready: game.ready, reset: game.reset })[opt]();
     });
   }
 
@@ -1250,6 +1363,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     $("[data-opt=unknown]").classList.toggle("on", state.unknownNext);
     $("[data-opt=late]").textContent = `Prices late: ${["no", "Bitcoin", "all five"][state.lateOption]}`;
     $("[data-opt=late]").classList.toggle("on", state.lateOption > 0);
+    $("[data-opt=accounts]").classList.toggle("on", state.limitNext);
     $$("[data-speed]").forEach((button) => button.classList.toggle("on", Number(button.dataset.speed) === state.speed));
   }
 
@@ -1376,14 +1490,16 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   };
   $("#nav").innerHTML = Object.entries(ICONS).map(([name, icon]) => `<button${name === "Play" ? ' class="on" aria-current="page" data-go="Play"' : ` data-go="${name}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${name}</button>`).join("");
   document.addEventListener("click", (event) => {
+    // The first bet's notes lie over the stake bar on a phone: a tap on one closes it at once.
+    if (event.target.closest(".later.first-note")) return event.target.closest(".later").remove();
     const target = event.target.closest("[data-go], [data-tell]");
     if (!target) return;
     if (target.dataset.go) return S.go(target.dataset.go, Number(target.dataset.of));
     S.tell(target.dataset.tell);
   });
-  S.tell = (text, ms = 2600) => {
+  S.tell = (text, ms = 2600, kind = "") => {
     $(".later")?.remove();
-    document.body.append(make(`<p class="later" role="status">${text}</p>`));
+    document.body.append(make(`<p class="later${kind ? ` ${kind}` : ""}" role="status">${text}</p>`));
     setTimeout(() => $(".later")?.remove(), ms);
   };
   S.screen = "play";
@@ -1545,9 +1661,9 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       }
       if (!ride.classList.contains("over")) {
         const left = round.close + 2 * game.STEP - now;
-        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status));
+        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status) || (status === "waiting" && game.state.account === "opening"));
         const missing = round.final?.[market] === null || round.start?.[market] === null;
-        $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, missing);
+        $(".moves", ride).innerHTML = unsure ? ({ checking: "Checking", waiting: "Opening account" }[unsure] || "Sending") : S.sayLeft(left, missing);
         ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in web/
         ride.classList.toggle("paying", left <= 0);
         ride.style.setProperty("--done", Math.min(1, 1 - left / (2 * game.STEP)).toFixed(3));
@@ -1607,6 +1723,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
         if (!ride) report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span class="unseen">${S.name(market)}</span>`);
       }
       sayHouse();
+      if (mineRun === run) setTimeout(() => game.first.offerLasting(), 1200); // once the result has been read
     });
   }
 
@@ -1647,11 +1764,26 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
   // The account's state, under the balance in the side bar: the page in web/ reads the address from the chain.
-  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
-  const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
+  // A trial account says where it lives; an account that lasts shows its address.
+  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA", trial: "Only in this browser", trialOpening: "Opening a trial account" };
+  const drawWho = () => {
+    const { account, kind, opening } = game.state;
+    const text = WHO[account === "ready" && kind === "trial" ? "trial" : account === "opening" && opening === "trial" ? "trialOpening" : account] || WHO.none;
+    if (node().textContent !== text) node().textContent = text;
+  };
+  const node = () => $(".who");
+  let told = false; // the first bet's notes, once a game
   S.start("", (type, detail) => {
     S.refresh?.(type, detail);
     drawWho();
+    if (type === "reset") told = false;
+    // The wait the note says is the one measured for a trial account's two calls (TRIAL_OPENS).
+    if (type === "account" && game.state.account === "opening") S.tell(`<b>Opening a trial account on Stellar</b>About ${Math.round(game.TRIAL_OPENS / 1000)} seconds. No sign‑up.<span class="bar"><i style="animation-duration:${game.TRIAL_OPENS}ms"></i></span>`, game.TRIAL_OPENS + 400, "first-note");
+    // Refused by the limit of new accounts: the opening note goes, the tray says why.
+    if (type === "account" && game.state.account === "none") $$(".later.first-note").forEach((note) => note.remove());
+    if (type === "account") drawAll();
+    if (type === "confirmed" && game.state.kind === "trial" && !told) { told = true; S.tell(`Your ${short(detail.amount)} is in: a real bet on Stellar's test network.`, 4200, "first-note"); }
+    if (type === "lasting") { S.tell(detail.found ? "This browser now opens your account." : "Your account is open, with $100 in test dollars.", 4200, "first-note"); drawAll(); }
     if (type === "reset") { run += 1; document.body.classList.toggle("returning", !started && Boolean(memory.get())); if (started) memory.set(false); started = true; }
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();
@@ -1784,8 +1916,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     <div class="col"><section class="panel"><h2>Results</h2><div id="history"></div></section></div>
     <div class="col side-col">
       <section class="panel" id="playing"></section>
-      <section class="panel"><h2>Account</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>C7QF…X2MA</dd></div><div><dt>One-tap bets until</dt><dd>24 Dec</dd></div></dl>
-        <p class="empty">Test dollars are worth nothing and stay inside Nova.</p></section>
+      <section class="panel" id="account"></section>
     </div>`;
 
   const coin = (one) => S.mark(one.market);
@@ -1795,12 +1926,22 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     const { account } = game.state;
     $("#screen-you").classList.toggle("empty-you", account !== "ready");
     $("#no-account").innerHTML = account === "opening"
-      ? `<h2>${game.state.found ? "Finding your account" : "Opening your account on Stellar"}</h2><p>It shows here once it is open.</p>`
-      : `<h2>No account yet</h2><p>Your first bet opens one, with your fingerprint. No email, no password.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`;
+      ? `<h2>${game.state.found ? "Finding your account" : game.state.opening === "trial" ? "Opening a trial account on Stellar" : "Opening your account on Stellar"}</h2><p>It shows here once it is open.</p>`
+      : `<h2>No account yet</h2><p>Your first bet opens a trial account, in this browser. No sign‑up.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`;
+  }
+
+  // A trial account lives in this browser only and is never kept: You says so, and offers an account that lasts in its
+  // place, which starts from $100. Addresses are examples.
+  function drawAccount() {
+    const trial = game.state.kind === "trial";
+    $("#account").innerHTML = `<h2>${trial ? "Trial account" : "Account"}</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>${trial ? "CA3T…R9LM" : "C7QF…X2MA"}</dd></div>${trial ? `<div><dt>Lives</dt><dd>In this browser only</dd></div><div><dt>Ranked</dt><dd>No</dd></div>` : `<div><dt>One-tap bets until</dt><dd>24 Dec</dd></div>`}</dl>
+      ${trial ? `<p class="keep-why">Erase this browser's data and it is gone, with its test dollars.</p><button class="main" data-do="lasting">Open an account that lasts</button><button class="link" data-found>I already have an account</button>` : ""}
+      <p class="empty">Test dollars are worth nothing and stay inside Nova.</p>`;
   }
 
   function drawYou() {
     drawNoAccount();
+    drawAccount();
     const { state } = game;
     const { history } = state; // Paid events, seven days on testnet
     const net = cents(history.reduce((sum, one) => sum + one.paid - one.stake, 0)); // account.returned − account.staked
@@ -1899,17 +2040,19 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     read("playersNet", signed(cents(-houseAll - state.demoNet))); // totals().players_net
     $$("[data-span]").forEach((node) => { node.classList.toggle("on", node.dataset.span === span); node.setAttribute("aria-pressed", node.dataset.span === span); });
     const rows = PLAYERS[span].map(([name, won, bets, staked, net]) => ({ name, won, bets, staked, net }));
-    if (history.length) rows.push({ name: "C7QF…X2MA", me: true, won: span === "all" ? history.filter((one) => one.paid > one.stake).length : null, bets: history.length, staked: history.reduce((sum, one) => sum + one.stake, 0), net: mine });
+    const trial = state.kind === "trial"; // a trial account is not ranked
+    if (history.length && !trial) rows.push({ name: "C7QF…X2MA", me: true, won: span === "all" ? history.filter((one) => one.paid > one.stake).length : null, bets: history.length, staked: history.reduce((sum, one) => sum + one.stake, 0), net: mine });
     rows.sort((a, b) => b.net - a.net || b.bets - a.bets);
     const ranked = cents(rows.reduce((sum, one) => sum + one.net, 0));
     const houseNet = span === "all" ? houseAll : cents(-ranked - DEMO_DAY);
     const line = (rank, name, sub, staked, net, kind = "") => `<li class="${kind}"><span class="rank">${rank}</span><span class="name"><b>${name}</b><small>${sub}</small></span><span class="staked">${staked}</span><b class="net${net > 0 ? " money" : ""}">${signed(net)}</b></li>`;
     $("#board").innerHTML = line("", "The house", "everyone who deposited", "", houseNet, "house")
       + rows.map((one, index) => line(index + 1, one.me ? `You <span>${one.name}</span>` : one.name, one.won === null ? `${one.bets} bet${one.bets === 1 ? "" : "s"}` : `${one.won} won of ${one.bets}`, `${short(one.staked)} staked`, one.net, one.me ? "me" : "")).join("")
-      + (history.length ? "" : `<li class="none">Your first result puts you here.</li>`);
+      + (trial ? `<li class="none">Your trial account is not ranked. An account that lasts is, from its first result. <button class="link" data-do="lasting">Open one</button></li>`
+        : history.length ? "" : state.account === "ready" ? `<li class="none">Your first result puts you here.</li>` : `<li class="none">An account that lasts is ranked here, from its first result.</li>`);
     $("#how-ranked").textContent = span === "all" // the words of web/board.tsx
-      ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
-      : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked.";
+      ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked, nor are trial accounts."
+      : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked. Trial accounts are not ranked.";
   }
 
   // ---- Events ----
@@ -1926,7 +2069,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   document.addEventListener("click", (event) => {
     const target = event.target.closest("[data-mode], [data-chip], [data-span], [data-found], #ask");
     if (!target) return;
-    if (target.dataset.found !== undefined) return game.first.open(true);
+    if (target.dataset.found !== undefined) return game.first.found();
     if (target.dataset.span) { span = target.dataset.span; return drawBoard(); }
     if (target.dataset.mode) { mode = target.dataset.mode; amount = mode === "deposit" ? 25 : share(); drawAsk(); return drawWait(); }
     if (target.dataset.chip) { amount = target.dataset.chip === "All" ? (mode === "deposit" ? game.state.balance : share()) : Number(target.dataset.chip); $("#amount").blur(); return drawAsk(); }

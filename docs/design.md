@@ -38,14 +38,19 @@ nothing to tell apart from the others. Ranges, levels, events and prize savings:
 **To play**
 1. Opens the link: the sentence, what the house holds and won or lost on the last round, the five markets on one
    clock, and the latest bets and payments. All of it before any fingerprint. No wallet extension, no seed phrase.
-2. One fingerprint creates the account (18 s measured), with 100 test dollars, said to be test money.
-3. Picks a stake of 5, 10 or 25 (the contract takes 1 to 50, page 4), taps Higher or Lower on a market. A tap can be
-   undone for 1.6 s; nothing is signed before. The first bet asks for a second fingerprint, with its reason (about 21 s
-   in all, from two measured steps). Every later bet is one tap, confirmed in about 4 s.
+2. Picks a stake of 5, 10 or 25 (the contract takes 1 to 50, page 4), taps Higher or Lower on a market. A tap can be
+   undone for 1.6 s; nothing is signed before.
+3. The first tap opens a trial account in this browser by itself, with 100 test dollars, said to be test money: no
+   fingerprint, no sign-up. Its bet is in about 15 s after the tap (measured, below). Every later bet is one tap,
+   confirmed in about 4 s.
 4. Watches the bet on its market's card: one strip counts down to the result, then says it is being paid, then shows
    the two prices and what came back. A price that is late, or a refund, is said there with its reason.
 5. At the result, a win is paid into the balance. A loss is stated and never celebrated. The settlement is linked
    on the explorer from the market's page and from You.
+6. Once, after a result and with nothing in play, an account that lasts is offered: ranked, found again by the
+   fingerprint in another browser, from 100 test dollars again. Two fingerprints open it (18 s, then the second key);
+   the trial account is left with its dollars, and its bets in play are still paid to it. Offered too from You and
+   the leaderboard; "I already have an account" opens one made before, after saying what is left.
 
 **To be the house**
 1. Opens House: what it holds, what 100 test dollars put in at the start are worth now, the result of each of the
@@ -56,22 +61,28 @@ nothing to tell apart from the others. Ranges, levels, events and prize savings:
 
 **Leaderboard.** Players ranked by the net result of their settled bets, the house on its own row, since the start or
 over the last 24 hours: the first ten, then the player's own row. Demo bettors are not ranked; their total is shown
-apart. Known limit: one person can open several accounts and show the best.
+apart. Trial accounts are not ranked either: an account is one when its first signer, read on the chain, is not a
+fingerprint. Known limit: one person can open several accounts with a fingerprint and show the best.
 
 **One market.** Opened from a market's name: its card, the oracle's last hour of records and the last eight rounds,
 each with its two prices, its result and the link to its settlement.
 
 **You.** The player's results with their links, the bets in play, the share of the house, and the account: its
-address and until when bets take one tap.
+address and until when bets take one tap. A trial account says it lives in this browser only and is not ranked, that
+erasing the browser's data loses it, and offers an account that lasts.
 
 A figure the page has not read yet is shown as unknown, never as zero. The prototype the screens are built from is in `design/app/`.
 
 Any step that waits shows what is running and for how long.
 
-**Why the second fingerprint comes at the first bet.** The kit creates the account with one general rule, so a
-limited key needs a second signature. Asked at the entry, it would be two prompts before anything is seen; asked at
-the first bet, it has a visible reason. Consequence: a person with no key yet is not offered a round that closes in
-less than 30 seconds. A bet that still arrives late is refused by the contract and nothing is taken.
+**Why the first bet needs no fingerprint.** Two fingerprints before a first bet were two prompts before anything was
+seen. A trial account is made by the kit's own code, with one key made and kept by the browser, which cannot be
+exported, as its only signer: the first tap opens it and bets. On a proof contract on 23 Dec 2026, measured on the
+page in ten fresh browsers: nine of ten first bets in within 13.0 s of the end of their Undo time; the page says about
+15 seconds. The price: it lives in one browser, is not ranked, and its key signs for it with no end date. An account
+that lasts keeps today's two fingerprints: the kit creates it with one general rule, so a limited key needs a second
+signature, asked right after the first. A bet that arrives after its round closed is refused by the contract and
+nothing is taken.
 
 **The compromise that matters: the wait.** The result comes 10 to 15 minutes after the bet. Polymarket answers
 in 5 minutes, Kalshi's most traded market runs 15. The cause is the price source (page 3), not a choice of pace.
@@ -81,7 +92,8 @@ oracle, as its tests do. The live link keeps the real pace. No simulated result 
 **Account.** `stellar/smart-account-kit` (the Foundation's own kit): a fingerprint signer, plus a second key made and
 kept by the browser, which cannot be exported. The chain lets that key call our contract only, until its end date,
 7 days later (the length of the kit's own stored session). After that, the next bet asks for one fingerprint again.
-Run end to end on testnet on 15 Dec 2026: 17 calls out of 17 with no new prompt.
+Run end to end on testnet on 15 Dec 2026: 17 calls out of 17 with no new prompt. A trial account has one key, kept the
+same way, as its only signer; our relay pays its calls to our contract only, and never a change of its keys.
 Alternative considered: a wallet extension (one more install and a prompt per bet).
 
 **Where the test dollars live.** Inside our contract, as a balance per account, with no separate token. A real token
@@ -93,8 +105,8 @@ date. Whoever takes over that browser can lose the test dollars, never send them
 as the contract has no function that sends a player's balance or shares to somebody else: it must have none.
 
 **Who pays the fees.** Never the player: a Stellar contract account cannot pay its own. The page sends each signed
-call to our relay, a small server in the repository, which accepts only calls that create an account, allow the
-second key or reach our contract.
+call to our relay, a small server in the repository, which accepts only calls that create an account (with a
+fingerprint or a trial key), allow the second key of an account opened by a fingerprint, or reach our contract.
 | Where it runs | Who pays |
 |---|---|
 | the live link | OpenZeppelin's hosted relay, with our access key kept on the server. If it stops answering, our own funded testnet account |

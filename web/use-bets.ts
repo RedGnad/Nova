@@ -56,8 +56,13 @@ export interface Bets {
   balance: bigint | null;
   /** True while a bet's fate is unknown: nothing new is signed. */
   blocked: boolean;
-  /** True once bets can be signed: an account and its second key. */
+  /** True once bets can be signed: an account and its second key, and no trial account being left. */
   ready: boolean;
+  /**
+   * While an account that lasts replaces the trial one: a tap waits for the new account, never going on the one left.
+   * Its bets waiting are given back when the new account is not opened (`giveBackWaiting`).
+   */
+  holdForAccount: (on: boolean) => void;
   /** True when the account, all of it read, can never bet again: no dollar to bet and nothing to come back. */
   nothingLeft: boolean;
   notes: Note[];
@@ -73,6 +78,8 @@ export interface Bets {
   undo: (id: string) => void;
   /** Gives back every bet still waiting for the account. */
   cancelWaiting: () => void;
+  /** Gives back every bet waiting for an account that could not be opened, each button saying "Nothing taken". */
+  giveBackWaiting: () => void;
   reading: Reading | null;
   /** The shares that can be withdrawn: the chain's, less a withdrawal on its way. Null until the account is read. */
   shares: bigint | null;
@@ -141,7 +148,8 @@ export function useBets(house: House | null): Bets {
     : null;
   const readingRef = useRef(reading);
   readingRef.current = reading;
-  const ready = Boolean(house?.address && !house.needsFingerprint);
+  const [holding, setHolding] = useState(false);
+  const ready = Boolean(house?.address && !house.needsFingerprint && !holding);
   const readyRef = useRef(ready);
   readyRef.current = ready;
 
@@ -346,6 +354,11 @@ export function useBets(house: House | null): Bets {
     [change],
   );
 
+  const giveBackWaiting = useCallback(() => {
+    for (const bet of betsRef.current) if (bet.mine && bet.market >= 0 && (bet.phase === "waiting" || bet.phase === "held")) note(bet, "Nothing taken");
+    cancelWaiting();
+  }, [cancelWaiting, note]);
+
   // ---- The end of a request's wait, said above the navigation; never one already over when the page opened ----
   const waited = useRef<{ address: string; kind: Kind; time: bigint; amount: bigint; deposited: bigint; withdrawn: bigint } | null>(null);
   const me = house?.me ?? null;
@@ -416,6 +429,7 @@ export function useBets(house: House | null): Bets {
     balance: shown,
     blocked: blocked(bets),
     ready,
+    holdForAccount: setHolding,
     nothingLeft: Boolean(house?.address) && nothingLeft(reading, requests, bets, house?.config.terms.min_bet ?? 0n),
     notes,
     noteNow: (market, side, text) => note({ market, side }, text),
@@ -425,6 +439,7 @@ export function useBets(house: House | null): Bets {
     tap,
     undo,
     cancelWaiting,
+    giveBackWaiting,
     reading,
     shares: reading ? availableShares(reading, bets) : null,
     going: reading ? onItsWay(bets, reading) : false,

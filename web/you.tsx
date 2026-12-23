@@ -102,21 +102,27 @@ export function YouScreen({
   opening,
   findAccount,
   ask,
+  trialOpening = false,
 }: {
   house: House;
   bets: Bets;
   opening: boolean | null;
   findAccount: () => void;
-  /** Opens the account tray: to try the account this browser made again, or to start a different one. */
-  ask: (wanted: "retry" | "fresh") => void;
+  /**
+   * Opens the account tray: to try the account this browser made again, to start a different one, or to open an
+   * account that lasts in place of the trial one.
+   */
+  ask: (wanted: "retry" | "fresh" | "lasting") => void;
+  /** True while the first tap opens a trial account (web/trial.tsx). */
+  trialOpening?: boolean;
 }) {
   if (!house.address) {
     return (
       <main className="two">
         <section className="panel start" aria-label="Your account">
-          {opening !== null ? (
+          {opening !== null || trialOpening ? (
             <>
-              <h2>{opening ? "Finding your account" : "Opening your account on Stellar"}</h2>
+              <h2>{opening === null ? "Opening a trial account on Stellar" : opening ? "Finding your account" : "Opening your account on Stellar"}</h2>
               <p>It shows here once it is open.</p>
             </>
           ) : house.opening.kind === "unopened" ? (
@@ -138,7 +144,7 @@ export function YouScreen({
           ) : (
             <>
               <h2>No account yet</h2>
-              <p>Your first bet opens one, with your fingerprint. No email, no password.</p>
+              <p>Your first bet opens a trial account, in this browser. No sign‑up.</p>
               <p>It starts with 100 test dollars. They are worth nothing.</p>
               <a className="main" href="#/">
                 Play
@@ -159,7 +165,7 @@ export function YouScreen({
       </div>
       <div className="col side-col">
         <Playing house={house} bets={bets} />
-        <Account house={house} />
+        <Account house={house} ask={ask} findAccount={findAccount} />
       </div>
     </main>
   );
@@ -267,12 +273,16 @@ function Playing({ house, bets }: { house: House; bets: Bets }) {
   );
 }
 
-function Account({ house }: { house: House }) {
+/**
+ * A trial account says where it lives and that it is not ranked, and offers an account that lasts in its place; an
+ * account that lasts shows until when its one-tap bets are allowed.
+ */
+function Account({ house, ask, findAccount }: { house: House; ask: (wanted: "lasting") => void; findAccount: () => void }) {
   const explorer = house.network.explorerUrl;
   const address = house.address!;
   return (
-    <section className="panel" aria-label="Account">
-      <h2>Account</h2>
+    <section className="panel" aria-label="Account" id="account">
+      <h2>{house.trial ? "Trial account" : "Account"}</h2>
       <dl className="lines num">
         <div>
           <dt>On Stellar</dt>
@@ -286,12 +296,37 @@ function Account({ house }: { house: House }) {
             )}
           </dd>
         </div>
-        <div>
-          <dt>One-tap bets until</dt>
-          <dd>{house.secondKeyUntil && !house.needsFingerprint ? day(house.secondKeyUntil) : "Not allowed yet"}</dd>
-        </div>
+        {house.trial ? (
+          <>
+            <div>
+              <dt>Lives</dt>
+              <dd>In this browser only</dd>
+            </div>
+            <div>
+              <dt>Ranked</dt>
+              <dd>No</dd>
+            </div>
+          </>
+        ) : (
+          <div>
+            <dt>One-tap bets until</dt>
+            <dd>{house.secondKeyUntil && !house.needsFingerprint ? day(house.secondKeyUntil) : "Not allowed yet"}</dd>
+          </div>
+        )}
       </dl>
-      <p className="empty">Test dollars are worth nothing and stay inside Nova.</p>
+      {house.trial ? (
+        <>
+          <p className="keep-why">Erase this browser's data and it is gone, with its test dollars.</p>
+          <button type="button" className="main" onClick={() => ask("lasting")}>
+            Open an account that lasts
+          </button>
+          <button type="button" className="link" onClick={findAccount}>
+            I already have an account
+          </button>
+        </>
+      ) : (
+        <p className="empty">Test dollars are worth nothing and stay inside Nova.</p>
+      )}
     </section>
   );
 }

@@ -27,13 +27,16 @@ the operator, seeded the house with 300,000 test dollars, as a depositor like an
 Nova bet when nobody else plays, so that the house moves. Each is marked demo in the contract and on every screen,
 none is ranked in the leaderboard, and what the house wins from them or pays them is shown apart from everyone else.
 
-**Play it: https://playnova.up.railway.app** Making an account asks for the fingerprint twice in a row: once to
-make it, with 100 test dollars, and once, by itself, to let this browser bet for it for 7 days. After that a bet is
-one tap, with no fingerprint and no fee. The same fingerprint finds the account again in another browser that holds the
-passkey, once the account kit's indexer has recorded its creation: between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026. An account made on the
-earlier contract of three markets (below) keeps its address: its first bet on this contract asks the fingerprint once
-more and starts it again at 100, as played on the live link on 21 Dec 2026: the new key allowed at 00:07:01 UTC, the
-first bet in 5 seconds later.
+**Play it: https://playnova.up.railway.app** The first tap opens a trial account in this browser and bets, with 100
+test dollars, no fingerprint and no sign-up: a key made by the browser, which cannot export it, is the account's only
+signer. It is not ranked, and erasing the browser's data loses it. An account that lasts, offered after a result, asks
+for the fingerprint twice in a row: once to make it, with 100 test dollars, and once, by itself, to let this browser
+bet for it for 7 days. After that a bet is one tap, with no fingerprint and no fee. The same fingerprint finds the
+account again in another browser that holds the passkey, once the account kit's indexer has recorded its creation:
+between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026. An account made on the earlier
+contract of three markets (below) keeps its address: its first bet on this contract asks the fingerprint once more and
+starts it again at 100, as played on the live link on 21 Dec 2026: the new key allowed at 00:07:01 UTC, the first bet
+in 5 seconds later.
 
 **Where it was tried.** One person has played the five markets on the live link, one of us; nobody else yet.
 - On the live link, 21 and 23 Dec 2026: nine bets in three rounds, all settled and paid. In the last round, from Chrome
@@ -193,7 +196,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
-**The tests, measured.** 35 tests of the contract and 98 of what the page and the server share run on every push,
+**The tests, measured.** 35 tests of the contract and 104 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
 five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), run on 23 Dec 2026
@@ -209,7 +212,8 @@ these changes, not that the contract is right: it is not audited.
   rewritten 15 % higher; not on testnet: the real oracle has not produced one.
 - The operator can pause new bets and new deposits, and lower the limits. It cannot stop a settlement or a withdrawal.
 - An account that has lost its test dollars gets no more: the contract gives them at an account's birth only. The page then offers a different account, which starts with 100.
-- One person can open several accounts: the leaderboard can be gamed, and many accounts together can fill one side of a round while the other stays open.
+- One person can open several accounts, a trial one at each first tap in a fresh browser: many accounts together can fill one side of a round while the other stays open. Trial accounts are not ranked; accounts opened with a fingerprint can still game the leaderboard.
+- A trial account lives in one browser: its key cannot be exported, so erasing the browser's data loses it, with its test dollars. Its key is its only signer and has no end date; our relay pays its calls to our contract only, and never a change of its keys.
 - Everything in the contract is public: anyone can read an account's bets, balance and shares by its address.
 - The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address.
 - An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
