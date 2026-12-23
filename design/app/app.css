@@ -34,14 +34,17 @@ body { font-family: var(--font); font-size: var(--t-body); background: var(--gro
 .hero { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: end; padding-bottom: 12px; }
 h1 { grid-column: 1 / -1; font-size: 14px; font-weight: 560; line-height: 1.3; }
 h1 b { font-weight: var(--heavy); display: block; }
-.them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; text-align: left; transition: transform .4s var(--spring); transform-origin: left; }
+.them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; text-align: left; }
+/* The pill alone is the link to House, as House's "Play" (23 Dec 2026, the operator: the whole block showed the hand
+   and made the pill grow far from it); the label and the figure are plain text. Touched 48 px high, 4 px past it. */
 .them > span:first-child { grid-column: 1 / -1; font-size: var(--t-label); font-weight: 560; }
 .them b { font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; }
-.them > i { font-style: normal; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: var(--face, #fff); color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
+.them > button { position: relative; justify-self: start; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: #fff; color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
+.them > button::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
 /* The pill alone answers, as House's "Play": the label and the figure stay still, since a figure that changes size
    reads as a figure that changes value (the operator, 23 Dec 2026: the whole block shrinking looked unintended). The
    whole block stays one control, for its large touch area. */
-.them:active > i { transform: scale(.94); }
+.them > button:active { transform: scale(.94); }
 .pays b { animation: pays .5s var(--spring); }
 @keyframes pays { 0% { transform: scale(.92); } }
 .time { text-align: right; white-space: nowrap; }
@@ -167,7 +170,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   .hero { padding-inline: 40px; }
   .hero { grid-template-columns: 1fr auto auto; gap: 56px; align-items: end; padding-block: 40px 92px; }
   h1 { grid-column: auto; font-size: 30px; font-stretch: 108%; line-height: 1.2; letter-spacing: -.02em; }
-  .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; }
+  .them b { font-size: 40px; } .them { column-gap: 16px; } .them > button { font-size: 15px; padding: 9px 16px; }
   .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; }
   main { padding: 0 40px 40px; gap: 20px; margin-top: -68px; }
   .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 10px; gap: 7px; }
@@ -237,7 +240,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 }
 /* The sentence, from the next visit after a first confirmed bet, on a phone and on a computer; it stays on House. */
 .returning .hero[data-on=play] h1 { display: none; }
-@media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .them > i { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
+@media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .them > button { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
 @container (max-width: 135px) { .ride .moves i { display: none; } .ride { font-size: 13px; padding: 0 8px; gap: 4px; } }
 @container (max-width: 180px) { .ride.paying .moves i { display: none; } }
 
@@ -338,7 +341,8 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   main[data-on=play] { padding-bottom: 18px; }
   #cards .card { gap: 12px; padding: 16px; }
   #cards .way, #cards .ride { height: 40px; }
-  /* The rest of the page, measured: 720 px with the opening sentence, 681 without; 4 px kept for the browsers. */
-  #cards .chart { height: clamp(34px, (100dvh - 724px) / 2, 52px); }
-  .returning #cards .chart { height: clamp(34px, (100dvh - 685px) / 2, 52px); }
+  /* The rest of the page, measured by the build: 719 px with the opening sentence, 680 without (the prototype 720 and
+     681); 4 px kept for the browsers. */
+  #cards .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
+  .returning #cards .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }
 }

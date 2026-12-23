@@ -137,7 +137,7 @@
   /* From the build (3e5d582): the side of a bet keeps its white ring; a side that cannot take a bet stays down on its ledge */
   .btn.mine:hover:not(:active, .pressed) { box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e), inset 0 0 0 3px rgb(255 255 255 / .9); }
   .btn.full:hover, .locked .btn:hover, .checking .btn:not(.mine):hover { transform: translateY(var(--travel)); box-shadow: none; }
-  .main:hover:not(:active) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--brand-edge); }
+  .main:hover:not(:active, :disabled) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--brand-edge); }
   .go:hover:not(:active, :disabled) { transform: translateY(-3px); box-shadow: 0 8px 0 var(--go-edge); }
   .coin:not(.on):hover:not(:active) { transform: translateY(-2px); box-shadow: 0 6px 0 #d3d7e4; }
   /* Flat: the side not chosen of a two-way choice, its words to ink, and it gives a little when pressed; the quiet
@@ -146,7 +146,7 @@
   .choice button:not(.on):hover { color: var(--ink); } .choice button:not(.on):active { transform: scale(.96); transition-duration: .05s; }
   .quiet:hover { box-shadow: inset 0 0 0 2px currentColor; }
   /* A white pill on the blue: it grows 6 %, still white; the press, on every device, shrinks it */
-  .them:hover:not(:active) > i, .to-play:hover:not(:active) { transform: scale(1.06); }
+  .them > button:hover:not(:active), .to-play:hover:not(:active) { transform: scale(1.06); }
   /* On the blue: a layer of white, 12 % (the market picks, already 14 %, go to 20 %: at 24 % their white words fell to
      4.36:1) */
   .help:hover, .logo:hover { background: rgb(255 255 255 / .12); }
