@@ -179,8 +179,7 @@ its operator.
 
 ### Left open on purpose (18 Dec 2026)
 
-the review's choice, reported to the operator on 18 Dec 2026, who can reverse it: the others of the ten first found open became lines of the
-README's Limits.
+The others of the ten first found open became lines of the README's Limits.
 
 1. **Spoof.8**: an account's address can be taken by a copy of its creation sent ahead of it. It locks a new account
    out and moves no money.
@@ -198,7 +197,7 @@ README's Limits.
 - **Did the treatments address the issues?** Every issue above points at a guard, a test, a proof or a line of the
   README, or says "open". Nothing here has been reviewed by anyone outside the project, and the contract is not
   audited.
-- **Have additional issues been found after the threat model?** The mutation run on the contract (block 8b, run
+- **Have additional issues been found after the threat model?** The mutation run on the contract (run
   50305961692) found 67 changes no test noticed. Some break money rules this file leans on: a bet or a withdrawal
   carried out at once that leaves the free money below zero (rule 3), a deposit sent back from a house a time emptied
   (rule 2); the random play never reached those cases. The others are boundaries tested on one side only, the

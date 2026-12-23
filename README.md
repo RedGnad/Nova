@@ -36,7 +36,7 @@ more and starts it again at 100, as played on the live link on 21 Dec 2026: the 
 first bet in 5 seconds later.
 
 **Where it was tried.** The five markets run on the live link since 20 Dec 2026, 23:35 UTC, on a new contract. One
-person has played them there, the operator: nine bets in three rounds, on 21 and 23 Dec 2026, all settled and paid. In
+person has played them there, one of us: nine bets in three rounds, on 21 and 23 Dec 2026, all settled and paid. In
 the last round, from Chrome on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and
 the account paid $51 for $50 staked, 37 seconds after the final price was due (the browser of the first two rounds was
 not kept)
@@ -45,7 +45,7 @@ Before that, from 16 to 20 Dec 2026, the live link ran three markets on an earli
 code, [`CC3YQMVI…`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
 and that version was played there in Chrome and in Safari 17.6 on a Mac, each with a passkey. The five markets have not
 been played in Safari, nor on a phone (the first version was played once on an Android phone, in Chrome). In Safari, on
-19 Dec 2026, by the operator, on that earlier contract: the account made, this browser's key allowed without a second tap, five bets placed with no
+19 Dec 2026, on that earlier contract: the account made, this browser's key allowed without a second tap, five bets placed with no
 fingerprint, the round settled and paid 35 seconds after its final price was due
 ([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
 
@@ -154,7 +154,7 @@ contract's code,
 so that our own tests do not count in the public house's results. The next four ran on the first proof contract,
 [`CCHFPJBK…`](https://stellar.expert/explorer/testnet/contract/CCHFPJBK7RMG5O5MIOXTN2JIJ6XYN2L3RVO474HTS7AE7YLHB47JMQCR),
 three markets, on 16 Dec 2026, with the code before the 10 % move limit. The two refunds ran on the first version's
-contract. Details, and more proofs: [the notes](the notes).
+contract.
 
 **Check it yourself.** One command reads the public contract on testnet and checks this README against the chain:
 the code it runs, its terms, that every test dollar and every share is accounted for, that the demo accounts are
@@ -188,7 +188,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Criterion | What Nova shows | Where to check it |
 |---|---|---|
 | Working product | A bet from a fingerprint to its payout on testnet, against the real oracle, and a house that takes deposits and withdrawals | The live link above; `npm run verify`; the transactions of "Proven on testnet"; `npm run local`, which needs neither testnet nor us |
-| Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. Of the 802 entries listed on 23 Dec 2026, the first 533 read by their descriptions and the later ones searched by words, none presents such a house for short bets on a price | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs`; the reading of the field in [docs/facts.md](docs/facts.md) |
+| Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs` |
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
@@ -232,8 +232,8 @@ tests notice these changes, not that the contract is right: it is not audited.
 | `scripts` | The start commands, the check of the public contract (`verify.ts`), and what the operator runs: deployment, keys, extending the contract's life, refilling the account that pays the demo bets' fees |
 | `bench`, `probe/results` | The readings that set the fee, and those of the technical test |
 | `lib` | What the page, the server and the scripts share |
-| `docs` | The design, the facts it rests on, and where the project stands |
-| `design` | The look of the pages: `the notes` and the prototype they are built from, `app/` |
+| `docs` | The design, the facts it rests on, and the threat model |
+| `design` | The prototype the pages are built from, `app/` |
 
 Contract on testnet, since 20 Dec 2026: [`CC4XTWCGLFRJMQLXHVGBNFBIRNFV4JJUHZQJ7QSF4RSXGS2LVAXRFO4E`](https://stellar.expert/explorer/testnet/contract/CC4XTWCGLFRJMQLXHVGBNFBIRNFV4JJUHZQJ7QSF4RSXGS2LVAXRFO4E),
 five markets (XLM, BTC, ETH, XRP, SOL); its demo accounts are `CCRVSLRU…`, `CBOV6ZGK…` and `CCYQW6M2…`. From 16 to
