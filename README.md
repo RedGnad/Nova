@@ -242,7 +242,10 @@ five markets (XLM, BTC, ETH, XRP, SOL); its demo accounts are `CCRVSLRU…`, `CB
 with the same code; its last round was settled and paid after the switch, and nothing is left open there.
 A first version, one market against a pool of our own, ran from 14 to 16 Dec 2026 on
 [`CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O`](https://stellar.expert/explorer/testnet/contract/CDZRUNETWRU4KHOW4F3MYNQYTTZEEZ647XEBL3OE3AFQVWK65ONOGS7O).
-Its code left the repository after its last round was paid; commit `1773165` is the last that holds it.
+Its code left the repository after its last round was paid; commit `6e2ccfc` is the last that holds it.
+
+The repository was published again on 23 Dec 2026 without our working notes: the steps of the code kept their dates,
+and `docs/design.md` and `docs/facts.md` came in on that day in their present form.
 
 Built on [smart-account-kit](https://github.com/stellar/smart-account-kit) and OpenZeppelin's account contracts. The
 kit describes itself as unaudited integration software.
