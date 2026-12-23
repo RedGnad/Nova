@@ -34,14 +34,16 @@
   };
   $("#nav").innerHTML = Object.entries(ICONS).map(([name, icon]) => `<button${name === "Play" ? ' class="on" aria-current="page" data-go="Play"' : ` data-go="${name}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${name}</button>`).join("");
   document.addEventListener("click", (event) => {
+    // The first bet's notes lie over the stake bar on a phone: a tap on one closes it at once.
+    if (event.target.closest(".later.first-note")) return event.target.closest(".later").remove();
     const target = event.target.closest("[data-go], [data-tell]");
     if (!target) return;
     if (target.dataset.go) return S.go(target.dataset.go, Number(target.dataset.of));
     S.tell(target.dataset.tell);
   });
-  S.tell = (text, ms = 2600) => {
+  S.tell = (text, ms = 2600, kind = "") => {
     $(".later")?.remove();
-    document.body.append(make(`<p class="later" role="status">${text}</p>`));
+    document.body.append(make(`<p class="later${kind ? ` ${kind}` : ""}" role="status">${text}</p>`));
     setTimeout(() => $(".later")?.remove(), ms);
   };
   S.screen = "play";
@@ -75,10 +77,31 @@
   }
   function resetFeed() {
     feed.replaceChildren();
-    report(`<b>The house</b> +$2.00 <span>14:15</span>`, true); // example events
-    report(sayBet(true, 1, "lower", 5), true);
+    report(sayBet(true, 1, "lower", 5), true); // example events
     report(sayBet(true, 0, "higher", 10), true);
   }
+
+  // ---- The house's label: the last round, net, from its `house_result` ----
+  // "The house won $3.80" or "The house lost $6", the words House uses: a newcomer reads that somebody holds the other
+  // side and that it can lose. It changes when the figure takes a round, so that the words say why the figure moved.
+  // With nothing true to say (no round settled yet, a round at zero, the last round not read yet) it says "The house"
+  // alone, never a zero nor an older round given as the last; where the words would take room from the clock or make
+  // the band taller (a round above about $1,000 at 360 px), they give way, never the clock.
+  const said = (one) => (!one ? "The house" : one > 0 ? `The house won ${short(one)}` : `The house lost ${short(-one)}`);
+  const place = () => ({ left: $(".hero[data-on=play] .time").getBoundingClientRect().left, band: $(".hero[data-on=play]").getBoundingClientRect().height });
+  function drawSaid(arriving) {
+    const label = $(".them > span:first-child");
+    let text = said(game.state.results.at(-1));
+    if (label.textContent === text) return;
+    label.textContent = "The house";
+    const before = place();
+    label.textContent = text;
+    const after = place();
+    const pill = $(".them > button").getBoundingClientRect();
+    if (text !== "The house" && (after.left !== before.left || after.band !== before.band || pill.right > before.left - 8)) label.textContent = text = "The house";
+    if (arriving && !S.calm.matches) label.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.9,.25,1)" });
+  }
+  S.drawSaid = drawSaid; // for the prototype's checks
 
   // ---- Cards ----
   $("#cards").append(...game.MARKETS.map((market, index) => make(`<article class="card" data-market="${index}" aria-label="${market.name}">
@@ -180,9 +203,9 @@
       }
       if (!ride.classList.contains("over")) {
         const left = round.close + 2 * game.STEP - now;
-        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status));
+        const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status) || (status === "waiting" && game.alone));
         const missing = round.final?.[market] === null || round.start?.[market] === null;
-        $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, missing);
+        $(".moves", ride).innerHTML = unsure ? ({ checking: "Checking", waiting: "Opening account" }[unsure] || "Sending") : S.sayLeft(left, missing);
         ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in web/
         ride.classList.toggle("paying", left <= 0);
         ride.style.setProperty("--done", Math.min(1, 1 - left / (2 * game.STEP)).toFixed(3));
@@ -195,9 +218,8 @@
   // One market after another, so that each result is read.
   let queue = Promise.resolve();
   let run = 0; // counts the prototype's restarts: a result of an earlier game changes nothing
-  function land({ round, houseBefore }) {
-    const houseNet = Math.round((game.state.house - houseBefore) * 100) / 100;
-    const sayHouse = () => { if (houseNet) report(`<b>The house</b> ${signed(houseNet)} <span>${clock(round.close / 60)}</span>`); };
+  function land({ round }) {
+    const sayHouse = () => drawSaid(true); // the house's label says the round, so the line of events does not
     const mine = round.results;
     if (!mine.length) return sayHouse();
     S.held.balance += mine.reduce((sum, one) => sum + one.paid, 0);
@@ -243,6 +265,7 @@
         if (!ride) report(`${who(false)} ${equal ? `${short(paid)} back` : signed(net)} ${logo(market)}<span class="unseen">${S.name(market)}</span>`);
       }
       sayHouse();
+      if (game.alone && mineRun === run) setTimeout(() => game.first.offerKeep(), 1200); // once the result has been read
     });
   }
 
@@ -272,15 +295,22 @@
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
   // The account's state, under the balance in the side bar: the page in web/ reads the address from the chain.
-  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
-  const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
+  // With ?browser, an account that opened by itself says where it lives until a fingerprint keeps it.
+  const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA", browser: "Only in this browser" };
+  const drawWho = () => { const node = $(".who"); const { account, kept } = game.state; const text = WHO[account === "ready" && !kept ? "browser" : account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
+  let told = false; // the first bet's two notes, once a game
   S.start("", (type, detail) => {
     S.refresh?.(type, detail);
     drawWho();
+    if (type === "reset") told = false;
+    if (type === "account" && game.state.account === "opening") S.tell(`<b>Opening your test account on Stellar</b>About 20 seconds. No sign‑up.<span class="bar"><i style="animation-duration:${game.ACCOUNT_OPENS}ms"></i></span>`, game.ACCOUNT_OPENS + 400, "first-note");
+    if (type === "account") drawAll();
+    if (type === "confirmed" && game.alone && !game.state.kept && !told) { told = true; S.tell(`Your ${short(detail.amount)} is in: a real bet on Stellar's test network.`, 4200, "first-note"); }
+    if (type === "kept") S.tell("Kept. Your fingerprint opens it from now on.", 4200, "first-note");
     if (type === "reset") { run += 1; document.body.classList.toggle("returning", !started && Boolean(memory.get())); if (started) memory.set(false); started = true; }
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();
-    if (type === "reset") { resetFeed(); return drawAll(); }
+    if (type === "reset") { resetFeed(); drawSaid(false); return drawAll(); }
     if (type === "tick") return game.MARKETS.forEach((_, market) => drawWay(market));
     if (type === "beat") { const before = S.remember(); drawAll(); S.travel(before); return S.bump($(".time b")); }
     if (type === "demo") { report(sayBet(true, detail.market, detail.side, detail.amount)); return drawCard(detail.market); }

@@ -37,7 +37,7 @@ h1 b { font-weight: var(--heavy); display: block; }
 .them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; text-align: left; }
 /* The pill alone is the link to House, as House's "Play": a block as the link showed the hand and grew the pill far
    from its drawing. The label and the figure are plain text. Touched 48 px high, 4 px past it on each side. */
-.them > span:first-child { grid-column: 1 / -1; font-size: var(--t-label); font-weight: 560; }
+.them > span:first-child { grid-column: 1 / -1; font-size: var(--t-label); font-weight: 560; white-space: nowrap; }
 .them b { font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; }
 .them > button { position: relative; justify-self: start; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: #fff; color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
 .them > button::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
@@ -78,6 +78,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 .feed .mark { --m: 24px; } .feed span:not(.mark) { color: var(--soft); }
 .feed em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: var(--r-small); color: var(--soft); background: var(--well); }
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
+/* Two events at most, on a phone as on a computer: the house's result is said by its label, not here. */
+main[data-on=play] > .feed li:nth-child(n + 3) { display: none; }
 
 /* ---- Market cards ---- */
 .cards { display: grid; gap: 10px; }
@@ -255,7 +257,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   main[data-on=play] > .dock p { grid-column: 1 / -1; margin: 4px 0 0; }
   /* The latest events, newest on top, as many as the place holds; they never make the row taller. */
   main[data-on=play] > .feed { grid-area: 3 / 3; flex-direction: column; align-items: start; height: 0; min-height: 100%; -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
-  main[data-on=play] > .feed li { height: 38px; } main[data-on=play] > .feed li:nth-child(n + 4) { display: none; } /* three at most */
+  main[data-on=play] > .feed li { height: 38px; }
 }
 @media (min-width: 900px) and (max-height: 1059px) { #cards .chart { height: 52px; } #cards .btn { height: 72px; } #cards .card { gap: 14px; padding: 18px; } }
 @media (min-width: 900px) and (max-width: 1187px) { main[data-on=play] > .dock { gap: 8px; } main[data-on=play] > .feed li { font-size: 14px; padding: 0 12px 0 8px; gap: 5px; } .key { margin-left: 12px; } }
@@ -345,3 +347,17 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   #cards .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
   .returning #cards .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }
 }
+
+/* ---- With ?browser: the first bet opens an account in this browser by itself. The note that says so carries
+   the account's 20 seconds as a bar, as a tray does; You says where the account lives and offers to keep it. ---- */
+.later .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--r-pill); background: rgb(255 255 255 / .25); overflow: hidden; }
+.later .bar i { display: block; height: 100%; background: #fff; transform-origin: left; animation: fill linear both; } /* fill: shell.css */
+.later b { display: block; }
+#account .keep-why { margin: 12px 0 14px; color: var(--soft); }
+#account .link { display: block; margin-top: 12px; }
+/* On a phone the first bet's notes lie exactly over the stake bar, no taller, so that none covers a card's buttons. */
+@media (max-width: 899px) {
+  .later.first-note { display: grid; align-content: center; min-height: 62px; bottom: calc(var(--proto) + var(--nav) + env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 8px 14px; font-size: 14px; line-height: 1.3; }
+  .later .bar { margin-top: 6px; }
+}
+

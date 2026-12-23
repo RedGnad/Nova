@@ -104,8 +104,7 @@
     <div class="col"><section class="panel"><h2>Results</h2><div id="history"></div></section></div>
     <div class="col side-col">
       <section class="panel" id="playing"></section>
-      <section class="panel"><h2>Account</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>C7QF…X2MA</dd></div><div><dt>One-tap bets until</dt><dd>24 Dec</dd></div></dl>
-        <p class="empty">Test dollars are worth nothing and stay inside Nova.</p></section>
+      <section class="panel" id="account"></section>
     </div>`;
 
   const coin = (one) => S.mark(one.market);
@@ -116,11 +115,21 @@
     $("#screen-you").classList.toggle("empty-you", account !== "ready");
     $("#no-account").innerHTML = account === "opening"
       ? `<h2>${game.state.found ? "Finding your account" : "Opening your account on Stellar"}</h2><p>It shows here once it is open.</p>`
+      : game.alone ? `<h2>No account yet</h2><p>Your first bet opens one, in this browser. No sign‑up.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`
       : `<h2>No account yet</h2><p>Your first bet opens one, with your fingerprint. No email, no password.</p><p>It starts with 100 test dollars. They are worth nothing.</p><button class="main" data-go="Play">Play</button><button class="link" data-found>I already have an account</button>`;
+  }
+
+  // With ?browser: an account opened by itself lives in this browser until a fingerprint keeps it.
+  function drawAccount() {
+    const kept = game.state.kept;
+    $("#account").innerHTML = `<h2>Account</h2><dl class="lines num"><div><dt>On Stellar</dt><dd>C7QF…X2MA</dd></div>${kept ? `<div><dt>One-tap bets until</dt><dd>24 Dec</dd></div>` : `<div><dt>Kept</dt><dd>In this browser only</dd></div>`}</dl>
+      ${kept ? "" : `<p class="keep-why">Erase this browser's data and it is gone, with its test dollars.</p><button class="main" data-do="keep"${game.state.first === "keeping" ? " disabled" : ""}>${game.state.first === "keeping" ? "Keeping it" : "Keep it with my fingerprint"}</button><button class="link" data-found>I already have an account</button>`}
+      <p class="empty">Test dollars are worth nothing and stay inside Nova.</p>`;
   }
 
   function drawYou() {
     drawNoAccount();
+    drawAccount();
     const { state } = game;
     const { history } = state; // Paid events, seven days on testnet
     const net = cents(history.reduce((sum, one) => sum + one.paid - one.stake, 0)); // account.returned − account.staked
@@ -246,7 +255,7 @@
   document.addEventListener("click", (event) => {
     const target = event.target.closest("[data-mode], [data-chip], [data-span], [data-found], #ask");
     if (!target) return;
-    if (target.dataset.found !== undefined) return game.first.open(true);
+    if (target.dataset.found !== undefined) return game.first.found();
     if (target.dataset.span) { span = target.dataset.span; return drawBoard(); }
     if (target.dataset.mode) { mode = target.dataset.mode; amount = mode === "deposit" ? 25 : share(); drawAsk(); return drawWait(); }
     if (target.dataset.chip) { amount = target.dataset.chip === "All" ? (mode === "deposit" ? game.state.balance : share()) : Number(target.dataset.chip); $("#amount").blur(); return drawAsk(); }
