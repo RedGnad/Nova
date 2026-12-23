@@ -36,8 +36,8 @@ nothing to tell apart from the others. Ranges, levels, events and prize savings:
 ## Page 2. What the person does (usability)
 
 **To play**
-1. Opens the link: the sentence, what the house holds and has won or lost, the five markets on one clock, and a row
-   of the latest bets, payments and settlements. All of it before any fingerprint. No wallet extension, no seed phrase.
+1. Opens the link: the sentence, what the house holds and won or lost on the last round, the five markets on one
+   clock, and the latest bets and payments. All of it before any fingerprint. No wallet extension, no seed phrase.
 2. One fingerprint creates the account (18 s measured), with 100 test dollars, said to be test money.
 3. Picks a stake of 5, 10 or 25 (the contract takes 1 to 50, page 4), taps Higher or Lower on a market. A tap can be
    undone for 1.6 s; nothing is signed before. The first bet asks for a second fingerprint, with its reason (about 21 s

@@ -6,6 +6,7 @@ import { type CSSProperties, type ReactElement, type ReactNode, type RefObject, 
 import { type Bet, type Phase, type Reading, stakeOn } from "../lib/bets.js";
 import { DOLLAR, Outcome, payoutOf, type Side } from "../lib/house.js";
 import { firstView } from "../lib/opening.js";
+import { lastResult } from "../lib/times.js";
 import { openTime, type RideBet } from "./blocks.js";
 import { capOf, paidBets, roomFor } from "./derive.js";
 import { clock, countdown, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
@@ -79,27 +80,83 @@ export function Mark({ market }: { market: string }) {
 
 // ---- The band ----
 
+/**
+ * The words over the house's figure: what the last settled round did to it, net, as House's last bar ("The house won
+ * $3.80", "The house lost $6"), so that a newcomer reads that somebody holds the other side and that it can lose. They
+ * change when the figure takes that round: while a win's coin has not left the figure (`held`), the words of the round
+ * it still shows stay. "The house" alone when there is nothing true to say (lib/times.ts, `lastResult`).
+ */
+function useHouseWords(house: House, held: bigint, now: number): string | null {
+  const result = lastResult(house.times, house.state.totals.house_result, house.pastRead, now, house.step);
+  const words = result === null ? null : result > 0n ? `The house won ${shortDollars(result)}` : `The house lost ${shortDollars(-result)}`;
+  const shown = useRef<string | null>(null);
+  if (held === 0n) shown.current = words;
+  return shown.current;
+}
+
+/**
+ * Whether `words` can stand in the band: they never move the clock nor make the band taller, and keep the pill 8 px
+ * from the clock (at 360 px the longest, as "The house lost $999.95", would move it). Tried before the screen is
+ * drawn: "The house" first, then the words, measured against it; they give way, never the clock.
+ */
+function useWordsFit(
+  words: string | null,
+  clockWords: string,
+  band: RefObject<HTMLElement | null>,
+  clockRef: RefObject<HTMLElement | null>,
+  pill: RefObject<HTMLElement | null>,
+): boolean {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const resized = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, []);
+  // Tried again when the words, the width or the clock's own words change ("left to bet", "next round").
+  const key = `${words}|${width}|${clockWords}`;
+  const [trial, setTrial] = useState<{ key: string; step: "plain" | "words" | "fits" | "gives way" }>({ key: "", step: "plain" });
+  const step = trial.key === key ? trial.step : "plain";
+  const plain = useRef<{ left: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!words || !band.current || !clockRef.current || !pill.current) return;
+    const place = { left: clockRef.current.getBoundingClientRect().left, height: band.current.getBoundingClientRect().height };
+    if (step === "plain") {
+      plain.current = place;
+      setTrial({ key, step: "words" });
+    } else if (step === "words") {
+      const kept = plain.current !== null && place.left === plain.current.left && place.height === plain.current.height;
+      setTrial({ key, step: kept && pill.current.getBoundingClientRect().right <= place.left - 8 ? "fits" : "gives way" });
+    }
+  }, [key, step, words, band, clockRef, pill]);
+  return step === "words" || step === "fits";
+}
+
 /** `held`: what the house's figure adds back while a win's coin has not left it (web/use-landing.ts). Display only. */
 export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) {
   const now = useTick(house);
   const open = openTime(now, house.step);
   const closing = now >= open - CLOSING;
   const left = closing ? open - now : open - CLOSING - now;
+  const band = useRef<HTMLElement>(null);
+  const clockRef = useRef<HTMLParagraphElement>(null);
+  const pill = useRef<HTMLAnchorElement>(null);
+  const words = useHouseWords(house, held, now);
+  const fits = useWordsFit(words, closing ? "next round" : "left to bet", band, clockRef, pill);
   return (
-    <section className="hero play">
+    <section className="hero play" ref={band}>
       <h1>
         Bet on the price. <b>Or be the house.</b>
       </h1>
       {/* The pill alone leads to House, as House's "Play" leads back: a link over the whole block answered far past the
           pill. The label and the figure are words, so a copy takes the figure once. */}
       <p className="them">
-        <span>The house</span>
+        <span>{words && fits ? words : "The house"}</span>
         <Roll text={dollars(house.state.house.money + held)} />
-        <a className="to-house pill" href="#/house">
+        <a className="to-house pill" href="#/house" ref={pill}>
           Be the house
         </a>
       </p>
-      <p className="time">
+      <p className="time" ref={clockRef}>
         <span>{closing ? "next round" : "left to bet"}</span>
         <Roll text={countdown(left).replace(/^0(\d:)/, "$1")} />
         <i className="left">
@@ -117,6 +174,8 @@ export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) 
  * latest events, even once their strip has moved on. One page, one visit.
  */
 const onCard = new Set<string>();
+/** The latest events shown at once, newest first. */
+const LATEST_SHOWN = 2;
 
 /**
  * Whether a result of this account is, or is about to be, on its card: its seat still read (the strip waits for its
@@ -129,20 +188,23 @@ function cardShows(house: House, bets: Bets, now: number, time: number, market: 
 }
 
 /**
- * What the others do: demo accounts, other players, the house's result. The player's own bets are on their buttons,
- * strips and balance, and live on You: their placed bets never come in, and a result only when its card could not
- * show it (a payment older than the strips, read on arrival). A line names its market by its logo; the name is kept
- * for a screen reader.
+ * What the others do, two events at most: demo accounts and other players. The house's result is the band's label. The
+ * player's own bets are on their buttons, strips and balance, and live on You: their placed bets never come in, and a
+ * result only when its card could not show it (a payment older than the strips, read on arrival). A line names its
+ * market by its logo; the name is kept for a screen reader.
  */
 export function Latest({ house, feed, bets, now }: { house: House; feed: Feed | null; bets: Bets; now: number }) {
   const list = useRef<HTMLOListElement>(null);
-  const items = (feed?.latest ?? []).filter((event) => {
-    if (event.kind === "settled" || event.account !== house.address) return true;
-    if (event.kind === "placed") return false;
-    const key = `${event.account}-${event.time}-${event.market}`;
-    if (cardShows(house, bets, now, event.time, event.market)) onCard.add(key);
-    return !onCard.has(key);
-  });
+  const items = (feed?.latest ?? [])
+    .filter((event): event is Shown => {
+      if (event.kind === "settled") return false;
+      if (event.account !== house.address) return true;
+      if (event.kind === "placed") return false;
+      const key = `${event.account}-${event.time}-${event.market}`;
+      if (cardShows(house, bets, now, event.time, event.market)) onCard.add(key);
+      return !onCard.has(key);
+    })
+    .slice(0, LATEST_SHOWN);
   const first = items[0] ? keyOf(items[0]) : null;
   const before = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -173,21 +235,15 @@ export function Latest({ house, feed, bets, now }: { house: House; feed: Feed | 
   );
 }
 
-const keyOf = (event: FeedEvent) =>
-  event.kind === "settled"
-    ? `s-${event.time}`
-    : event.kind === "paid"
-      ? `p-${event.account}-${event.time}-${event.market}`
-      : `b-${event.account}-${event.time}-${event.market}-${event.side}-${event.amount}-${event.ledger}`;
+/** An event the line shows: a bet placed or a payment. */
+type Shown = Exclude<FeedEvent, { kind: "settled" }>;
 
-function FeedLine({ house, event }: { house: House; event: FeedEvent }) {
-  if (event.kind === "settled") {
-    return (
-      <>
-        <b>The house</b> {net(event.house)} <span>{clock(event.time)}</span>
-      </>
-    );
-  }
+const keyOf = (event: Shown) =>
+  event.kind === "paid"
+    ? `p-${event.account}-${event.time}-${event.market}`
+    : `b-${event.account}-${event.time}-${event.market}-${event.side}-${event.amount}-${event.ledger}`;
+
+function FeedLine({ house, event }: { house: House; event: Shown }) {
   const market = house.config.markets[event.market] ?? "";
   const who = event.demo ? <em>demo</em> : event.account === house.address ? <b>You</b> : <b>{shortAddress(event.account)}</b>;
   if (event.kind === "placed") {
