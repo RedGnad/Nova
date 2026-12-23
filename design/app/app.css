@@ -19,11 +19,11 @@ body { font-family: var(--font); font-size: var(--t-body); background: var(--gro
 .purse { margin-left: auto; text-align: right; line-height: 1.1; padding: 5px 12px 6px; border-radius: var(--r-control); background: rgb(255 255 255 / .14); }
 .purse b { display: block; font-size: 18px; font-weight: var(--heavy); font-stretch: 106%; }
 .purse > span { font-size: 12px; font-weight: 560; }
-/* The help in words on a phone: between the logo and the balance, which keeps the
+/* The help in words on a phone, a "?" alone saying too little: between the logo and the balance, which keeps the
    corner it has on every other page. With a balance too wide for one line of words, the words take two lines in the
    same 44 px rather than run under it. No aria-label: the button is named by the words it shows (Label in Name), and
    in the narrow rail, where it shows "?" alone, by the same words kept for a screen reader. "How it works" at every
-   width (the operator, 23 Dec 2026); the sheet it opens keeps its title, "How a round works". */
+   width; the sheet it opens keeps its title, "How a round works". */
 .help { flex: 0 1 auto; min-width: 0; height: 44px; margin-left: 6px; padding: 0 2px; border-radius: var(--r-control); font-size: 14px; font-weight: 680; transition: transform .4s var(--spring); }
 .help i { font-style: normal; } .help i, .who { display: none; }
 .help .help-words { display: block; line-height: 1.15; text-align: left; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .55); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
@@ -35,15 +35,14 @@ body { font-family: var(--font); font-size: var(--t-body); background: var(--gro
 h1 { grid-column: 1 / -1; font-size: 14px; font-weight: 560; line-height: 1.3; }
 h1 b { font-weight: var(--heavy); display: block; }
 .them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; text-align: left; }
-/* The pill alone is the link to House, as House's "Play" (23 Dec 2026, the operator: the whole block showed the hand
-   and made the pill grow far from it); the label and the figure are plain text. Touched 48 px high, 4 px past it. */
+/* The pill alone is the link to House, as House's "Play": a block as the link showed the hand and grew the pill far
+   from its drawing. The label and the figure are plain text. Touched 48 px high, 4 px past it on each side. */
 .them > span:first-child { grid-column: 1 / -1; font-size: var(--t-label); font-weight: 560; }
 .them b { font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; }
 .them > button { position: relative; justify-self: start; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: #fff; color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
 .them > button::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
-/* The pill alone answers, as House's "Play": the label and the figure stay still, since a figure that changes size
-   reads as a figure that changes value (the operator, 23 Dec 2026: the whole block shrinking looked unintended). The
-   whole block stays one control, for its large touch area. */
+/* Pressed, the pill alone gives, as House's "Play": the label and the figure stay still, since a figure that changes
+   size reads as a figure that changes value. */
 .them > button:active { transform: scale(.94); }
 .pays b { animation: pays .5s var(--spring); }
 @keyframes pays { 0% { transform: scale(.92); } }
@@ -125,7 +124,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 /* Never where a second tap lands: at the top of the card on a phone, under the button on a computer. */
 .undo { position: absolute; z-index: 2; right: 10px; top: 6px; height: 36px; padding: 0 18px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-weight: 720; animation: pop .35s var(--spring); }
 /* 6 px more to touch on every side. The drain bar is clipped to the pill by its own layer, not by the button: a
-   button that clips would cut this area off too (the build's fix, 22 Dec 2026). */
+   button that clips would cut this area off too. */
 .undo .drain { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .undo::before { content: ""; position: absolute; inset: -6px; }
 .undo i { position: absolute; inset: auto 0 0; height: 4px; background: #fff; transform-origin: left; animation: drain 1.6s linear both; }
@@ -263,8 +262,8 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 
 /* ---- Five markets: on Play from 900 px the second row reaches the bottom of the window, so what rises from the bottom
    (the first bet's tray, the checking note, a passing note) comes up in the sixth place's column, as wide as it, over
-   the stake bar and the latest events: never over a bet button. Words above, buttons one under the other. The build
-   places it on the grid's third column; here the column is worked out from the window. ---- */
+   the stake bar and the latest events: never over a bet button. Words above, buttons one under the other. The page in
+   `web/` places it on the grid's third column; here the column is worked out from the window. ---- */
 @media (min-width: 900px) {
   body[data-screen=play] { --pad: 40px; --page: min(1280px, 100vw - var(--side)); }
   body[data-screen=play] .tray, body[data-screen=play] .later { left: auto; right: calc((100vw - var(--side) - var(--page)) / 2 + var(--pad)); width: calc((var(--page) - 2 * var(--pad) - 40px) / 3); max-width: none; }
@@ -307,7 +306,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   }
 }
 
-/* ---- A strip in a narrow place: its words are never cut (found from the build's shots, 20 Dec 2026). A strip's two
+/* ---- A strip in a narrow place: its words are never cut. A strip's two
    parts share one line when they fit, and the second goes under the first when they do not: the words decide, not a
    width. When two lines are still too narrow, these give way in this order: a refund's figure, a result's start price,
    a refund's reason, a result's prices; the amount and the stake always stay. Beside a result, a strip keeps at least
@@ -316,7 +315,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
 .way:has(.wide) .place:not(.wide) { flex: 0 0 max(24%, 62px); }
 @media (min-width: 900px) { @container (max-width: 229px) { .ride.over { padding: 0 10px; } } }
 @container (max-width: 229px) { .ride.over .moves { font-size: 12px; } .ride.refund .moves { display: none; } .ride.refund .what { white-space: normal; font-size: 13px; } .ride.refund .what > span { white-space: nowrap; } }
-@container (max-width: 209px) { .ride.late .moves i { display: none; } } /* from the build's bench: alone at 900 px, 205 px wide */
+@container (max-width: 209px) { .ride.late .moves i { display: none; } } /* alone under a card at 900 px, a strip is 205 px wide */
 @container (max-width: 179px) { .ride .from { display: none; } }
 @container (max-width: 129px) { .ride .why { display: none; } }
 @container (max-width: 119px) { .ride.won:not(.refund) .what, .ride.lost:not(.refund) .what { font-size: 17px; } }
@@ -329,7 +328,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
    minutes. No bet can be made until the check ends, so that line steps aside meanwhile. */
 @media (min-width: 900px) and (max-height: 719px) { body.checking .dock > p { visibility: hidden; } }
 
-/* ---- Play in a laptop's window (23 Dec 2026, the operator:). A screen
+/* ---- Play in a laptop's window, with no scroll. A screen
    of 1440 x 900 leaves the page less than 900 px: the menu bar and the browser's bars take their share. In a window
    824 to 796 px high the page ran 37 to 90 px past it: nothing but the blank under the second row's buttons and the
    page's foot. Under 900 px of window height the
@@ -341,7 +340,7 @@ body:not(.demo-drawn) .key { visibility: hidden; } /* only while a hatched part 
   main[data-on=play] { padding-bottom: 18px; }
   #cards .card { gap: 12px; padding: 16px; }
   #cards .way, #cards .ride { height: 40px; }
-  /* The rest of the page, measured by the build: 719 px with the opening sentence, 680 without (the prototype 720 and
+  /* The rest of the page, measured on the page in `web/`: 719 px with the opening sentence, 680 without (here 720 and
      681); 4 px kept for the browsers. */
   #cards .chart { height: clamp(34px, (100dvh - 723px) / 2, 52px); }
   .returning #cards .chart { height: clamp(34px, (100dvh - 684px) / 2, 52px); }

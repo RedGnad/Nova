@@ -10,9 +10,8 @@ __pycache__/
 probe/three-markets/target/
 bench/candles/
 
-# Design: only the document and the prototype the pages are built from; the rest is working material
+# Design: only the prototype the pages are built from
 design/*
-!the notes
 !design/app/
 
 # cargo-mutants output, if it is ever run outside GitHub

@@ -121,8 +121,8 @@
     const scale = 100 / Math.max(40, mine[0] + mine[1] + demo[0] + demo[1]);
     const parts = { mh: mine[0], dh: demo[0], dl: demo[1], ml: mine[1] };
     for (const [part, value] of Object.entries(parts)) $(`.${part}`, card(market)).style.width = `${value * scale}%`;
-    // The bar is always drawn and each side says its stake, "$0" included (the operator, 20 Dec 2026). In the build a
-    // side not read yet shows nothing, never "$0".
+    // The bar is always drawn and each side says its stake, "$0" included: an empty round reads as open, not broken.
+    // In the page in web/ a side not read yet shows nothing, never "$0".
     const sides = [mine[0] + demo[0], mine[1] + demo[1]];
     $(".stakes .h", card(market)).textContent = short(sides[0]);
     $(".stakes .r", card(market)).textContent = short(sides[1]);
@@ -183,7 +183,7 @@
         const unsure = round.bets.filter((bet) => bet.market === market).map((bet) => bet.status).find((status) => ["sending", "again", "checking"].includes(status));
         const missing = round.final?.[market] === null || round.start?.[market] === null;
         $(".moves", ride).innerHTML = unsure ? (unsure === "checking" ? "Checking" : "Sending") : S.sayLeft(left, missing);
-        ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in the build
+        ride.classList.toggle("late", !unsure && missing); // its "30 min at most" gives way under 210 px, as in web/
         ride.classList.toggle("paying", left <= 0);
         ride.style.setProperty("--done", Math.min(1, 1 - left / (2 * game.STEP)).toFixed(3));
         ride.title = round.start?.[market] ? `Start price ${price(round.start[market], market)}` : "Waiting for its start price";
@@ -271,7 +271,7 @@
   const VISITED = "nova-prototype-played";
   const memory = { get: () => { try { return localStorage.getItem(VISITED); } catch { return null; } }, set: (value) => { try { if (value) localStorage.setItem(VISITED, "1"); else localStorage.removeItem(VISITED); } catch {} } };
   let started = false;
-  // The account's state, under the balance in the side bar: the build reads the address from the chain.
+  // The account's state, under the balance in the side bar: the page in web/ reads the address from the chain.
   const WHO = { none: "No account yet", opening: "Opening your account", ready: "C7QF…X2MA" };
   const drawWho = () => { const node = $(".who"); const text = WHO[game.state.account] || WHO.none; if (node.textContent !== text) node.textContent = text; };
   S.start("", (type, detail) => {

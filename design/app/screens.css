@@ -3,7 +3,7 @@
 .fact b { display: block; font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; }
 .fact small { font-size: 12px; font-weight: 560; }
 .fact.end { text-align: right; } .fact.end .roll { justify-content: end; }
-/* House's way back to Play, the mirror of Play's "Be the house", drawn as its pill.
+/* House's way back to Play, so that House is no dead end: the mirror of Play's "Be the house", drawn as its pill.
    From 900 px beside the house's figure, as on Play. On a phone there is no room beside the figure (beside "$100 at the
    start is now" the column is 172 px at 360), so it stands beside "The house", its margins taken back so that the
    figure does not move. Touched on 48 px of height. */
@@ -123,18 +123,17 @@
 .start { display: none; } .empty-you > .col { display: none; } .empty-you > .start { display: grid; }
 @media (max-width: 389px) { .list.rounds li { grid-template-columns: 38px minmax(0, 1fr) auto 24px; column-gap: 6px; font-size: 13px; } }
 
-/* ---- How a control answers (23 Dec 2026, after the operator: "the buttons give no feedback on hover"; then, on the
-   live link:). One
-   system. A face keeps its colour: hover answers by motion, never by the layout. What stands on a ledge rises on it;
+/* ---- How a control answers, on hover, pressed and focused. One system. A face keeps its colour, since a face that
+   darkens or takes a tint reads as greyed, as disabled: hover answers by motion, never by the layout. What stands on a ledge rises on it;
    a white pill grows; a flat control's words or ring go to ink; on the blue, a layer of white; words that act turn
-   blue, or on the blue are underlined. The press keeps what was validated (the travel onto the ledge, the shrink).
+   blue, or on the blue are underlined. The press is unchanged: the travel onto the ledge, the shrink.
    Focus: one ring, ink on light grounds, white on the blue. A control that cannot act has no hand and no hover. A
    phone is unchanged at rest and on press. ---- */
 @media (hover: hover) and (pointer: fine) {
   /* On a ledge: the control rises and its ledge grows as much, 3 px for the bet and blue buttons, 2 px for a stake
      chip (the chosen one stays down); never while pressed, by the pointer or by a key, so that the press goes down */
   .btn:hover:not(:active, .pressed) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e); }
-  /* From the build (3e5d582): the side of a bet keeps its white ring; a side that cannot take a bet stays down on its ledge */
+  /* The side of a bet keeps its white ring; a side that cannot take a bet stays down on its ledge */
   .btn.mine:hover:not(:active, .pressed) { box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e), inset 0 0 0 3px rgb(255 255 255 / .9); }
   .btn.full:hover, .locked .btn:hover, .checking .btn:not(.mine):hover { transform: translateY(var(--travel)); box-shadow: none; }
   .main:hover:not(:active, :disabled) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--brand-edge); }

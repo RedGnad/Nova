@@ -227,7 +227,7 @@
     $("#board").innerHTML = line("", "The house", "everyone who deposited", "", houseNet, "house")
       + rows.map((one, index) => line(index + 1, one.me ? `You <span>${one.name}</span>` : one.name, one.won === null ? `${one.bets} bet${one.bets === 1 ? "" : "s"}` : `${one.won} won of ${one.bets}`, `${short(one.staked)} staked`, one.net, one.me ? "me" : "")).join("")
       + (history.length ? "" : `<li class="none">Your first result puts you here.</li>`);
-    $("#how-ranked").textContent = span === "all" // the build's words, web/board.tsx
+    $("#how-ranked").textContent = span === "all" // the words of web/board.tsx
       ? "Ranked by what settled bets paid back less what they staked, then by bets. A bet counts once paid. Demo accounts, run by Nova to keep the house moving, are not ranked."
       : "Rounds closed in the last 24 hours, read from the network's payments. Demo accounts are in the house's side, not ranked.";
   }
