@@ -31,7 +31,7 @@ export function HouseHero({ house }: { house: House }) {
       <p className="fact to-play-row">
         <span>The house</span>
         <Roll text={dollars(house.state.house.money)} />
-        <a className="to-play" href="#/">
+        <a className="to-play pill" href="#/">
           Play
         </a>
       </p>

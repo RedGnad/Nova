@@ -88,14 +88,15 @@ body { font-family: var(--font); font-size: var(--t-body); background: var(--gro
 .hero { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: end; padding-bottom: 12px; }
 h1 { grid-column: 1 / -1; font-size: 14px; font-weight: 560; line-height: 1.3; }
 h1 b { font-weight: var(--heavy); display: block; }
-.them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; text-align: left; transition: transform .4s var(--spring); transform-origin: left; }
+.them { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 10px; align-items: center; }
 .them > span:first-child { grid-column: 1 / -1; font-size: var(--t-label); font-weight: 560; }
 .them b { font-size: var(--t-figure); font-weight: var(--heavy); font-stretch: 106%; letter-spacing: -.02em; }
-.them > i { font-style: normal; font-size: 13px; font-weight: 720; padding: 5px 10px; border-radius: var(--r-pill); background: #fff; color: var(--brand); white-space: nowrap; transition: transform .4s var(--spring); }
-/* The pill alone answers, as House's "Play": the label and the figure stay still, since a figure that changes size
-   reads as a figure that changes value (the operator, 23 Dec 2026). The whole block stays one control, for its large
-   touch area. From the notes "How a control answers". */
-.them:active > i { transform: scale(.94); }
+/* The two white pills on the blue, Play's "Be the house" and House's "Play": the pill alone is the link (the operator,
+   23 Dec 2026), touched on 48 px of height and 4 px past its drawing on each side; a press shrinks it, every device. */
+.pill { position: relative; border-radius: var(--r-pill); background: #fff; color: var(--brand); font-weight: 720; white-space: nowrap; text-decoration: none; transition: transform .4s var(--spring); }
+.pill::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
+.pill:active { transform: scale(.94); }
+.to-house { justify-self: start; font-size: 13px; padding: 5px 10px; }
 .pays b { animation: pays .5s var(--spring); }
 @keyframes pays { 0% { transform: scale(.92); } }
 .time { text-align: right; white-space: nowrap; }
@@ -224,7 +225,7 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
   .hero { padding-inline: 40px; }
   .hero { grid-template-columns: 1fr auto auto; gap: 56px; align-items: end; padding-block: 40px 92px; }
   h1 { grid-column: auto; font-size: 30px; font-stretch: 108%; line-height: 1.2; letter-spacing: -.02em; }
-  .them b { font-size: 40px; } .them { column-gap: 16px; } .them > i { font-size: 15px; padding: 9px 16px; }
+  .them b { font-size: 40px; } .them { column-gap: 16px; } .to-house { font-size: 15px; padding: 9px 16px; }
   .time { min-width: 170px; } .time b { font-size: 40px; } .left { height: 6px; }
   main.play { padding: 0 40px 40px; gap: 20px; margin-top: -68px; }
   .feed { height: 40px; margin: 0; padding: 0; order: 1; } .feed li { font-size: 15px; padding: 0 16px 0 10px; gap: 7px; }
@@ -301,7 +302,7 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 }
 /* The sentence, from the next visit after a first confirmed bet, on a phone and on a computer; it stays on House. */
 .returning .hero.play h1 { display: none; }
-@media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .them > i { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
+@media (max-width: 389px) { .them > span:first-child { grid-column: 1; } .to-house { grid-area: 1 / 2; padding: 3px 9px; } .them > b { grid-column: 1 / -1; } }
 @container (max-width: 135px) { .ride .moves i { display: none; } .ride { font-size: 13px; padding: 0 8px; gap: 4px; } }
 @container (max-width: 180px) { .ride.paying .moves i { display: none; } }
 /* ---- A strip in a narrow place, from design/app/app.css (20 Dec 2026): its words are never cut. A strip's two parts
@@ -325,7 +326,6 @@ footer .made-up { margin-bottom: 6px; font-size: 14px; font-weight: 700; color: 
 @container (max-width: 209px) { .ride.late .moves i { display: none; } }
 
 /* ---- What the page adds to the prototype ---- */
-.them { color: inherit; text-decoration: none; }
 .app > .waiting, main.play > .waiting { padding: 24px 0; color: var(--soft); }
 /* One market's band, from design/app/screens.css. */
 .fact > span { display: block; font-size: var(--t-label); font-weight: 560; }

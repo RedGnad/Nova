@@ -91,11 +91,15 @@ export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) 
       <h1>
         Everyone bets against the house. <b>Here, you can be the house.</b>
       </h1>
-      <a className="them" href="#/house">
+      {/* The pill alone leads to House, as House's "Play" leads back (the operator, 23 Dec 2026: the whole block was a
+          link far past the pill). The label and the figure are words, so a copy takes the figure once. */}
+      <p className="them">
         <span>The house</span>
         <Roll text={dollars(house.state.house.money + held)} />
-        <i>Be the house</i>
-      </a>
+        <a className="to-house pill" href="#/house">
+          Be the house
+        </a>
+      </p>
       <p className="time">
         <span>{closing ? "next round" : "left to bet"}</span>
         <Roll text={countdown(left).replace(/^0(\d:)/, "$1")} />

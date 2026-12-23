@@ -7,9 +7,7 @@
    neither figure moves. Touched on 48 px of height and 4 px more on each side. */
 .fact.to-play-row { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 10px; }
 .fact.to-play-row > span { grid-area: 1 / 1; } .fact.to-play-row > b { grid-area: 2 / 1 / 3 / 3; } .fact.to-play-row .roll { justify-content: start; }
-.to-play { grid-area: 1 / 2; justify-self: start; position: relative; margin-block: -4px; padding: 3px 9px; border-radius: var(--r-pill); background: #fff; color: var(--brand); font-size: 13px; font-weight: 720; white-space: nowrap; text-decoration: none; transition: transform .4s var(--spring); }
-.to-play::before { content: ""; position: absolute; top: 50%; left: -4px; right: -4px; height: 48px; translate: 0 -50%; }
-.to-play:active { transform: scale(.94); }
+.to-play { grid-area: 1 / 2; justify-self: start; margin-block: -4px; padding: 3px 9px; font-size: 13px; }
 @media (min-width: 900px) {
   .fact.to-play-row { column-gap: 16px; } .fact.to-play-row > span { grid-area: 1 / 1 / 2 / 3; } .fact.to-play-row > b { grid-area: 2 / 1; }
   .to-play { grid-area: 2 / 2; margin-block: 0; font-size: 15px; padding: 9px 16px; }
@@ -156,7 +154,7 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
   .two .choice button:not(.on):hover { color: var(--ink); } .two .choice button:not(.on):active { transform: scale(.96); transition-duration: .05s; }
   .quiet:hover { box-shadow: inset 0 0 0 2px currentColor; }
   /* A white pill on the blue: it grows 6 %, still white; the press, on every device, shrinks it */
-  .them:hover:not(:active) > i, .to-play:hover:not(:active) { transform: scale(1.06); }
+  .pill:hover:not(:active) { transform: scale(1.06); }
   /* On the blue: a layer of white, 12 % (the market picks, already 14 %, go to 20 %: at 24 % their white words fell to
      4.36:1) */
   .help:hover, .logo:hover { background: rgb(255 255 255 / .12); }
