@@ -1,6 +1,6 @@
 # Nova
 
-**Everyone bets against the house. Here, you can be the house.**
+**Bet on the price. Or be the house.**
 
 Will stellar, bitcoin, ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap.
 A depositor puts dollars in the house, which takes the other side of every bet, and shares what it wins or loses. The
