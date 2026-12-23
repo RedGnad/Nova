@@ -35,19 +35,20 @@ earlier contract of three markets (below) keeps its address: its first bet on th
 more and starts it again at 100, as played on the live link on 21 Dec 2026: the new key allowed at 00:07:01 UTC, the
 first bet in 5 seconds later.
 
-**Where it was tried.** The five markets run on the live link since 20 Dec 2026, 23:35 UTC, on a new contract. One
-person has played them there, one of us: nine bets in three rounds, on 21 and 23 Dec 2026, all settled and paid. In
-the last round, from Chrome on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and
-the account paid $51 for $50 staked, 37 seconds after the final price was due (the browser of the first two rounds was
-not kept)
-([1af40214](https://stellar.expert/explorer/testnet/tx/1af40214e7154086ca79c899f681963adf82cdfb77306f1cba1e30836d31288f)).
-Before that, from 16 to 20 Dec 2026, the live link ran three markets on an earlier contract with the same contract
-code, [`CC3YQMVI…`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
-and that version was played there in Chrome and in Safari 17.6 on a Mac, each with a passkey. The five markets have not
-been played in Safari, nor on a phone (the first version was played once on an Android phone, in Chrome). In Safari, on
-19 Dec 2026, on that earlier contract: the account made, this browser's key allowed without a second tap, five bets placed with no
-fingerprint, the round settled and paid 35 seconds after its final price was due
-([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
+**Where it was tried.** One person has played the five markets on the live link, one of us; nobody else yet.
+- On the live link, 21 and 23 Dec 2026: nine bets in three rounds, all settled and paid. In the last round, from Chrome
+  on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and the account paid $51 for
+  $50 staked, 37 seconds after the final price was due
+  ([1af40214](https://stellar.expert/explorer/testnet/tx/1af40214e7154086ca79c899f681963adf82cdfb77306f1cba1e30836d31288f)).
+- From a fresh clone of this repository, `npm start`, 23 Dec 2026, on the same Mac: it made its own account for the
+  fees, three bets were in within 90 seconds of that, and the round was paid
+  ([6f809f94](https://stellar.expert/explorer/testnet/tx/6f809f943db0ee97dba5ff8f4ca06c906e89f2fb2b457da677864df6a2152611)).
+- From 16 to 20 Dec 2026 the live link ran three markets on an earlier contract with the same contract code,
+  [`CC3YQMVI…`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
+  played there in Chrome and in Safari 17.6 on a Mac, each with a passkey. In Safari: the account made, this browser's
+  key allowed without a second tap, five bets with no fingerprint, the round paid 35 seconds after its final price was due
+  ([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
+- Not tried: the five markets in Safari, nor on a phone. The first version was played once on an Android phone, in Chrome.
 
 Five pages: **Play**, the five markets and their next round; **one market**, opened from a market's name, with its
 last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
@@ -195,12 +196,11 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 **The tests, measured.** 35 tests of the contract and 88 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
-five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), measured on the
-30 contract tests there were before the five-market tests were added, and not run again since: of 515 single changes to
-the contract's code, 32 do not compile, 1 changes nothing a caller can see and is left out with its reason, and a test
-fails on each of the other 482: 416 in the full run of 18 Dec 2026, the last 66 in a second run, after 12 tests were
-written for them. Before those 12, the tests ran 96.6 % of the contract's lines; not measured again. This says the
-tests notice these changes, not that the contract is right: it is not audited.
+five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), run on 23 Dec 2026
+on these 35 tests: of 515 single changes to the contract's code, 32 do not compile, 1 changes nothing a caller can see
+and is left out with its reason, and a test fails on each of the other 482. The tests run 98.8 % of the lines of the
+contract's main file, `lib.rs`. Both reports are under Actions, "Mutants and coverage". This says the tests notice
+these changes, not that the contract is right: it is not audited.
 
 ## Limits
 
