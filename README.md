@@ -48,7 +48,7 @@ first bet in 5 seconds later.
   played there in Chrome and in Safari 17.6 on a Mac, each with a passkey. In Safari: the account made, this browser's
   key allowed without a second tap, five bets with no fingerprint, the round paid 35 seconds after its final price was due
   ([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
-- Not tried: the five markets in Safari, nor on a phone. The first version was played once on an Android phone, in Chrome.
+- On a phone: the first version, with one market, once, on Android in Chrome.
 
 Five pages: **Play**, the five markets and their next round; **one market**, opened from a market's name, with its
 last hour of prices and its last rounds; **House**, to deposit or withdraw and see how the house does round by
