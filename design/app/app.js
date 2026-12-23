@@ -66,7 +66,9 @@
   function report(html, quiet) {
     const item = make(`<li class="num">${html}</li>`);
     feed.hidden = false;
-    feed.prepend(item);
+    const oracle = $(".oracle", feed); // while every price is late, its line stays first
+    if (oracle) oracle.after(item);
+    else feed.prepend(item);
     while (feed.children.length > 8) feed.lastElementChild.remove();
     if (quiet || S.calm.matches) return;
     const down = getComputedStyle(feed).flexDirection === "column";
@@ -103,11 +105,11 @@
 
   // ---- Cards ----
   $("#cards").append(...game.MARKETS.map((market, index) => make(`<article class="card" data-market="${index}" aria-label="${market.name}">
-    <div class="top">${logo(index)}<h2><button data-go="Market" data-of="${index}">${market.name}<i aria-hidden="true">›</i></button></h2><span class="price num"></span></div>
+    <div class="top">${logo(index)}<h2><button data-go="Market" data-of="${index}">${market.name}<i aria-hidden="true">›</i></button></h2><span class="late-tag">Price late</span><span class="price num"></span></div>
     <svg class="chart" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line" vector-effect="non-scaling-stroke"/></svg>
     <div class="stakes num"><span class="h"></span><div class="meter"><i class="mh"></i><i class="dh"></i><i class="gap"></i><i class="dl"></i><i class="ml"></i></div><span class="r"></span></div>
     <div class="pair">${SIDES.map((side) => `<div class="side ${side}"><button class="btn" data-side="${side}"><b>${arrow(side)} ${S.sideName(side)}</b><span></span></button></div>`).join("")}</div>
-    <div class="way num"><p class="times"></p><div><div class="place"></div><div class="place"></div><div class="place"></div></div></div>
+    <div class="way num"><p class="times"></p><div><div class="place"></div><div class="place"></div><div class="place"></div></div><span class="late-tag">Price late</span></div>
   </article>`)));
   const card = (market) => $(`.card[data-market="${market}"]`);
   const button = (market, side) => $(`[data-side=${side}]`, card(market));
@@ -266,7 +268,18 @@
     });
   }
 
-  function drawAll() { game.MARKETS.forEach((_, market) => { drawSteps(market); drawCard(market); drawWay(market); }); }
+  function drawAll() { game.MARKETS.forEach((_, market) => { drawSteps(market); drawCard(market); drawWay(market); }); drawLate(); }
+
+  // ---- A late price: the oracle's next record not read 60 s after it was due (`late` in web/app.tsx) ----
+  // The card says it, the price shown being an old one; nothing while it is on time. All five late, the cause is the
+  // oracle's, not a market's: the latest events say it once, at their head, until a price comes back.
+  function drawLate() {
+    const late = game.MARKETS.map((_, market) => game.priceLate(market));
+    late.forEach((one, market) => card(market).classList.toggle("price-late", one));
+    const all = late.every(Boolean), line = $(".oracle", feed);
+    if (all && !line) feed.prepend(make(`<li class="oracle"><b>The oracle's prices are late</b></li>`));
+    if (!all && line) line.remove();
+  }
 
   function note(market, side, text) {
     const key = `${market}-${side}`;
@@ -301,7 +314,7 @@
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();
     if (type === "reset") { resetFeed(); drawSaid(false); return drawAll(); }
-    if (type === "tick") return game.MARKETS.forEach((_, market) => drawWay(market));
+    if (type === "tick") { drawLate(); return game.MARKETS.forEach((_, market) => drawWay(market)); }
     if (type === "beat") { const before = S.remember(); drawAll(); S.travel(before); return S.bump($(".time b")); }
     if (type === "demo") { report(sayBet(true, detail.market, detail.side, detail.amount)); return drawCard(detail.market); }
     if (type === "settled") return land(detail);

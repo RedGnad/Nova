@@ -80,6 +80,16 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
 /* Two events at most, on a phone as on a computer: the house's result is said by its label, not here. */
 main[data-on=play] > .feed li:nth-child(n + 3) { display: none; }
+.feed li.oracle { background: var(--well); }
+
+/* ---- A late price: the card says it in the words of a bet's strip, in grey, never red: nobody did anything wrong.
+   From 900 px under the buttons, in the place a bet's strip takes, while no strip is there; on a phone after the
+   market's name, the price in its place, unless a strip of the player's on that card already says it. Over the chart
+   it would hide the last steps whenever the price ended high. ---- */
+.late-tag { display: none; padding: 4px 8px; border-radius: var(--r-pill); background: var(--well); color: var(--soft); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.way { position: relative; }
+@media (max-width: 899px) { .card.price-late:not(:has(.ride.late)) .top > .late-tag { display: block; } }
+@media (min-width: 900px) { .card.price-late .way:not(:has(.ride)) > .late-tag { display: block; position: absolute; left: 0; top: 50%; translate: 0 -50%; } }
 
 /* ---- Market cards ---- */
 .cards { display: grid; gap: 10px; }

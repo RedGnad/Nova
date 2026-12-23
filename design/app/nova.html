@@ -180,6 +180,16 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; display: grid;
 .feed b.higher { color: var(--higher); } .feed b.lower { color: var(--lower); }
 /* Two events at most, on a phone as on a computer: the house's result is said by its label, not here. */
 main[data-on=play] > .feed li:nth-child(n + 3) { display: none; }
+.feed li.oracle { background: var(--well); }
+
+/* ---- A late price: the card says it in the words of a bet's strip, in grey, never red: nobody did anything wrong.
+   From 900 px under the buttons, in the place a bet's strip takes, while no strip is there; on a phone after the
+   market's name, the price in its place, unless a strip of the player's on that card already says it. Over the chart
+   it would hide the last steps whenever the price ended high. ---- */
+.late-tag { display: none; padding: 4px 8px; border-radius: var(--r-pill); background: var(--well); color: var(--soft); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.way { position: relative; }
+@media (max-width: 899px) { .card.price-late:not(:has(.ride.late)) .top > .late-tag { display: block; } }
+@media (min-width: 900px) { .card.price-late .way:not(:has(.ride)) > .late-tag { display: block; position: absolute; left: 0; top: 50%; translate: 0 -50%; } }
 
 /* ---- Market cards ---- */
 .cards { display: grid; gap: 10px; }
@@ -663,6 +673,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   const UNKNOWN = 15000; // ms, shortened: a bet of unknown fate can take two minutes
   const SEEDED = 300000;
   const LATE = 200; // simulated seconds, shortened: the contract waits up to 30 minutes for a missing price
+  const PRICE_LATE = 60; // simulated seconds past its time before a record not read yet is said late, as in web/
+  const LATE_MARKETS = [[], [1], [0, 1, 2, 3, 4]]; // Options, "Prices late": none, Bitcoin, all five
   const ACCOUNT_OPENS = 18000; // ms, measured on testnet on 15 Dec 2026
   const ACCOUNT_FOUND = 2500; // ms, example
 
@@ -698,7 +710,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
         first: null, // the step of the first bet: explain, window, opening, explain2, window2, declined, closed
         firstDone: false, secondByTap: state ? state.secondByTap : false, locked: false,
         betCount: 0, refuseNext: false, lostNext: false, backNext: null, // backNext: equal, none or moved
-         unknownNext: false, checking: null,
+         unknownNext: false, checking: null, lateOption: 0, // lateOption: an index in LATE_MARKETS
         shares: SEEDED, myShares: 0, put: 0, request: null, // the house: shares are worth money / shares
         demoNet: -431.8, // example: what demo accounts made since the start
         results: Array.from({ length: 48 }, (_, i) => cents(Math.sin(i * 2.4) * 9 + Math.sin(i * 5.1) * 6 + 1.6)), // example
@@ -728,8 +740,10 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       const size = MARKETS[market].move * (0.45 + Math.abs(Math.sin(state.now / 97 + market)) * 0.75);
       const back = first && state.backNext;
       const next = back === "equal" ? before : before * (1 + (back === "moved" ? 0.112 : up ? size : -size));
-      series.push(back === "none" ? null : Number(next.toFixed(MARKETS[market].digits)));
-      if (series.length > 13) series.shift();
+      const missing = back === "none" || LATE_MARKETS[state.lateOption].includes(market);
+      series.push(missing ? null : Number(next.toFixed(MARKETS[market].digits)));
+      // The oldest step leaves, unless it is the last price known: a card always shows one, never a blank.
+      if (series.length > 13 && series.slice(1).some((value) => value !== null)) series.shift();
     }
 
     function beat(at) {
@@ -1020,11 +1034,21 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       },
     };
 
+    // When a market's price is said late: PRICE_LATE after the first record not read was due, or never.
+    const lateFrom = (market) => {
+      const series = state.prices[market];
+      let unread = 0;
+      while (unread < series.length && series[series.length - 1 - unread] === null) unread += 1;
+      return unread ? open().close - STEP * unread + PRICE_LATE : null;
+    };
+    const priceLate = (market) => { const from = lateFrom(market); return from !== null && state.now >= from; };
+
     const api = {
       MARKETS, STEP, PAYOUT, MAX_PER_SIDE,
       get state() { return state; },
       SEEDED, UNKNOWN, value, pricedAt, ask, atRisk, unknownNext: () => { state.unknownNext = true; emit("speed"); },
-      open, stakeOf, bet, takeBack, first, reset, HOLD, pace, edge,
+      open, stakeOf, bet, takeBack, first, reset, HOLD, pace, edge, priceLate,
+      setLate: (option) => { state.lateOption = option; emit("speed"); },
       setSecondByTap: (value) => { state.secondByTap = value; emit("speed"); },
       backNext: (why) => { state.backNext = why; emit("speed"); },
       lostNext: () => { state.lostNext = true; emit("speed"); },
@@ -1034,10 +1058,11 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       setSpeed: (speed) => { state.speed = speed; emit("speed"); },
       togglePause: () => { state.paused = !state.paused; emit("speed"); },
       refuseNext: () => { state.refuseNext = true; emit("speed"); },
-      // Jumps to just before the next thing that happens: a payment, or the next close.
+      // Jumps to just before the next thing that happens: a payment, a price said late, or the next close.
       skip: () => {
         const due = state.rounds.filter((round) => round.final && !round.settled && round.bets.length).map((round) => round.close + 2 * STEP + SETTLE_AFTER);
-        const next = Math.min(open().close, ...due);
+        const late = MARKETS.map((_, market) => lateFrom(market)).filter((from) => from !== null && from > state.now);
+        const next = Math.min(open().close, ...due, ...late);
         advance(Math.max(0, next - state.now + 0.01));
         emit("tick");
       },
@@ -1192,10 +1217,10 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     document.body.append(make(`<aside class="proto"><details><summary><b>Prototype${letter ? ` ${letter}` : ""}</b> <span id="pace"></span><span class="more">Options</span></summary><div class="options">
       <button data-opt="skip">Jump to the next event</button><button data-opt="pause"></button>
       <span class="speeds"><button data-speed="1">1×</button><button data-speed="10">10×</button><button data-speed="30">30×</button></span>
-      <button data-opt="refuse">Refuse the next bet</button><button data-opt="lost">Next bet: not taken</button><button data-back-why="equal">Next result: equal prices</button><button data-back-why="none">No price</button><button data-back-why="moved">Moved past 10%</button><button data-opt="unknown">Next bet: no answer</button>
+      <button data-opt="refuse">Refuse the next bet</button><button data-opt="lost">Next bet: not taken</button><button data-back-why="equal">Next result: equal prices</button><button data-back-why="none">No price</button><button data-back-why="moved">Moved past 10%</button><button data-opt="unknown">Next bet: no answer</button><button data-opt="late"></button>
       <button data-opt="near">10 s left to bet</button><button data-opt="second"></button>
       <button data-opt="solana">Solana: logo or letter</button><button data-opt="ready">Skip the account</button><button data-opt="reset">Start over</button>
-      <p>Nothing here touches Stellar. Prices and stakes are examples. Scripted: the first bet wins, the second leaves again by itself and loses, the third is refused. Network delays keep their real length, except the seconds at each end of a round: 3 when rounds run faster, instead of about 12 and 5. A bet with no answer is settled in 15 s here, up to two minutes for real. A missing price is waited for 200 s here, up to 30 minutes for real.</p></div></details></aside>`));
+      <p>Nothing here touches Stellar. Prices and stakes are examples. Scripted: the first bet wins, the second leaves again by itself and loses, the third is refused. Network delays keep their real length, except the seconds at each end of a round: 3 when rounds run faster, instead of about 12 and 5. A bet with no answer is settled in 15 s here, up to two minutes for real. A missing price is waited for 200 s here, up to 30 minutes for real. Prices late: the oracle's records stop coming, for Bitcoin or for all five; a card says it 60 s after one was due.</p></div></details></aside>`));
 
     document.addEventListener("click", (event) => {
       const target = event.target.closest("button, a");
@@ -1210,7 +1235,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
       if (target.matches("[data-side]")) tap(Number(target.closest("[data-market]").dataset.market), target.dataset.side);
       if (speed) game.setSpeed(Number(speed));
       if (target.dataset.backWhy) game.backNext(target.dataset.backWhy);
-      if (opt) ({ skip: game.skip, pause: game.togglePause, refuse: game.refuseNext, lost: game.lostNext, unknown: game.unknownNext, near: game.nearClose, solana: () => document.body.classList.toggle("no-solana"), second: () => game.setSecondByTap(!game.state.secondByTap), ready: game.ready, reset: game.reset })[opt]();
+      if (opt) ({ skip: game.skip, pause: game.togglePause, refuse: game.refuseNext, lost: game.lostNext, unknown: game.unknownNext, near: game.nearClose, solana: () => document.body.classList.toggle("no-solana"), second: () => game.setSecondByTap(!game.state.secondByTap), late: () => game.setLate((game.state.lateOption + 1) % 3), ready: game.ready, reset: game.reset })[opt]();
     });
   }
 
@@ -1223,6 +1248,8 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     $("[data-opt=lost]").classList.toggle("on", state.lostNext);
     $$("[data-back-why]").forEach((button) => button.classList.toggle("on", button.dataset.backWhy === state.backNext));
     $("[data-opt=unknown]").classList.toggle("on", state.unknownNext);
+    $("[data-opt=late]").textContent = `Prices late: ${["no", "Bitcoin", "all five"][state.lateOption]}`;
+    $("[data-opt=late]").classList.toggle("on", state.lateOption > 0);
     $$("[data-speed]").forEach((button) => button.classList.toggle("on", Number(button.dataset.speed) === state.speed));
   }
 
@@ -1381,7 +1408,9 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
   function report(html, quiet) {
     const item = make(`<li class="num">${html}</li>`);
     feed.hidden = false;
-    feed.prepend(item);
+    const oracle = $(".oracle", feed); // while every price is late, its line stays first
+    if (oracle) oracle.after(item);
+    else feed.prepend(item);
     while (feed.children.length > 8) feed.lastElementChild.remove();
     if (quiet || S.calm.matches) return;
     const down = getComputedStyle(feed).flexDirection === "column";
@@ -1418,11 +1447,11 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
 
   // ---- Cards ----
   $("#cards").append(...game.MARKETS.map((market, index) => make(`<article class="card" data-market="${index}" aria-label="${market.name}">
-    <div class="top">${logo(index)}<h2><button data-go="Market" data-of="${index}">${market.name}<i aria-hidden="true">›</i></button></h2><span class="price num"></span></div>
+    <div class="top">${logo(index)}<h2><button data-go="Market" data-of="${index}">${market.name}<i aria-hidden="true">›</i></button></h2><span class="late-tag">Price late</span><span class="price num"></span></div>
     <svg class="chart" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line" vector-effect="non-scaling-stroke"/></svg>
     <div class="stakes num"><span class="h"></span><div class="meter"><i class="mh"></i><i class="dh"></i><i class="gap"></i><i class="dl"></i><i class="ml"></i></div><span class="r"></span></div>
     <div class="pair">${SIDES.map((side) => `<div class="side ${side}"><button class="btn" data-side="${side}"><b>${arrow(side)} ${S.sideName(side)}</b><span></span></button></div>`).join("")}</div>
-    <div class="way num"><p class="times"></p><div><div class="place"></div><div class="place"></div><div class="place"></div></div></div>
+    <div class="way num"><p class="times"></p><div><div class="place"></div><div class="place"></div><div class="place"></div></div><span class="late-tag">Price late</span></div>
   </article>`)));
   const card = (market) => $(`.card[data-market="${market}"]`);
   const button = (market, side) => $(`[data-side=${side}]`, card(market));
@@ -1581,7 +1610,18 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     });
   }
 
-  function drawAll() { game.MARKETS.forEach((_, market) => { drawSteps(market); drawCard(market); drawWay(market); }); }
+  function drawAll() { game.MARKETS.forEach((_, market) => { drawSteps(market); drawCard(market); drawWay(market); }); drawLate(); }
+
+  // ---- A late price: the oracle's next record not read 60 s after it was due (`late` in web/app.tsx) ----
+  // The card says it, the price shown being an old one; nothing while it is on time. All five late, the cause is the
+  // oracle's, not a market's: the latest events say it once, at their head, until a price comes back.
+  function drawLate() {
+    const late = game.MARKETS.map((_, market) => game.priceLate(market));
+    late.forEach((one, market) => card(market).classList.toggle("price-late", one));
+    const all = late.every(Boolean), line = $(".oracle", feed);
+    if (all && !line) feed.prepend(make(`<li class="oracle"><b>The oracle's prices are late</b></li>`));
+    if (!all && line) line.remove();
+  }
 
   function note(market, side, text) {
     const key = `${market}-${side}`;
@@ -1616,7 +1656,7 @@ window.EXAMPLE_PRICES = {"BTC": [44021.57, 44063.04, 43986.59, 44014.37, 44199.5
     if (type === "confirmed") memory.set(true);
     if (type === "checking" || type === "confirmed" || type === "reset") drawChecking();
     if (type === "reset") { resetFeed(); drawSaid(false); return drawAll(); }
-    if (type === "tick") return game.MARKETS.forEach((_, market) => drawWay(market));
+    if (type === "tick") { drawLate(); return game.MARKETS.forEach((_, market) => drawWay(market)); }
     if (type === "beat") { const before = S.remember(); drawAll(); S.travel(before); return S.bump($(".time b")); }
     if (type === "demo") { report(sayBet(true, detail.market, detail.side, detail.amount)); return drawCard(detail.market); }
     if (type === "settled") return land(detail);
