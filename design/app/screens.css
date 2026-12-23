@@ -123,29 +123,29 @@
 .start { display: none; } .empty-you > .col { display: none; } .empty-you > .start { display: grid; }
 @media (max-width: 389px) { .list.rounds li { grid-template-columns: 38px minmax(0, 1fr) auto 24px; column-gap: 6px; font-size: 13px; } }
 
-/* ---- How a control answers (23 Dec 2026, after the operator: "the buttons give no feedback on hover"). One system.
-   Hover, only where a pointer hovers: the face changes colour, never the layout. A coloured face darkens toward its
-   own edge; a light face takes a layer of brand blue; on the blue, a layer of white; words that act turn blue, or on
-   the blue are underlined. The press keeps what was validated (the travel onto the ledge, the shrink); a flat control
-   that had none takes a deeper layer, with a mouse only. Focus: one ring, ink on light grounds, white on the blue.
-   A control that cannot act has no hand and no hover. A phone is unchanged at rest and on press. ---- */
+/* ---- How a control answers (23 Dec 2026, after the operator: "the buttons give no feedback on hover"; then, on the
+   live link:). One
+   system. A face keeps its colour: hover answers by motion, never by the layout. What stands on a ledge rises on it;
+   a white pill grows; a flat control's words or ring go to ink; on the blue, a layer of white; words that act turn
+   blue, or on the blue are underlined. The press keeps what was validated (the travel onto the ledge, the shrink).
+   Focus: one ring, ink on light grounds, white on the blue. A control that cannot act has no hand and no hover. A
+   phone is unchanged at rest and on press. ---- */
 @media (hover: hover) and (pointer: fine) {
-  /* A coloured face: 35 % of the way to its own edge colour (at 50 % it merges with its ledge); the bet buttons keep
-     their rise of 2 px, never while pressed, so that the press always goes down */
-  .btn:hover { --face: color-mix(in srgb, var(--c) 65%, var(--e)); } .btn:hover:not(:active, .pressed) { transform: translateY(-2px); box-shadow: 0 calc(var(--travel) + 2px) 0 var(--e); }
+  /* On a ledge: the control rises and its ledge grows as much, 3 px for the bet and blue buttons, 2 px for a stake
+     chip (the chosen one stays down); never while pressed, by the pointer or by a key, so that the press goes down */
+  .btn:hover:not(:active, .pressed) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e); }
   /* From the build (3e5d582): the side of a bet keeps its white ring; a side that cannot take a bet stays down on its ledge */
-  .btn.mine:hover:not(:active, .pressed) { box-shadow: 0 calc(var(--travel) + 2px) 0 var(--e), inset 0 0 0 3px rgb(255 255 255 / .9); }
+  .btn.mine:hover:not(:active, .pressed) { box-shadow: 0 calc(var(--travel) + 3px) 0 var(--e), inset 0 0 0 3px rgb(255 255 255 / .9); }
   .btn.full:hover, .locked .btn:hover, .checking .btn:not(.mine):hover { transform: translateY(var(--travel)); box-shadow: none; }
-  .main:hover { --face: color-mix(in srgb, var(--brand) 65%, var(--brand-edge)); }
-  .go:hover:not(:disabled) { background: color-mix(in srgb, var(--go) 65%, var(--go-edge)); }
-  /* A light face: a layer of brand blue, 18 %, enough for a white chip on the grey ground to stand out more, not less
-     (the one selected does not change) */
-  .coin:hover { --face: color-mix(in srgb, var(--surface) 82%, var(--brand)); }
-  .chips .coin:hover { --face: color-mix(in srgb, var(--ground) 82%, var(--brand)); }
-  .quiet:hover, .choice button:not(.on):hover { background: color-mix(in srgb, var(--brand) 18%, transparent); color: var(--ink); }
-  .choice button:not(.on):active { background: color-mix(in srgb, var(--brand) 26%, transparent); }
-  /* A white pill on the blue: the same layer, and its growth of 6 % as before; the press shrinks it */
-  .them:hover > i, .to-play:hover { --face: color-mix(in srgb, #fff 82%, var(--brand)); }
+  .main:hover:not(:active) { transform: translateY(-3px); box-shadow: 0 calc(var(--travel) + 3px) 0 var(--brand-edge); }
+  .go:hover:not(:active, :disabled) { transform: translateY(-3px); box-shadow: 0 8px 0 var(--go-edge); }
+  .coin:not(.on):hover:not(:active) { transform: translateY(-2px); box-shadow: 0 6px 0 #d3d7e4; }
+  /* Flat: the side not chosen of a two-way choice, its words to ink, and it gives a little when pressed; the quiet
+     button, its ring to ink */
+  .choice button { transition: transform .4s var(--spring); }
+  .choice button:not(.on):hover { color: var(--ink); } .choice button:not(.on):active { transform: scale(.96); transition-duration: .05s; }
+  .quiet:hover { box-shadow: inset 0 0 0 2px currentColor; }
+  /* A white pill on the blue: it grows 6 %, still white; the press, on every device, shrinks it */
   .them:hover:not(:active) > i, .to-play:hover:not(:active) { transform: scale(1.06); }
   /* On the blue: a layer of white, 12 % (the market picks, already 14 %, go to 20 %: at 24 % their white words fell to
      4.36:1) */
