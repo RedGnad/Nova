@@ -29,20 +29,23 @@ none is ranked in the leaderboard, and what the house wins from them or pays the
 
 **Play it: https://playnova.up.railway.app** Making an account asks for the fingerprint twice in a row: once to
 make it, with 100 test dollars, and once, by itself, to let this browser bet for it for 7 days. After that a bet is
-one tap, with no fingerprint and no fee. The same fingerprint finds the account again in another browser that holds the passkey, once the account kit's indexer has recorded its
-creation: between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026. An account made on the
+one tap, with no fingerprint and no fee. The same fingerprint finds the account again in another browser that holds the
+passkey, once the account kit's indexer has recorded its creation: between 23 and 62 minutes after it, measured on two accounts, on 18 and 19 Dec 2026. An account made on the
 earlier contract of three markets (below) keeps its address: its first bet on this contract asks the fingerprint once
-more and starts it again at 100. That was played with an account made on one proof contract betting on another, not
-yet on the live link.
+more and starts it again at 100, as played on the live link on 21 Dec 2026: the new key allowed at 00:07:01 UTC, the
+first bet in 5 seconds later.
 
-**Where it was tried.** The five markets run on the live link since 20 Dec 2026, 23:35 UTC, on a new contract; no
-person has played them there yet. They were played on a local network and on a proof contract of five on testnet, in
-a headless Chrome with a virtual passkey. Before that, from 16 to 20 Dec 2026, the live link ran three markets on an
-earlier contract with the same contract code,
-[`CC3YQMVI…`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
-and that version was played there in Chrome on a Mac and in Safari 17.6 on a Mac, each with a passkey; never yet on a
-phone (the first version was played once on an Android phone, in Chrome). In Safari, on 19 Dec 2026, by the operator,
-on that earlier contract: the account made, this browser's key allowed without a second tap, five bets placed with no
+**Where it was tried.** The five markets run on the live link since 20 Dec 2026, 23:35 UTC, on a new contract. One
+person has played them there, the operator: nine bets in three rounds, on 21 and 23 Dec 2026, all settled and paid. In
+the last round, from Chrome on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and
+the account paid $51 for $50 staked, 37 seconds after the final price was due (the browser of the first two rounds was
+not kept)
+([1af40214](https://stellar.expert/explorer/testnet/tx/1af40214e7154086ca79c899f681963adf82cdfb77306f1cba1e30836d31288f)).
+Before that, from 16 to 20 Dec 2026, the live link ran three markets on an earlier contract with the same contract
+code, [`CC3YQMVI…`](https://stellar.expert/explorer/testnet/contract/CC3YQMVIVBYMGQV5R3NNYK7KGVRZ5VDU2FSEST5GXAS6STINEYUAQ74O),
+and that version was played there in Chrome and in Safari 17.6 on a Mac, each with a passkey. The five markets have not
+been played in Safari, nor on a phone (the first version was played once on an Android phone, in Chrome). In Safari, on
+19 Dec 2026, by the operator, on that earlier contract: the account made, this browser's key allowed without a second tap, five bets placed with no
 fingerprint, the round settled and paid 35 seconds after its final price was due
 ([918d2382](https://stellar.expert/explorer/testnet/tx/918d2382e259b9d5000418dd5ae472ceb02b09cc164deab11a6964d9298aea9a)).
 
