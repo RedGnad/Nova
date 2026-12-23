@@ -200,7 +200,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
-**The tests, measured.** 35 tests of the contract and 104 of what the page and the server share run on every push,
+**The tests, measured.** 35 tests of the contract and 109 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
 five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), run on 23 Dec 2026

@@ -19,7 +19,8 @@ import type { House } from "./use-house.js";
 import { type Landing, resultKey, type Stage } from "./use-landing.js";
 import { bump, buzz, calm, fly } from "./motion.js";
 import { Plain, TooManyAccounts } from "./player.js";
-import { leftWithTrial, stakedInPlay } from "./trial.js";
+import { offerDue, offerWaiting, resultsShown, stakedInPlay } from "./offer.js";
+import { leftWithTrial } from "./trial.js";
 import { duration } from "./words.js";
 
 export const STAKES = [5n, 10n, 25n];
@@ -773,25 +774,39 @@ export function FirstBet({
     if (step !== null && !asking && !pending && !wanted && !bets.missed.length) setStep(null);
   }, [bets.ready, waiting, pending, wanted, done, step, house.address, house.opening, house.trial, bets.missed.length, bets.nothingLeft, switching]);
 
-  // Offered once per trial account, 1.2 s after a result has landed and while nothing is in play: then nothing is
-  // left behind but dollars and a share of the house.
-  const results = house.paid?.length ?? null;
-  const resultsBefore = useRef<number | null>(null);
+  // Offered once per trial account, after a result the page shows and 1.2 s with nothing in play (web/offer.ts): then
+  // nothing is left behind but dollars and a share of the house. The offer waits from that result until it is due.
+  const shown = resultsShown(house.paid, house.landing);
+  const shownBefore = useRef<number | null>(null);
+  const [offerWaits, setOfferWaits] = useState<string | null>(null);
   useEffect(() => {
-    const before = resultsBefore.current;
-    resultsBefore.current = results;
-    if (!house.trial || !house.address || results === null || before === null || results <= before) return;
+    const before = shownBefore.current;
+    shownBefore.current = shown;
+    setOfferWaits((waiting) => offerWaiting(waiting, house.trial, house.address, before, shown));
+  }, [shown, house.trial, house.address]);
+  const staked = stakedInPlay(bets, house.config.markets.length);
+  useEffect(() => {
+    const offered = () => (localStorage.getItem(OFFERED_KEY) ?? "").split(" ").filter(Boolean);
     const address = house.address;
+    if (!address || !offerDue({ trial: house.trial, address, waiting: offerWaits, offered: offered(), step, staked })) return;
     const timer = setTimeout(() => {
       const current = latest.current;
-      const offered = (localStorage.getItem(OFFERED_KEY) ?? "").split(" ");
-      if (!current.trial || current.address !== address || offered.includes(address) || stepRef.current !== null) return;
-      if ((stakedInPlay(latestBets.current, current.config.markets.length) ?? 1n) > 0n) return;
-      localStorage.setItem(OFFERED_KEY, [...offered.filter(Boolean).slice(-9), address].join(" "));
+      const before = offered();
+      const staysDue = offerDue({
+        trial: current.trial,
+        address: current.address,
+        waiting: offerWaits,
+        offered: before,
+        step: stepRef.current,
+        staked: stakedInPlay(latestBets.current, current.config.markets.length),
+      });
+      if (!staysDue) return;
+      localStorage.setItem(OFFERED_KEY, [...before.slice(-9), address].join(" "));
+      setOfferWaits(null);
       setStep("lasting");
     }, OFFER_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [results, house.trial, house.address]);
+  }, [offerWaits, house.trial, house.address, step, staked]);
 
   useEffect(() => {
     if (!switched) return;

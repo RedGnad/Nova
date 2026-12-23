@@ -4,9 +4,9 @@
  * Our server's limit on new accounts gives the bet back, nothing taken, and says so in the tray.
  */
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { stakeOn, unseen } from "../lib/bets.js";
 import { DOLLAR, valueOf, worth } from "../lib/house.js";
 import { dollars, shortDollars } from "./format.js";
+import { stakedInPlay } from "./offer.js";
 import { Plain, TooManyAccounts, Unconfirmed } from "./player.js";
 import type { Bets } from "./use-bets.js";
 import type { House } from "./use-house.js";
@@ -21,22 +21,6 @@ export const TRIAL_OPENS = 15_000;
 const IN_NOTE_MS = 4_200;
 
 type View = "limit" | "failed";
-
-/**
- * What the account has in play: the seats the chain shows open, and this page's bets it does not show yet, as You
- * counts them. Null until the account is read.
- */
-export function stakedInPlay(bets: Pick<Bets, "reading" | "bets">, markets: number): bigint | null {
-  const reading = bets.reading;
-  if (!reading) return null;
-  const times = new Set(reading.seats.map((seat) => seat.time));
-  for (const bet of bets.bets) if (bet.market >= 0 && unseen(bet, reading)) times.add(bet.time);
-  let sum = 0n;
-  for (const time of times) {
-    for (let market = 0; market < markets; market += 1) sum += stakeOn(reading, bets.bets, time, market, 0) + stakeOn(reading, bets.bets, time, market, 1);
-  }
-  return sum;
-}
 
 /** What stays with a trial account the person leaves: its balance, its share of the house, its bets in play. */
 export function leftWithTrial(house: House, bets: Bets): string {
