@@ -1,4 +1,4 @@
-/** Nova's page: the shell of the notes (the blue band, the navigation, the footer) and its five pages. */
+/** Nova's page: its shell (the blue band, the navigation, the footer) and its five pages. */
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { openTime } from "./blocks.js";
 import { BoardHero, BoardScreen } from "./board.js";

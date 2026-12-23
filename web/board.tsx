@@ -1,5 +1,5 @@
 /**
- * Leaderboard (the notes, "The four other pages"): the band, players, demo accounts and the house, which always
+ * Leaderboard: the band, players, demo accounts and the house, which always
  * add up to zero; then the house on its own row and the players ranked, yours tinted; since the start, or the last 24
  * hours. Demo accounts are never ranked. Every figure is read on the chain.
  */

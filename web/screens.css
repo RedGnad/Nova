@@ -1,8 +1,7 @@
 /* The House, You, one market and Leaderboard pages, from design/app/screens.css: same cards, buttons and strips as
    Play. Scoped under main.two and the bands, so that the pages still in the former skin are untouched. */
 .fact.end { text-align: right; } .fact.end .roll { justify-content: end; }
-/* House's way back to Play, the mirror of Play's "Be the house", drawn as its pill (design/screens/house-way/, operator's
-   yes, 23 Dec 2026). From 900 px it stands beside the house's figure, as on Play. On a phone the column has no room
+/* House's way back to Play, the mirror of Play's "Be the house", drawn as its pill. From 900 px it stands beside the house's figure, as on Play. On a phone the column has no room
    beside the figure, so it stands beside "The house", its margins taken back so that the label's line does not grow and
    neither figure moves. Touched on 48 px of height and 4 px more on each side. */
 .fact.to-play-row { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 10px; }
@@ -132,10 +131,10 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 /* From 900 px an error comes out of the side bar, bottom left, as the first bet's tray does. */
 @media (min-width: 900px) { .toast { left: calc(var(--side) + 16px); bottom: calc(var(--proto) + 16px + env(safe-area-inset-bottom)); translate: none; width: min(560px, calc(100vw - var(--side) - 32px)); } }
 
-/* ---- How a control answers, from the notes (23 Dec 2026, after the operator: the buttons give no feedback on
-   hover; then, on the live link:). A face keeps its colour: hover answers by motion, never by the layout. What stands on a ledge rises on it;
+/* ---- How a control answers. A face keeps its colour, as a face that changes shade on hover reads as greyed out:
+   hover answers by motion, never by the layout. What stands on a ledge rises on it;
    a white pill grows; a flat control's words or ring go to ink; on the blue, a layer of white; words that act turn
-   blue, or on the blue are underlined. The press keeps what was validated (the travel onto the ledge, the shrink).
+   blue, or on the blue are underlined. The press is unchanged (the travel onto the ledge, the shrink).
    Focus: one ring, ink on light grounds, white on the blue. A control that cannot act has no hand and no hover. A phone
    is unchanged at rest and on press. ---- */
 @media (hover: hover) and (pointer: fine) {

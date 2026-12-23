@@ -36,8 +36,7 @@ export async function createContract(
 }
 
 /**
- * The rules: the values the operator set on 15 Dec 2026 (the notes) and page 4 of the design, validated on
- * 16 Dec 2026. Only the step depends on the network.
+ * The rules: page 4 of docs/design.md. Only the step depends on the network.
  */
 const PAYOUT_BPS = 17_000n;
 const MIN_BET = 1n * DOLLAR;

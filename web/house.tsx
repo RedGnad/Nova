@@ -1,7 +1,6 @@
 /**
- * The house, as the notes "The four other pages" and design/app/nova.html draw it: its band, your share with a
- * deposit or a withdrawal, then the last 4 hours round by round and its figures. Every figure has its source in the
- * contract, named in the design's table.
+ * The house, as the prototype draws it (design/app/nova.html): its band, your share with a deposit or a withdrawal,
+ * then the last 4 hours round by round and its figures. Every figure has its source in the contract.
  */
 import { type CSSProperties, useState } from "react";
 import { unseen } from "../lib/bets.js";
@@ -27,7 +26,7 @@ export function HouseHero({ house }: { house: House }) {
       <h1>
         Bet on the price. <b>Or be the house.</b>
       </h1>
-      {/* The way back to Play, the mirror of Play's "Be the house" (design/screens/house-way/). */}
+      {/* The way back to Play, the mirror of Play's "Be the house". */}
       <p className="fact to-play-row">
         <span>The house</span>
         <Roll text={dollars(house.state.house.money)} />

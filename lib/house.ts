@@ -12,7 +12,7 @@ export const DOLLAR = 10_000_000n;
 /** A share value of one dollar, in the unit the contract gives share values in. */
 export const VALUE_ONE = 1_000_000_000n;
 /**
- * The markets a new contract is made with, in the order the operator chose (20 Dec 2026): Stellar first. A market's
+ * The markets a new contract is made with, in the order the page shows them: Stellar first. A market's
  * place in this list is its index in the contract, its events and the page. A contract already deployed holds its
  * own list: read it from its config, never from here.
  */

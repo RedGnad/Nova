@@ -1,5 +1,5 @@
 /**
- * A result arriving while the page is watched, as the operator validated it (design/app/app.js, `land`): the prices
+ * A result arriving while the page is watched, as the prototype plays it (design/app/app.js, `land`): the prices
  * for 750 ms, then the net; on a win, a coin from the house to the strip, the card's blue outline, then the payment
  * flying to the balance, which lights up. A loss stays still. One market after another.
  *

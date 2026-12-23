@@ -1,5 +1,5 @@
 /**
- * You (the notes, "The four other pages"): your bets, in play and in the house; then the results, the bets in
+ * You: your bets, in play and in the house; then the results, the bets in
  * play as strips, and the account. Every figure is read on the chain; the bets and requests on their way are the same
  * entries Play and House show.
  */
@@ -47,7 +47,7 @@ function ownRequest(bets: Bets) {
 
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
-/** The end of a list the network has cut (words of the design, 18 Dec 2026). */
+/** The end of a list the network has cut. */
 function olderWords(rows: boolean, since: number, older: number): string {
   const when = `${day(since)}, ${clock(since - (since % 60))}`;
   const count = `${plural(older, "older result")} still ${older === 1 ? "counts" : "count"} in the figures above.`;

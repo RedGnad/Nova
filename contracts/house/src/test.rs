@@ -26,7 +26,7 @@ const THREE: [&str; 3] = ["BTC", "SOL", "XLM"];
 const BTC: u32 = 0;
 const SOL: u32 = 1;
 const XLM: u32 = 2;
-/// The markets of a new contract, in the order (20 Dec 2026): Stellar first.
+/// The markets of a new contract, in the page's order: Stellar first.
 const FIVE: [&str; 5] = ["XLM", "BTC", "ETH", "XRP", "SOL"];
 
 /// An oracle whose records the test writes, one series per asset.
@@ -544,7 +544,7 @@ fn a_request_with_nothing_in_play_is_carried_out_at_once() {
     assert_eq!((view.balance, view.shares, view.withdrawn), (75 * DOLLAR, 25 * DOLLAR, 15 * DOLLAR));
 }
 
-/// Page 4: "personne ne choisit le moment où une demande prend son prix". A request waits for the times closed
+/// Page 4 of the design: nobody chooses the moment a request takes its price. A request waits for the times closed
 /// before it, and gets the share value right after them, whatever is called and in whatever order afterwards.
 #[test]
 fn a_request_gets_the_value_after_the_times_closed_before_it_and_no_other() {

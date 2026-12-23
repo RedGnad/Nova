@@ -1,6 +1,5 @@
 /**
- * Play, as validated by the operator on 17 Dec 2026, and on 20 Dec 2026 for five markets on two rows (the notes):
- * the contract's markets in its order, one tap, the bar that answers, the wait and the result on the card. Every figure comes from the chain, or from our server's reading of its events
+ * Play, five markets on two rows: the contract's markets in its order, one tap, the bar that answers, the wait and the result on the card. Every figure comes from the chain, or from our server's reading of its events
  * for the latest line and the demo part of the bars.
  */
 import { type CSSProperties, type ReactElement, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -28,7 +27,7 @@ const CLOSING = 5;
 export const PAYING = 40;
 /**
  * Seconds past its time before a record still unread is said late: on a bet's strip, a request's strip and a market's
- * band. On testnet the oracle's records were readable 29.8 and 30.9 s after their time and
+ * band. On testnet the oracle's records were readable 29.8 and 30.9 s after their time (measured on 18 Dec 2026) and
  * the page reads every 5 s, so it sees them 31 to 37 s after: at 40 s, a record or a read a few seconds slow would show
  * "late" for nothing. A wrong "late" is worse than none. Wording only: no amount and no call depend on it.
  */
@@ -91,8 +90,8 @@ export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) 
       <h1>
         Bet on the price. <b>Or be the house.</b>
       </h1>
-      {/* The pill alone leads to House, as House's "Play" leads back (the operator, 23 Dec 2026: the whole block was a
-          link far past the pill). The label and the figure are words, so a copy takes the figure once. */}
+      {/* The pill alone leads to House, as House's "Play" leads back: a link over the whole block answered far past the
+          pill. The label and the figure are words, so a copy takes the figure once. */}
       <p className="them">
         <span>The house</span>
         <Roll text={dollars(house.state.house.money + held)} />

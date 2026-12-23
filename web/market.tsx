@@ -1,5 +1,5 @@
 /**
- * One market (the notes, "The four other pages"): beside Play's own card and stake bar (play.tsx), the last
+ * One market: beside Play's own card and stake bar (play.tsx), the last
  * hour of the oracle's records, large, and the last eight rounds. Every figure is a record or a time's entry read on
  * the chain; one not read yet is unknown, never a flat line or a result.
  */

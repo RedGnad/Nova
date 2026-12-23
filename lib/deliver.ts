@@ -4,7 +4,7 @@
  *
  * Why sending again is sound: the entry a player signs carries a nonce. The network uses it up when the call goes
  * through, and leaves it unused when the transaction fails, so the same entry can be sent again after a failure and can
- * never go through twice (measured on the local network on 17 Dec 2026: see the notes).
+ * never go through twice (measured on the local network on 17 Dec 2026).
  *
  * Why it is needed: Nova's contract gives each account a numbered seat in a time, and the number of a new seat is
  * fixed when the call is simulated. When another account takes a seat between that simulation and the inclusion, the
