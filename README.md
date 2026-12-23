@@ -43,6 +43,10 @@ in 5 seconds later.
   on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and the account paid $51 for
   $50 staked, 37 seconds after the final price was due
   ([1af40214](https://stellar.expert/explorer/testnet/tx/1af40214e7154086ca79c899f681963adf82cdfb77306f1cba1e30836d31288f)).
+- A trial account on the live link, 23 Dec 2026, in the headless Chrome that recorded the entry's video: opened by a
+  first tap with no fingerprint, its $10 bet in 11 seconds after the tap, won and paid $17
+  ([7eb1953c](https://stellar.expert/explorer/testnet/tx/7eb1953c1a60ba216657b00f506243e368a375e4d81dd17f51087bc93afa3617));
+  a second bet lost; $25 put in the house became 24.92 shares. Closed and opened again, the browser found the same account.
 - From a fresh clone of this repository, `npm start`, 23 Dec 2026, on the same Mac: it made its own account for the
   fees, three bets were in within 90 seconds of that, and the round was paid
   ([6f809f94](https://stellar.expert/explorer/testnet/tx/6f809f943db0ee97dba5ff8f4ca06c906e89f2fb2b457da677864df6a2152611)).
