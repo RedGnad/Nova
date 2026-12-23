@@ -89,7 +89,7 @@ export function PlayHero({ house, held = 0n }: { house: House; held?: bigint }) 
   return (
     <section className="hero play">
       <h1>
-        Everyone bets against the house. <b>Here, you can be the house.</b>
+        Bet on the price. <b>Or be the house.</b>
       </h1>
       {/* The pill alone leads to House, as House's "Play" leads back (the operator, 23 Dec 2026: the whole block was a
           link far past the pill). The label and the figure are words, so a copy takes the figure once. */}

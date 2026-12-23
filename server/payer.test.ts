@@ -4,13 +4,13 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { rpc } from "@stellar/stellar-sdk";
+import { Account, Keypair, type rpc, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk";
 import { invocation, NotSent } from "../lib/chain.js";
 import { readRelayAnswer } from "../lib/deliver.js";
 import type { Network } from "../lib/network.js";
 import { createApi } from "./api.js";
 import type { Call } from "./guard.js";
-import { FallbackPayer, HostedPayer, type Payer } from "./payer.js";
+import { AccountPayer, DEMO_FEE_CEILING, DemoPayer, FallbackPayer, HostedPayer, LOW_BALANCE, type Payer } from "./payer.js";
 
 const HOUSE = "CCHFPJBK7RMG5O5MIOXTN2JIJ6XYN2L3RVO474HTS7AE7YLHB47JMQCR";
 /** A call anyone may make: the guard lets it through without reading the chain. */
@@ -129,4 +129,63 @@ test("a call the guard refuses never reaches a payer, and the page may say so", 
   const refused = await relay(payer, { func: invocation(HOUSE, "upgrade", []).toXdr("base64"), auth: [] });
   assert.equal(refused.kind, "plain");
   assert.equal(payer.calls, 0);
+});
+
+/** Our own account on a fake network that prices every call at `resourceFee` stroops and counts what it is handed. */
+function ownAccount(resourceFee: string, balance = 10_000_000_000n) {
+  const runner = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 9));
+  const handed: string[] = [];
+  const server = {
+    getAccount: async () => new Account(runner.publicKey(), "1"),
+    simulateTransaction: async () => ({
+      latestLedger: 1,
+      minResourceFee: resourceFee,
+      transactionData: new SorobanDataBuilder().setResourceFee(BigInt(resourceFee)).build().toXdr("base64"),
+      results: [{ auth: [], xdr: xdr.ScVal.scvVoid().toXdr("base64") }],
+      events: [],
+    }),
+    sendTransaction: async () => {
+      handed.push(`h${handed.length + 1}`);
+      return { status: "PENDING", hash: handed.at(-1) };
+    },
+    getTransaction: async () => ({ status: "SUCCESS" }),
+    getAccountEntry: async () => ({ balance }),
+  } as unknown as rpc.Server;
+  const network = { passphrase: "Test SDF Network ; September 2015" } as Network;
+  return { handed, account: new AccountPayer(server, network, runner) };
+}
+
+test("demo bets: one the network prices above the ceiling is skipped, never sent; a normal one goes", async () => {
+  const spike = ownAccount("2300000000");
+  await assert.rejects(new DemoPayer(spike.account).submit(SETTLE), (error) => error instanceof NotSent && /ceiling/.test(error.message));
+  assert.equal(spike.handed.length, 0);
+  const normal = ownAccount("800000");
+  assert.equal(await new DemoPayer(normal.account).submit(SETTLE), "h1");
+  assert.ok(DEMO_FEE_CEILING > 800_000n + 10_000n);
+});
+
+test("a player's call or a settlement our account sends for the relay has no ceiling: the ceiling never makes it fail", async () => {
+  const spike = ownAccount("2300000000");
+  const payer = new FallbackPayer(hosted(refusesConnection), spike.account);
+  assert.equal(await payer.submit(SETTLE), "h1");
+  assert.equal(spike.handed.length, 1);
+});
+
+test("the demo runner under its line says so once an hour, and still bets", async (t) => {
+  const said = t.mock.method(console, "error", () => undefined);
+  const low = ownAccount("800000", LOW_BALANCE - 1n);
+  let now = 0;
+  const demo = new DemoPayer(low.account, DEMO_FEE_CEILING, LOW_BALANCE, () => now);
+  assert.equal(await demo.submit(SETTLE), "h1");
+  assert.equal(said.mock.callCount(), 1);
+  assert.match(String(said.mock.calls[0]?.arguments[0]), /fund-demo/);
+  now = 3_599_999;
+  await demo.submit(SETTLE);
+  assert.equal(said.mock.callCount(), 1);
+  now = 3_600_000;
+  await demo.submit(SETTLE);
+  assert.equal(said.mock.callCount(), 2);
+  const full = ownAccount("800000", LOW_BALANCE);
+  await new DemoPayer(full.account).submit(SETTLE);
+  assert.equal(said.mock.callCount(), 2);
 });

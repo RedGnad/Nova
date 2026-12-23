@@ -13,7 +13,7 @@ import { createApi } from "./api.js";
 import { listener, securityHeaders } from "./http.js";
 import { EventFeed } from "./events.js";
 import { HouseKeeper } from "./house-keeper.js";
-import { AccountPayer, FallbackPayer, HostedPayer, type Payer } from "./payer.js";
+import { AccountPayer, DemoPayer, FallbackPayer, HostedPayer, type Payer } from "./payer.js";
 import { startFeed } from "./stand-in-feed.js";
 
 const SETTLE_EVERY_MS = 4_000;
@@ -65,7 +65,7 @@ async function untilAnswered<T>(ask: () => Promise<T>): Promise<T> {
 /** The contract's keeper. It plays the demo accounts only where the key that signs their bets is ours. */
 function houseKeeper(step: number): HouseKeeper {
   const runs = accountPayer !== null && payerKey?.publicKey() === network.demoRunner;
-  const demo = runs ? { payer: accountPayer, accounts: network.demoAccounts } : null;
+  const demo = runs ? { payer: new DemoPayer(accountPayer), accounts: network.demoAccounts } : null;
   console.log(`  Contract kept${demo ? `, with ${demo.accounts.length} demo accounts played` : ""}`);
   return new HouseKeeper(server, target, payer, step, config.markets, demo);
 }

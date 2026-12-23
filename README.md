@@ -192,7 +192,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
-**The tests, measured.** 35 tests of the contract and 84 of what the page and the server share run on every push,
+**The tests, measured.** 35 tests of the contract and 88 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
 five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), measured on the
@@ -215,6 +215,7 @@ tests notice these changes, not that the contract is right: it is not audited.
 - An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
 - Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 23 and 62 minutes for the two accounts measured, on 18 and 19 Dec 2026.
 - An account whose creation was never confirmed stays "not opened" in the browser that made it, never "no account": the account kit keeps no ledger after which that creation could no longer land. Starting a different one is the player's choice.
+- The network's fee for a bet moves with the size of testnet's data: usually under 1 test XLM, but up to 230 on 22 Dec 2026. The player never pays it. Above 1, a demo bet is skipped; a player's bet still goes.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.
 - What can go wrong, part by part, and what answers each threat, or that nothing does yet: [docs/threats.md](docs/threats.md).
@@ -228,7 +229,7 @@ tests notice these changes, not that the contract is right: it is not audited.
 | `contracts/wasm` | The compiled contracts. `account` and the two verifiers are OpenZeppelin's, copied from testnet; their licence is in `THIRD-PARTY.md` there |
 | `server` | The relay that pays the fees, the keeper that settles each time and plays the demo accounts |
 | `web` | The page |
-| `scripts` | The start commands, the check of the public contract (`verify.ts`), and what the operator runs: deployment, keys, extending the contract's life |
+| `scripts` | The start commands, the check of the public contract (`verify.ts`), and what the operator runs: deployment, keys, extending the contract's life, refilling the account that pays the demo bets' fees |
 | `bench`, `probe/results` | The readings that set the fee, and those of the technical test |
 | `lib` | What the page, the server and the scripts share |
 | `docs` | The design, the facts it rests on, and where the project stands |

@@ -140,6 +140,8 @@ export async function send(
   operation: xdr.Operation,
   /** The ledger entries concerned, for the operations that cannot name them. */
   entries?: xdr.LedgerKey[],
+  /** The most this transaction may cost, in stroops: above it, it is never sent. */
+  maxFee?: bigint,
 ): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
     // Until the transaction is handed over, nothing has left: every failure is a proof of that.
@@ -154,6 +156,9 @@ export async function send(
       const simulation = await simulateRaw(server, raw);
       if (rpc.Api.isSimulationError(simulation)) throw chainError(simulation.error);
       transaction = rpc.assembleTransaction(raw, simulation).build() as Transaction;
+      if (maxFee !== undefined && BigInt(transaction.fee) > maxFee) {
+        throw new NotSent(`The network asks ${transaction.fee} stroops, above the ceiling of ${maxFee}`);
+      }
       transaction.sign(payer);
     } catch (error) {
       throw notSent(error);

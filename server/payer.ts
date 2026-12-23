@@ -30,15 +30,70 @@ export class AccountPayer implements Payer {
     this.label = `the account ${key.publicKey()}`;
   }
 
-  submit(call: Call): Promise<string> {
+  /** `maxFee`, in stroops: a call the network prices above it is not sent. */
+  submit(call: Call, maxFee?: bigint): Promise<string> {
     const sent = this.last.then(() =>
-      send(this.server, this.network.passphrase, this.key, Operation.invokeHostFunction(call)),
+      send(this.server, this.network.passphrase, this.key, Operation.invokeHostFunction(call), undefined, maxFee),
     );
     // The next call starts once this one is in a ledger, whatever became of it.
     this.last = sent.then((hash) => confirm(this.server, hash)).catch(() => undefined);
     return sent;
   }
+
+  /** The account's XLM, in stroops. */
+  async balance(): Promise<bigint> {
+    const entry = await this.server.getAccountEntry(this.key.publicKey());
+    return BigInt(entry.balance.toString());
+  }
 }
+
+/**
+ * On testnet the price of keeping data follows the size of all contract state: on 22 Dec 2026 our demo bets were
+ * charged up to 230 XLM each, against 0.02 to 0.09 on 23 Dec, for the same entries. A demo bet the network prices
+ * above this is skipped. A normal bet's charge stayed under 0.73 XLM from 16 to 21 Dec 2026.
+ */
+export const DEMO_FEE_CEILING = 10_000_000n;
+/** Under this, the demo runner says so in the log, once an hour: days ahead of empty at the fees of 17 to 21 Dec 2026. */
+export const LOW_BALANCE = 5_000_000_000n;
+const HOUR_MS = 3_600_000;
+
+/**
+ * Our account as the demo accounts' payer: their bets only, never a player's call nor a settlement, which go through
+ * `FallbackPayer` with no ceiling, as a call refused there would be a call that fails.
+ */
+export class DemoPayer implements Payer {
+  readonly label: string;
+  private lastLook = Number.NEGATIVE_INFINITY;
+
+  constructor(
+    private readonly account: AccountPayer,
+    private readonly ceiling = DEMO_FEE_CEILING,
+    private readonly low = LOW_BALANCE,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.label = account.label;
+  }
+
+  async submit(call: Call): Promise<string> {
+    try {
+      return await this.account.submit(call, this.ceiling);
+    } finally {
+      await this.look();
+    }
+  }
+
+  /** At most once an hour: the account's XLM against the line. Never stops a bet. */
+  private async look() {
+    if (this.now() - this.lastLook < HOUR_MS) return;
+    this.lastLook = this.now();
+    const balance = await this.account.balance().catch(() => null);
+    if (balance !== null && balance < this.low) {
+      console.error(`The demo runner, ${this.account.label}, holds ${xlm(balance)} test XLM, under ${xlm(this.low)}: run npm run fund-demo`);
+    }
+  }
+}
+
+const xlm = (stroops: bigint) => (Number(stroops) / 1e7).toFixed(2);
 
 const HOSTED_RELAY = "https://channels.openzeppelin.com/testnet";
 const HASH_TIMEOUT_MS = 20_000;

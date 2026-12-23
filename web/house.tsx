@@ -25,7 +25,7 @@ export function HouseHero({ house }: { house: House }) {
   return (
     <section className="hero house">
       <h1>
-        Everyone bets against the house. <b>Here, you can be the house.</b>
+        Bet on the price. <b>Or be the house.</b>
       </h1>
       {/* The way back to Play, the mirror of Play's "Be the house" (design/screens/house-way/). */}
       <p className="fact to-play-row">

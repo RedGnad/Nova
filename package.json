@@ -11,6 +11,7 @@
     "operator-key": "tsx scripts/operator-key.ts",
     "deploy-house": "tsx scripts/deploy-house.ts",
     "extend": "tsx scripts/extend.ts",
+    "fund-demo": "tsx scripts/fund-demo.ts",
     "live-keys": "tsx scripts/live-keys.ts",
     "typecheck": "tsc --noEmit",
     "format:check": "cargo fmt --manifest-path contracts/Cargo.toml --all --check",

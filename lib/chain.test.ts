@@ -52,6 +52,28 @@ test("the network turns it away on arrival: nothing sent", async () => {
   await assert.rejects(sending(turned), NotSent);
 });
 
+test("the network asks more than the ceiling: nothing sent, nothing handed over", async () => {
+  let handed = 0;
+  const dear = network({
+    // The assembled transaction's fee is the inclusion fee plus the resource fee its data carries.
+    simulateTransaction: async () => ({
+      ...SIMULATED,
+      minResourceFee: "20000000",
+      transactionData: new SorobanDataBuilder().setResourceFee(20_000_000n).build().toXdr("base64"),
+    }),
+    sendTransaction: async () => {
+      handed += 1;
+      return { status: "PENDING", hash: "h1" };
+    },
+  });
+  await assert.rejects(
+    send(dear, PASSPHRASE, PAYER, OPERATION, undefined, 10_000_000n),
+    (error) => error instanceof NotSent && /ceiling/.test(error.message),
+  );
+  assert.equal(handed, 0);
+  assert.equal(await send(network({}), PASSPHRASE, PAYER, OPERATION, undefined, 10_000_000n), "h1");
+});
+
 test("the answer to the sending is lost: it may be on its way", async () => {
   const lost = network({ sendTransaction: async () => Promise.reject(new Error("socket hang up")) });
   await assert.rejects(sending(lost), (error) => !(error instanceof NotSent));
