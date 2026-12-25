@@ -72,6 +72,14 @@ in 5 seconds later.
   seconds after the result of a won bet
   ([96186cb5](https://stellar.expert/explorer/testnet/tx/96186cb52f9045f4c69a68e4fd4a1c552231bb05bfd2c9ed35535df51eae2456)).
   Neither of its buttons was pressed.
+- An account that lasts, seven days on, 25 Dec 2026, on two proof contracts (named under "Proven on testnet"), in a
+  headless Chrome with the browser profile that made it on 18 Dec and a virtual passkey. The network's RPC no longer
+  knew its creation: the page opened it by itself, the account kit reading that creation from Horizon. Its seven days
+  of one-tap bets had ended that day: the next bet asked one fingerprint, which extended them on chain
+  ([34df9ad2](https://stellar.expert/explorer/testnet/tx/34df9ad2d7fcead2a757d65ec1cdc521ed6f3649f03ae9124321e1fe43a3e85c)),
+  and went in 5 seconds later
+  ([1e87aa3e](https://stellar.expert/explorer/testnet/tx/1e87aa3ede3cb79fa452ae61e435998c9c6af0f69ae3cf0011e3863bba02f477));
+  the bet after it asked none.
 - From a fresh clone of this repository, `npm start`, 23 Dec 2026, on the same Mac: it made its own account for the
   fees, three bets were in within 90 seconds of that, and the round was paid
   ([6f809f94](https://stellar.expert/explorer/testnet/tx/6f809f943db0ee97dba5ff8f4ca06c906e89f2fb2b457da677864df6a2152611)).
@@ -224,6 +232,9 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 | Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs` |
 | Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
+
+**Done during the event.** The first reads and measurements are dated 14 and 15 Dec 2026
+([docs/facts.md](docs/facts.md)), the first commit 16 Dec 2026, and the history has each step since.
 
 **The tests, measured.** 35 tests of the contract and 109 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
