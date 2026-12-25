@@ -9,6 +9,7 @@ import { DOLLAR, Kind, Outcome, worth } from "../lib/house.js";
 import { paidBets } from "./derive.js";
 import { clock, day, dollars, nameOf, net, price, shortAddress, shortDollars } from "./format.js";
 import { shareOf } from "./house.js";
+import { oneTapLine } from "./one-tap.js";
 import { arrow, Mark, refundWhy, Ride, Roll, SIDES, useTick } from "./play.js";
 import { type Strip, unsureOn } from "./strips.js";
 import type { Bets } from "./use-bets.js";
@@ -280,6 +281,7 @@ function Playing({ house, bets }: { house: House; bets: Bets }) {
 function Account({ house, ask, findAccount }: { house: House; ask: (wanted: "lasting") => void; findAccount: () => void }) {
   const explorer = house.network.explorerUrl;
   const address = house.address!;
+  const now = useTick(house);
   return (
     <section className="panel" aria-label="Account" id="account">
       <h2>{house.trial ? "Trial account" : "Account"}</h2>
@@ -310,7 +312,7 @@ function Account({ house, ask, findAccount }: { house: House; ask: (wanted: "las
         ) : (
           <div>
             <dt>One-tap bets until</dt>
-            <dd>{house.secondKeyUntil && !house.needsFingerprint ? day(house.secondKeyUntil) : "Not allowed yet"}</dd>
+            <dd className="says">{oneTapLine(house.secondKeyUntil, now)}</dd>
           </div>
         )}
       </dl>

@@ -45,6 +45,8 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .legend { display: flex; gap: 16px; font-size: 13px; color: var(--soft); } .two .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--brand); } .two .legend .lost { background: #98a0b8; }
 .two .lines { display: grid; gap: 10px; margin: 0; } .two .lines div { display: flex; justify-content: space-between; gap: 12px; } .two .lines dt { color: var(--soft); } .two .lines dd { margin: 0; font-weight: 700; min-height: 1lh; }
 .two .lines .sub { font-size: 13px; padding-left: 12px; margin-top: -6px; } .two .lines .sub dd { font-weight: 600; color: var(--soft); }
+/* A line that can be a sentence (an ended one-tap key, web/one-tap.ts) wraps under its own right edge. */
+.two .lines dd.says { white-space: normal; text-align: right; }
 .two details summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 700; list-style: none; } .two details summary::-webkit-details-marker { display: none; }
 .two details summary::after { content: "+"; font-size: 22px; } .two details[open] summary::after { content: "−"; }
 .two details ul { padding-left: 18px; color: var(--soft); } .two details li + li { margin-top: 6px; }
