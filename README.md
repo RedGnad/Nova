@@ -2,7 +2,10 @@
 
 **Bet on the price. Or be the house.**
 
-Will stellar, bitcoin, ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap.
+**Watch it, 71 seconds: https://www.youtube.com/watch?v=ZNE9UA_fYcw** (recorded on the live link, test money).
+
+**A market Stellar doesn't have yet: short price rounds whose other side anyone can fund.** Will stellar, bitcoin,
+ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap.
 A depositor puts dollars in the house, which takes the other side of every bet, and shares what it wins or loses. The
 [Reflector](https://reflector.network) oracle on Stellar sets both prices of a round: nobody signs the result, and
 anyone can trigger the settlement.
@@ -21,6 +24,19 @@ betting pool, open to depositors, fell from $10.2 million in November 2024 to $0
 whose speed markets are the nearest thing to Nova, has a draft proposal to end public deposits: outside depositors
 left when the pool most needed them and came back once it paid. None of these figures is on Stellar. Each has its
 source and date in [docs/facts.md](docs/facts.md), "The references".
+
+**What was hard, and is done.**
+- A player who watches the live price would win 73 % of the time. Bets close one step earlier, where the best of six
+  simple rules wins 55.9 %, measured on 60 days of prices ([docs/facts.md](docs/facts.md), "What bettors can do
+  against the round").
+- A depositor who could enter a minute before a round ends would pick the winning side 97 % of the time. Deposits
+  and withdrawals wait their turn, so nobody can ([docs/design.md](docs/design.md); below, "The house").
+- The house cannot lose more than 0.5 % of its free money at one time. Replayed on 30 days of real prices against the
+  hardest crowds tried, its worst fall was 8 % (below, "The house").
+- Nobody signs a result: the oracle sets both prices, three guards in the contract refuse a bad one, and anyone can
+  trigger the settlement (below, "How a round works").
+- Of 515 single changes to the contract's code, the tests catch all 482 that compile and that a caller could see
+  (below, "The tests, measured").
 
 **What is staged.** It runs on Stellar testnet with test dollars: numbers inside the contract, worth nothing. Nova,
 the operator, seeded the house with 300,000 test dollars, as a depositor like any other. Three demo accounts run by
@@ -43,10 +59,19 @@ in 5 seconds later.
   on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and the account paid $51 for
   $50 staked, 37 seconds after the final price was due
   ([1af40214](https://stellar.expert/explorer/testnet/tx/1af40214e7154086ca79c899f681963adf82cdfb77306f1cba1e30836d31288f)).
-- A trial account on the live link, 23 Dec 2026, in the headless Chrome that recorded the entry's video: opened by a
-  first tap with no fingerprint, its $10 bet in 11 seconds after the tap, won and paid $17
+- Two trial accounts on the live link, 23 Dec 2026, each in a headless Chrome recording the entry's video and each
+  opened by a first tap with no fingerprint. In the first recording: a $10 bet in 11 seconds after the tap, won and
+  paid $17
   ([7eb1953c](https://stellar.expert/explorer/testnet/tx/7eb1953c1a60ba216657b00f506243e368a375e4d81dd17f51087bc93afa3617));
-  a second bet lost; $25 put in the house became 24.92 shares. Closed and opened again, the browser found the same account.
+  a second bet lost; $25 put in the house became 24.92 shares. Closed and opened again, the browser found the same
+  account. In the recording the video shows: the first $10 bet in 21 seconds after the tap, one resend included, a
+  second in about 5 seconds; bitcoin Higher lost, ether Lower won and paid $17
+  ([a32055df](https://stellar.expert/explorer/testnet/tx/a32055df74c7f412c92800359e4edc359933ae2dc90bc3649721cd66bdee8ee4));
+  $25 put in the house became 24.92 shares.
+- The offer of an account that lasts, on the live link, 25 Dec 2026, in a headless Chrome as a first visitor: shown 1.3
+  seconds after the result of a won bet
+  ([96186cb5](https://stellar.expert/explorer/testnet/tx/96186cb52f9045f4c69a68e4fd4a1c552231bb05bfd2c9ed35535df51eae2456)).
+  Neither of its buttons was pressed.
 - From a fresh clone of this repository, `npm start`, 23 Dec 2026, on the same Mac: it made its own account for the
   fees, three bets were in within 90 seconds of that, and the round was paid
   ([6f809f94](https://stellar.expert/explorer/testnet/tx/6f809f943db0ee97dba5ff8f4ca06c906e89f2fb2b457da677864df6a2152611)).
