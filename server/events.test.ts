@@ -152,6 +152,61 @@ test("a real gap starts over: nothing read twice, and nothing said complete unti
   assert.deepEqual(roundOf(feed).all[0], [String(5 * 10_000_000), "0"]);
 });
 
+/**
+ * The next ledger has closed, but the node that answers the read is one ledger behind the one that answers its health:
+ * it refuses as testnet does, with the error object the SDK throws as it came.
+ */
+const behindOnce = (network: StandIn) => {
+  const getEvents = network.getEvents.bind(network);
+  network.getEvents = async () => {
+    network.getEvents = getEvents;
+    throw { code: -32600, message: `startLedger must be within the ledger range: ${network.oldest} - ${network.latest - 1}` };
+  };
+};
+
+test("a node one ledger behind is an empty read, and the next read takes the new ledger once", async () => {
+  const network = new StandIn();
+  network.events = [placed(PLAYER, 990, 10)];
+  const feed = feedOn(network);
+  await feed.read();
+  network.latest += 1;
+  network.events.push(placed(DEMO, 1_001, 5, 1, 1));
+  behindOnce(network);
+  // Quiet: no error for the log, and nothing read yet.
+  await feed.read();
+  assert.equal(feed.view().through, 1_000);
+  assert.deepEqual(roundOf(feed).all[1], ["0", "0"]);
+  await feed.read();
+  const round = roundOf(feed);
+  assert.equal(feed.view().through, 1_001);
+  assert.deepEqual(round.all[0], [String(10 * 10_000_000), "0"]);
+  assert.deepEqual(round.all[1], ["0", String(5 * 10_000_000)]);
+  assert.deepEqual(round.demo[1], ["0", String(5 * 10_000_000)]);
+  assert.equal(round.complete, true);
+  assert.deepEqual(
+    feed.view().latest.map((event) => event.ledger),
+    [1_001, 990],
+  );
+});
+
+test("a node still behind once the last good read is stale shows in the log, and nothing is said complete", async () => {
+  const network = new StandIn();
+  network.events = [placed(PLAYER, 990, 10)];
+  const feed = feedOn(network);
+  await feed.read();
+  network.latest += 1;
+  behindOnce(network);
+  const realNow = Date.now;
+  const later = realNow() + 21_000;
+  Date.now = () => later;
+  try {
+    await assert.rejects(feed.read(), { message: /ledger range/ });
+    assert.equal(feed.view(later).rounds.find((round) => round.time === OPEN)!.complete, false);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
 test("a refund in the latest line gives the stake that came back, a win its net, a loss its stake", async () => {
   const network = new StandIn();
   network.events = [

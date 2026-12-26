@@ -124,6 +124,9 @@ export class EventFeed {
         this.readAt = Date.now();
         return;
       }
+      // The next ledger has closed, but the node that refused has none after the last one read: nothing new from it yet,
+      // while the last good read is recent. Past that, a node stuck behind shows below and stops "complete".
+      if (latestOfRefusal(error) === this.through && Date.now() - this.readAt < STALE_MS) return;
       // A real gap: start again, and say nothing is complete until it has caught up.
       if (this.through + 1 < health.oldestLedger) this.since = null;
       throw error;
@@ -240,6 +243,17 @@ export class EventFeed {
     for (const sums of [this.all, this.demoSums]) for (const time of sums.keys()) if (time < oldest) sums.delete(time);
     for (const time of this.outcomes.keys()) if (time < oldest - 12 * this.step) this.outcomes.delete(time);
   }
+}
+
+/**
+ * The latest ledger of the node that refused a start, from the refusal's own words ("startLedger must be within the
+ * ledger range: 6335308 - 6456267", testnet RPC, 26 Dec 2026), or null for any other failure. The SDK throws the RPC's
+ * error object as it came, not an Error.
+ */
+function latestOfRefusal(error: unknown): number | null {
+  const message = (error as { message?: unknown } | null)?.message;
+  const range = typeof message === "string" ? /ledger range: \d+ - (\d+)/.exec(message) : null;
+  return range ? Number(range[1]) : null;
 }
 
 const symbol = (name: string) => xdr.ScVal.scvSymbol(name).toXdr("base64");

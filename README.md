@@ -236,7 +236,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 **Done during the event.** The first reads and measurements are dated 14 and 15 Dec 2026
 ([docs/facts.md](docs/facts.md)), the first commit 16 Dec 2026, and the history has each step since.
 
-**The tests, measured.** 35 tests of the contract and 112 of what the page and the server share run on every push,
+**The tests, measured.** 35 tests of the contract and 114 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
 five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), run on 23 Dec 2026
