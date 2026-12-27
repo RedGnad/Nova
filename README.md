@@ -12,7 +12,7 @@ anyone can trigger the settlement.
 
 **Who it is for.** People who already place short bets on prices, and people who want to earn on their dollars and
 accept that the house can lose. Neither needs a wallet, a seed phrase or a fee. Whether holders of dollars on Stellar
-would use it is not established: nobody but us has played yet.
+would use it is not established: only we and internal testers have played so far.
 
 **Why this form.** Short bets on a price are where this kind of market has its volume. On Kalshi, the bitcoin "up or
 down in 15 minutes" markets that closed between 13 and 15 Dec 2026 traded 980 million contracts, against 76 million
@@ -54,7 +54,7 @@ contract of three markets (below) keeps its address: its first bet on this contr
 starts it again at 100, as played on the live link on 21 Dec 2026: the new key allowed at 00:07:01 UTC, the first bet
 in 5 seconds later.
 
-**Where it was tried.** One person has played the five markets on the live link, one of us; nobody else yet.
+**Where it was tried.** Only we and internal testers have played so far.
 - On the live link, 21 and 23 Dec 2026: nine bets in three rounds, all settled and paid. In the last round, from Chrome
   on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and the account paid $51 for
   $50 staked, 37 seconds after the final price was due
@@ -230,7 +230,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 |---|---|---|
 | Working product | A bet from a fingerprint to its payout on testnet, against the real oracle, and a house that takes deposits and withdrawals | The live link above; `npm run verify`; the transactions of "Proven on testnet"; `npm run local`, which needs neither testnet nor us |
 | Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs` |
-| Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: nobody but us has played | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
+| Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: only we and internal testers have played so far | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
 **Done during the event.** The first reads and measurements are dated 14 and 15 Dec 2026
