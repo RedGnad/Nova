@@ -2,7 +2,7 @@
 
 **Bet on the price. Or be the house.**
 
-**Watch it, 71 seconds: https://www.youtube.com/watch?v=ZNE9UA_fYcw** (recorded on the live link, test money).
+**Watch it, 71 seconds: https://www.youtube.com/watch?v=PYmICklUpbI** (recorded on the live link, test money).
 
 **A market Stellar doesn't have yet: short price rounds whose other side anyone can fund.** Will stellar, bitcoin,
 ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap.
