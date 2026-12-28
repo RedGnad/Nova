@@ -2,7 +2,7 @@
 
 **Bet on the price. Or be the house.**
 
-**Watch it, 71 seconds: https://www.youtube.com/watch?v=PYmICklUpbI** (recorded on the live link, test money).
+**Watch it, 71 seconds: https://www.youtube.com/watch?v=o0CN-zE2Lx8** (recorded on the live link, test money).
 
 **A market Stellar doesn't have yet: short price rounds whose other side anyone can fund.** Will stellar, bitcoin,
 ether, XRP or solana end higher or lower ten minutes from now? A player bets on it in one tap.
@@ -25,14 +25,15 @@ whose speed markets are the nearest thing to Nova, has a draft proposal to end p
 left when the pool most needed them and came back once it paid. None of these figures is on Stellar. Each has its
 source and date in [docs/facts.md](docs/facts.md), "The references".
 
-**What was hard, and is done.**
-- A player who watches the live price would win 73 % of the time. Bets close one step earlier, where the best of six
-  simple rules wins 55.9 %, measured on 60 days of prices ([docs/facts.md](docs/facts.md), "What bettors can do
-  against the round").
-- A depositor who could enter a minute before a round ends would pick the winning side 97 % of the time. Deposits
-  and withdrawals wait their turn, so nobody can ([docs/design.md](docs/design.md); below, "The house").
-- The house cannot lose more than 0.5 % of its free money at one time. Replayed on 30 days of real prices against the
-  hardest crowds tried, its worst fall was 8 % (below, "The house").
+**Fair to both sides, and measured.**
+- No edge for the fastest player. One who watches the live price would win 73 % of the time. Bets close one step
+  earlier, where the best of six simple rules wins 55.9 %, measured on 60 days of prices
+  ([docs/facts.md](docs/facts.md), "What bettors can do against the round").
+- No edge for the last depositor. One who could enter a minute before a round ends would pick the winning side 97 %
+  of the time. Deposits and withdrawals wait their turn, so nobody can ([docs/design.md](docs/design.md); below,
+  "The house").
+- A capped house. It cannot lose more than 0.5 % of its free money at one time. Replayed on 30 days of real prices
+  against the hardest crowds tried, its worst fall was 8 % (below, "The house").
 - Nobody signs a result: the oracle sets both prices, three guards in the contract refuse a bad one, and anyone can
   trigger the settlement (below, "How a round works").
 - Of 515 single changes to the contract's code, the tests catch all 482 that compile and that a caller could see
