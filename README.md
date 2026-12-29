@@ -12,7 +12,8 @@ anyone can trigger the settlement.
 
 **Who it is for.** People who already place short bets on prices, and people who want to earn on their dollars and
 accept that the house can lose. Neither needs a wallet, a seed phrase or a fee. Whether holders of dollars on Stellar
-would use it is not established: only we and internal testers have played so far.
+would use it is not established: so far it was played by us, by internal testers, and from two trial accounts that
+are not ours.
 
 **Why this form.** Short bets on a price are where this kind of market has its volume. On Kalshi, the bitcoin "up or
 down in 15 minutes" markets that closed between 13 and 15 Dec 2026 traded 980 million contracts, against 76 million
@@ -41,8 +42,9 @@ source and date in [docs/facts.md](docs/facts.md), "The references".
 
 **What is staged.** It runs on Stellar testnet with test dollars: numbers inside the contract, worth nothing. Nova,
 the operator, seeded the house with 300,000 test dollars, as a depositor like any other. Three demo accounts run by
-Nova bet when nobody else plays, so that the house moves. Each is marked demo in the contract and on every screen,
-none is ranked in the leaderboard, and what the house wins from them or pays them is shown apart from everyone else.
+Nova each bet in about half of the rounds, so that the house moves even when nobody else plays. Each is marked demo in
+the contract and on every screen, none is ranked in the leaderboard, and what the house wins from them or pays them is
+shown apart from everyone else.
 
 **Play it: https://playnova.up.railway.app** The first tap opens a trial account in this browser and bets, with 100
 test dollars, no fingerprint and no sign-up: a key made by the browser, which cannot export it, is the account's only
@@ -55,7 +57,24 @@ contract of three markets (below) keeps its address: its first bet on this contr
 starts it again at 100, as played on the live link on 21 Dec 2026: the new key allowed at 00:07:01 UTC, the first bet
 in 5 seconds later.
 
-**Where it was tried.** Only we and internal testers have played so far.
+**Where it was tried.** By us and internal testers, and from two trial accounts that are not ours, five bets each, on
+the live link: on 27 Dec 2026
+([c8e0244f](https://stellar.expert/explorer/testnet/tx/c8e0244f3ca7f3387cee3822e3916323253d102f84056c3a25324eac025e389e))
+and on 28 Dec
+([acc7110d](https://stellar.expert/explorer/testnet/tx/acc7110d912448080f948a5131b75b326180599c29a5893654ab320ba5fd3f6a)).
+The trials below are ours or our testers'.
+- From a first tap to the money back, on the live link, 29 Dec 2026, one trial account in a headless Chrome the size
+  of a phone: the first bet was in 11 seconds after the tap; five bets, four won and one lost, paid $93.50 for $65
+  staked
+  ([122c9e7e](https://stellar.expert/explorer/testnet/tx/122c9e7e483e0c29cb6d69499419b1d46c075117fc8b14055af2473cc7dadd91));
+  $25 put in the house, then all of it asked back and returned 8 minutes later, to within a cent
+  ([92c2a3f1](https://stellar.expert/explorer/testnet/tx/92c2a3f1d45173131950658f73bb00d52f18a39a9aeb4495d691c95ad8040a8b)).
+  Closed and opened again, the browser found the same account.
+- The same first visit in two other browsers, on the live link, 29 Dec 2026, driven by a script on GitHub's machines:
+  Safari 27.2 on macOS and Firefox 162 on Linux. One tap opened a trial account, and its $10 bet was in 11.4 seconds
+  later in the first, 11.5 in the second. Reloaded, each found the same account; each bet won and was paid $17, by one
+  call, 36 seconds after the final price was due
+  ([52a2e30c](https://stellar.expert/explorer/testnet/tx/52a2e30c6ef37541fb144e4af0ed6a2c77dc7d1ce66b104df8c92060079944c1)).
 - On the live link, 21 and 23 Dec 2026: nine bets in three rounds, all settled and paid. In the last round, from Chrome
   on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and the account paid $51 for
   $50 staked, 37 seconds after the final price was due
@@ -119,9 +138,9 @@ npm start
 ```
 
 Both commands install what they need, build the page, then serve the game at http://localhost:4300 and print that
-address: open it in a browser that can make a passkey. On the first run, `npm start` makes a testnet account on your
-machine (`.nova/payer.json`) and fills it from the network's free faucet: it pays the network fees of your game, so
-the player never does.
+address: open it in a browser. The first bet asks no fingerprint; an account that lasts needs a browser that can make a
+passkey. On the first run, `npm start` makes a testnet account on your machine (`.nova/payer.json`) and fills it from
+the network's free faucet: it pays the network fees of your game, so the player never does.
 
 **The tests of the money rules** (Rust required; the first compilation takes several minutes):
 
@@ -229,9 +248,9 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 
 | Criterion | What Nova shows | Where to check it |
 |---|---|---|
-| Working product | A bet from a fingerprint to its payout on testnet, against the real oracle, and a house that takes deposits and withdrawals | The live link above; `npm run verify`; the transactions of "Proven on testnet"; `npm run local`, which needs neither testnet nor us |
+| Working product | A bet from the first tap to its payout on testnet, against the real oracle, and a house that takes deposits and withdrawals | The live link above; `npm run verify`; the transactions of "Proven on testnet"; `npm run local`, which needs neither testnet nor us |
 | Innovation | A prediction market whose other side is one house that anyone can fund, with the oracle's guards in the contract. | "The house" and "The oracle's guards" above; `contracts/house/src/lib.rs` |
-| Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: only we and internal testers have played so far | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
+| Market fit | Short bets on a price, and pools open to depositors, hold real volume and money elsewhere; the evidence against is given with them. Not established on Stellar: so far played by us, by internal testers, and from two trial accounts that are not ours | "Why this form" above; [docs/facts.md](docs/facts.md), "The references"; `npm run replay` |
 | Code quality | Tests of the money rules, checked on every push and measured by mutation; a threat model; what is not done, said | `.github/workflows`, and their runs under Actions; `contracts/house/src/test.rs`; [docs/threats.md](docs/threats.md); "Limits" below |
 
 **Done during the event.** The first reads and measurements are dated 14 and 15 Dec 2026
@@ -244,7 +263,9 @@ five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.
 on these 35 tests: of 515 single changes to the contract's code, 32 do not compile, 1 changes nothing a caller can see
 and is left out with its reason, and a test fails on each of the other 482. The tests run 98.8 % of the lines of the
 contract's main file, `lib.rs`. Both reports are under Actions, "Mutants and coverage". This says the tests notice
-these changes, not that the contract is right: it is not audited.
+these changes, not that the contract is right. Scout 0.3.19, a static analyser that Stellar's docs list, was run on it
+by hand on 29 Dec 2026: 150 remarks of eight kinds, each kind answered in [docs/threats.md](docs/threats.md), none that
+led to a change. None of this is an audit.
 
 ## Limits
 

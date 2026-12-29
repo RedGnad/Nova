@@ -189,6 +189,24 @@ The others of the ten first found open became lines of the README's Limits.
    contract of five, made on 20 Dec 2026, kept the same code.
 3. **DoS.2**: many visitors together are not limited. The fees are test XLM, from the hosted relay and a spare account.
 
+### What a static analyser says (29 Dec 2026)
+
+Scout 0.3.19, by CoinFabrik, is listed by Stellar's docs among the security tools
+(`developers.stellar.org/docs/tools/developer-tools/security-tools`, read 29 Dec 2026). It reads the code without
+running it. On the contract's `lib.rs` it makes 150 remarks of eight kinds (`.github/workflows/scout.yml`, started by
+hand; its report is under Actions, "Scout"). Each kind was read against the code, and none led to a change:
+
+| What it points at | Remarks | What answers it |
+|---|---|---|
+| Arithmetic that could overflow (critical) | 95 | The contract is built with `overflow-checks = true` (`contracts/Cargo.toml`): an overflow stops the call, and a call that stops changes nothing |
+| `unwrap` of a value that may be missing (medium) | 23 | Each reads what the constructor or an earlier call of the contract wrote, or a market whose number was checked; a missing value stops the call |
+| A list of changing length kept in storage (medium) | 6 | Two lists: the times still to settle, and the times whose requests wait. Each grows by one entry per five minutes at most, and a settlement, which anyone can trigger, shortens it |
+| A list that grows in a call anyone can make (medium) | 5 | Four are made and dropped within the call, no longer than the markets or an account's twelve open bets; the fifth is the second list above |
+| A loop with no fixed bound (medium) | 4 | All four go over the contract's markets, five at most |
+| A storage change with no event (enhancement) | 11 | Eight of these functions do emit one. `set_limits` and `set_paused` do not (Repudiate.3), nor does `open_demo`, whose mark stays in the account it opens |
+| `assert!` in place of an error (enhancement) | 5 | In the constructor only: a contract with impossible terms is never made |
+| A newer SDK exists (enhancement) | 1 | The code uses 30.0.0. 30.1.0 came out on 18 Dec 2026; nothing in its release notes touches what the contract uses |
+
 ## 4. Did we do a good job?
 
 - **Has the data flow diagram been referenced since it was created?** It was drawn for this file on 18 Dec 2026, from

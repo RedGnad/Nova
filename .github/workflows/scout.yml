@@ -1,0 +1,49 @@
+# Started by hand only, never on a push: Scout, CoinFabrik's static analyser for Soroban contracts, which Stellar's docs
+# list among the security tools, on the contract of the house. Its report is in the run's summary and in its artifact.
+# What answers each kind of remark is in docs/threats.md, "What a static analyser says". No secret, no deployment.
+name: Scout
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # On first use the published image builds a part of its own, dylint-link, without that part's lock file, and a
+      # dependency released since the image needs a newer Rust than the nightly its detectors are pinned to. The
+      # wrapper adds the missing --locked; the resolver setting does the same for the driver built after it.
+      - name: Scout 0.3.19, its published image
+        run: |
+          cat > "$RUNNER_TEMP/run.sh" <<'SCRIPT'
+          set -e
+          cargo_of_nightly=$(rustup which cargo --toolchain nightly-2025-09-18)
+          mv "$cargo_of_nightly" "$cargo_of_nightly-real"
+          printf '%s\n' '#!/bin/sh' 'case " $* " in *" install "*" dylint-link "*) set -- "$@" --locked ;; esac' 'exec "$0-real" "$@"' > "$cargo_of_nightly"
+          chmod +x "$cargo_of_nightly"
+          exec /usr/local/bin/entrypoint.sh
+          SCRIPT
+          docker run --rm --platform linux/amd64 --entrypoint bash \
+            -e SCOUT_OFFLINE=1 -e CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback \
+            -e INPUT_TARGET=/scoutme \
+            -e INPUT_SCOUT_ARGS="--output-format md-gh,json -- --package house --locked" \
+            -v "$PWD/contracts:/scoutme" \
+            -v "$RUNNER_TEMP/run.sh:/run.sh:ro" \
+            coinfabrik/scout@sha256:cd0cf6ae9687a340b8a511449c6594a7618475a94addacfb42ed233dd566647a /run.sh
+          cat contracts/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scout
+          path: |
+            contracts/report.md
+            contracts/report.json
+          if-no-files-found: error
