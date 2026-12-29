@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type rpc, scValToNative, StrKey } from "@stellar/stellar-sdk";
+import { nativeToScVal, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { DOLLAR, MARKETS } from "../lib/house.js";
 import type { Call } from "./guard.js";
 import type { Payer } from "./payer.js";
@@ -78,3 +78,60 @@ for (const markets of [THREE, [...MARKETS]]) {
     }
   });
 }
+
+test("a demo bet that never answers holds no settlement back: the next pass still sends it", async (t) => {
+  const keeper = (due: { time: number | null }, settled: string[], demoSent: string[]) => {
+    const waiting = () =>
+      xdr.ScVal.scvVec([xdr.ScVal.scvVec(due.time === null ? [] : [nativeToScVal(BigInt(due.time), { type: "u64" })]), xdr.ScVal.scvVec([])]);
+    const server = {
+      // The contract's "waiting" view, and the simulation of a settlement, whose answer the keeper does not read.
+      simulateTransaction: async () => ({ result: { retval: waiting() }, latestLedger: 1_000 }),
+      getLedgerEntries: async () => ({ entries: [] }),
+      getHealth: async () => ({ latestLedger: 1_000, oldestLedger: 1 }),
+      getEvents: async () => ({ events: [], cursor: "end" }),
+      getTransaction: async () => ({ status: "SUCCESS" }),
+    } as unknown as rpc.Server;
+    const payer: Payer = {
+      label: "stand-in",
+      async submit({ func }: Call) {
+        assert.ok(func.type === "hostFunctionTypeInvokeContract");
+        settled.push(scValToNative(func.invokeContract.args[0]!).toString());
+        return `hash${settled.length}`;
+      },
+    };
+    // The demo runner's account: it takes the bet and never answers.
+    const demo: Payer = {
+      label: "silent",
+      submit({ func }: Call) {
+        assert.ok(func.type === "hostFunctionTypeInvokeContract");
+        demoSent.push(func.invokeContract.functionName.toString());
+        return new Promise<string>(() => undefined);
+      },
+    };
+    return new HouseKeeper(server, NETWORK, payer, STEP, [...MARKETS], { payer: demo, accounts: ACCOUNTS.slice(0, 1) });
+  };
+  const due: { time: number | null } = { time: null };
+  const settled: string[] = [];
+  const demoSent: string[] = [];
+  const house = keeper(due, settled, demoSent);
+  t.mock.method(console, "log", () => undefined);
+  t.mock.method(console, "error", (line: string) => assert.fail(`refused: ${line}`));
+  // 45 s before a time closes, when the demo accounts play; every one of them bets.
+  const open = 1_800_000_000;
+  t.mock.method(Date, "now", () => (open - 45) * 1_000);
+  t.mock.method(Math, "random", () => 0);
+  const pass = async () => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("the pass waited for the demo bet")), 2_000);
+    });
+    await Promise.race([house.run(), late]).finally(() => clearTimeout(timer));
+  };
+  await pass();
+  assert.deepEqual(demoSent, ["bet"]);
+  // A time due since: settled by the next pass, while the demo bet is still on its way, and not played again.
+  due.time = open - 3 * STEP;
+  await pass();
+  assert.deepEqual(settled, [String(open - 3 * STEP)]);
+  assert.deepEqual(demoSent, ["bet"]);
+});

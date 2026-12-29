@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { StrKey } from "@stellar/stellar-sdk";
 import {
   afterOpening,
   creationOnItsWay,
@@ -10,6 +11,7 @@ import {
   lookupOf,
   NOT_CONFIRMED,
   NOT_FOUND,
+  onLoad,
   trialOpening,
   UNREACHABLE,
   whyNotOpened,
@@ -140,6 +142,37 @@ test("a trial account is open only when its entry is read on the chain; one seen
   assert.deepEqual(trialOpening({ ...trial, seen: true }, "unread"), { kind: "unopened", address: ADDRESS, why: UNREACHABLE, another: false });
   // Left for an account that lasts: never opened again here, whatever the chain holds.
   assert.deepEqual(trialOpening({ ...trial, seen: true, left: true }, "exists"), { kind: "none" });
+});
+
+test("an account that lasts and did not open never hides the trial account; one that opens comes first and leaves it", () => {
+  const TRIAL = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const trial = { address: TRIAL, seen: true, sentUntil: null, left: false };
+  const trialOpen = trialOpening(trial, "exists");
+  // Its fingerprint given, the creation lost on its way: after a reload the trial account opens, in its place.
+  const lost = afterOpening(UNSEEN, null, KIT_FAILURE, "absent");
+  assert.deepEqual(onLoad(lost, trialOpen), { opening: { kind: "open", address: TRIAL }, leaveTrial: false });
+  // The same with a fate not read, a creation not confirmed, or one seen once and now absent.
+  for (const entry of ["exists", "unread"] as Entry[]) {
+    for (const held of [MADE, UNSEEN]) {
+      assert.deepEqual(onLoad(afterOpening(held, null, KIT_FAILURE, entry), trialOpen).opening, { kind: "open", address: TRIAL });
+    }
+  }
+  // Its creation landed late: the next load opens it, and the trial account is left for good.
+  const landed = afterOpening(UNSEEN, ADDRESS, KIT_FAILURE, null);
+  assert.deepEqual(onLoad(landed, null), { opening: { kind: "open", address: ADDRESS }, leaveTrial: true });
+  // Once left, a failed read of the account that lasts never brings the trial account back.
+  assert.deepEqual(onLoad(afterOpening(MADE, null, KIT_FAILURE, "unread"), trialOpening({ ...trial, left: true }, null)).opening, {
+    kind: "unopened",
+    address: ADDRESS,
+    why: UNREACHABLE,
+    another: false,
+  });
+  // Neither opens: the words of the account that lasts, as before; with none made, the trial account's own.
+  const trialUnread = trialOpening(trial, "unread");
+  assert.deepEqual(onLoad(lost, trialUnread), { opening: lost, leaveTrial: false });
+  assert.deepEqual(onLoad({ kind: "none" }, trialUnread), { opening: trialUnread, leaveTrial: false });
+  assert.deepEqual(onLoad({ kind: "none" }, trialOpening(null, null)), { opening: { kind: "none" }, leaveTrial: false });
+  assert.deepEqual(onLoad({ kind: "none" }, trialOpen), { opening: trialOpen, leaveTrial: false });
 });
 
 test("a creation handed to the relay is waited for until its signature ends, never sent beside", () => {

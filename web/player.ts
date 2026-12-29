@@ -34,7 +34,7 @@ import {
 } from "../lib/deliver.js";
 import { HouseError } from "../lib/house.js";
 import type { Network } from "../lib/network.js";
-import { afterOpening, creationOnItsWay, type Entry, heldOf, type Lookup, lookupOf, type Opening, trialOpening, UNREACHABLE } from "../lib/opening.js";
+import { afterOpening, creationOnItsWay, type Entry, heldOf, type Lookup, lookupOf, onLoad, type Opening, trialOpening, UNREACHABLE } from "../lib/opening.js";
 import { signedTrialCreation, TRIAL_SIGNATURE_LEDGERS, trialAddress } from "../lib/trial.js";
 import { loadSecondKey, makeKeys, saveSecondKey, type SecondKey, signerOf } from "./second-key.js";
 import { loadTrialKey, oneTabAtATime, saveTrialKey, type TrialKey } from "./trial-key.js";
@@ -181,9 +181,12 @@ export class PlayerAccount {
     await this.connected(found?.contractId ?? null);
     // The kit says "not found on-chain" whether the account's entry is absent or could not be read: read it here.
     const entry = !this.address && held ? await this.entryOf(held.contractId) : null;
-    this.opening = afterOpening(held, this.address, failure, entry);
-    // No account made with a fingerprint here: a trial account, if this browser opened one.
-    if (this.opening.kind === "none") this.opening = await this.restoreTrial();
+    const lasting = afterOpening(held, this.address, failure, entry);
+    // Unless an account that lasts opened, the trial account this browser has not left, if it opened one: a creation
+    // that did not open never hides it (lib/opening.ts).
+    const { opening, leaveTrial } = onLoad(lasting, lasting.kind === "open" ? null : await this.restoreTrial());
+    if (leaveTrial) await this.leaveTrial();
+    this.opening = opening;
     return this.opening;
   }
 

@@ -70,10 +70,10 @@ The trials below are ours or our testers'.
   $25 put in the house, then all of it asked back and returned 8 minutes later, to within a cent
   ([92c2a3f1](https://stellar.expert/explorer/testnet/tx/92c2a3f1d45173131950658f73bb00d52f18a39a9aeb4495d691c95ad8040a8b)).
   Closed and opened again, the browser found the same account.
-- The same first visit in two other browsers, on the live link, 29 Dec 2026, driven by a script on GitHub's machines:
-  Safari 27.2 on macOS and Firefox 162 on Linux. One tap opened a trial account, and its $10 bet was in 11.4 seconds
-  later in the first, 11.5 in the second. Reloaded, each found the same account; each bet won and was paid $17, by one
-  call, 36 seconds after the final price was due
+- The same first visit in two other browsers, on the live link, 29 Dec 2026, driven by a script on GitHub's machines
+  ([its log](https://github.com/RedGnad/Nova/actions/runs/52440972792)): Safari 27.2 on macOS and Firefox 162 on Linux.
+  One tap opened a trial account, and its $10 bet was in 11.4 seconds later in the first, 11.5 in the second. Reloaded,
+  each found the same account; each bet won and was paid $17, by one call, 36 seconds after the final price was due
   ([52a2e30c](https://stellar.expert/explorer/testnet/tx/52a2e30c6ef37541fb144e4af0ed6a2c77dc7d1ce66b104df8c92060079944c1)).
 - On the live link, 21 and 23 Dec 2026: nine bets in three rounds, all settled and paid. In the last round, from Chrome
   on a Mac, one bet on each of the five markets within 5 seconds, then all five settled and the account paid $51 for
@@ -256,7 +256,7 @@ It exits with 1 if a check fails, and says so of a figure it cannot read instead
 **Done during the event.** The first reads and measurements are dated 14 and 15 Dec 2026
 ([docs/facts.md](docs/facts.md)), the first commit 16 Dec 2026, and the history has each step since.
 
-**The tests, measured.** 35 tests of the contract and 114 of what the page and the server share run on every push,
+**The tests, measured.** 35 tests of the contract and 116 of what the page and the server share run on every push,
 after a format check, clippy with warnings as errors, a TypeScript linter and the type check. One of the contract's
 tests plays thousands of random bets, deposits, withdrawals and settlements in any order, on three markets and on
 five, and checks the money rules throughout. Mutation testing (cargo-mutants 27.1.0, started by hand), run on 23 Dec 2026
@@ -280,7 +280,7 @@ led to a change. None of this is an audit.
 - The page trusts three things it does not check: our server for its own code, one RPC node for what it reads, and the browser for tying a passkey to this address.
 - An account idle for more than 30 days may need its entries brought back on the chain before its next call; not played.
 - Finding an account from another browser rests on the account kit's indexer, run by Mercury: it finds an account once it has recorded its creation, which took between 23 and 62 minutes for the two accounts measured, on 18 and 19 Dec 2026.
-- An account whose creation was never confirmed stays "not opened" in the browser that made it, never "no account": the account kit keeps no ledger after which that creation could no longer land. Starting a different one is the player's choice.
+- An account whose creation was never confirmed stays "not opened" in the browser that made it, never "no account": the account kit keeps no ledger after which that creation could no longer land. Starting a different one is the player's choice. A browser that still holds a trial account opens that one instead.
 - The network's fee for a bet moves with the size of testnet's data: usually under 1 test XLM, but up to 230 on 22 Dec 2026. The player never pays it. Above 1, a demo bet is skipped; a player's bet still goes.
 - If testnet is reset, everything is erased. `npm run local` does not depend on it.
 - Not audited.

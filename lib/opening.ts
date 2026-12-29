@@ -132,6 +132,20 @@ export function trialOpening(held: TrialHeld | null, entry: Entry | null): Openi
   return { kind: "unopened", address, why: UNREACHABLE, another: false };
 }
 
+/**
+ * The account a page opens when it loads, from the outcome of the account that lasts (`lasting`, from afterOpening)
+ * and of this browser's trial account (`trial`, from trialOpening; null when not read, as once the lasting one opened).
+ * An account that lasts and opens comes first, and from then on the trial account is left (`leaveTrial`): a creation
+ * that landed late is opened, and a read that fails later never brings the trial account back in its place. One that
+ * did not open never hides a trial account that opens, with its dollars, bets and shares. When neither opens, the
+ * lasting account's words stand, as they did before a trial account was asked.
+ */
+export function onLoad(lasting: Opening, trial: Opening | null): { opening: Opening; leaveTrial: boolean } {
+  if (lasting.kind === "open") return { opening: lasting, leaveTrial: true };
+  if (trial?.kind === "open" || lasting.kind === "none") return { opening: trial ?? lasting, leaveTrial: false };
+  return { opening: lasting, leaveTrial: false };
+}
+
 /** Whether a creation handed to the relay may still go in at `latest`: then the page waits for it, sends no other. */
 export function creationOnItsWay(held: Pick<TrialHeld, "sentUntil">, latest: number): boolean {
   return held.sentUntil !== null && latest <= held.sentUntil;

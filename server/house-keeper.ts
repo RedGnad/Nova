@@ -64,6 +64,8 @@ export class HouseKeeper {
   private running = false;
   /** The time the demo accounts last played. It starts at the open time, as a server that restarts may have played it. */
   private demoTime: number;
+  /** One time's demo bets while they are on their way, beside the passes. */
+  private demoBets: Promise<void> | null = null;
 
   constructor(
     private readonly server: rpc.Server,
@@ -88,6 +90,15 @@ export class HouseKeeper {
     this.running = true;
     try {
       const now = Date.now() / 1000;
+      // Beside the pass, never in it: a demo bet waits up to 45 s for its confirmation, and a settlement due meanwhile
+      // does not wait with it. Still one time's bets at a time, one after the other.
+      if (this.demo && !this.demoBets) {
+        this.demoBets = this.playDemo(now)
+          .catch((error: Error) => console.error("Demo bets:", error.message.slice(0, 300)))
+          .finally(() => {
+            this.demoBets = null;
+          });
+      }
       const [open] = await readWaiting(this.server, this.network);
       const first = open[0] === undefined ? undefined : Number(open[0]);
       if (first !== undefined && now >= first + 2 * this.step) {
@@ -95,7 +106,6 @@ export class HouseKeeper {
       }
       await this.payRecent(now);
       await this.collectDone();
-      if (this.demo) await this.playDemo(now);
     } finally {
       this.running = false;
     }

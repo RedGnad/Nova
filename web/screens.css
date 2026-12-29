@@ -94,7 +94,7 @@ main.two { max-width: 1280px; margin: 0 auto; display: grid; grid-template-colum
 .two .board .net { font-size: 17px; font-weight: var(--heavy); } .two .board .staked { display: none; }
 .two .board .house { grid-template-columns: minmax(0, 1fr) auto; background: var(--ground); margin-bottom: 4px; }
 .two .board .me { background: var(--brand-soft); } .two .board .me small, .two .board .me .rank, .two .board .me .name span { color: var(--ink); }
-.two .board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; }
+.two .board .none { display: block; min-height: 0; padding-block: 14px 4px; color: var(--soft); text-align: center; white-space: normal; } /* a sentence in a .num list wraps */
 .two .how-ranked { text-align: left; } /* four lines on a phone: read as a paragraph, unlike the short quiet lines */
 /* At most 75 characters a line (Baymard: 50 to 75), counted on the rendered lines: 1ch is the "0", wider than an
    average letter. 56ch holds 69 at most in the ranking's note, 52ch 66 in "How the house works" (its list, with the

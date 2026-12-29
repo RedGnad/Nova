@@ -356,7 +356,8 @@ function How({ house }: { house: House }) {
             {2 * minutes} minutes, up to {(2 + PATIENCE_STEPS) * minutes} if a price is missing. They cannot be cancelled.
           </li>
           <li>
-            Nova put in the first {dollars(house.state.totals.seeded, 0)} of test money. Demo accounts run by Nova bet when nobody else does.
+            Nova put in the first {dollars(house.state.totals.seeded, 0)} of test money. Demo accounts run by Nova each bet in
+            about half of the rounds, so that the house moves even when nobody else plays.
           </li>
         </ul>
       </details>
