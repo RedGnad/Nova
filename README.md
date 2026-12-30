@@ -69,7 +69,9 @@ The trials below are ours or our testers'.
   ([122c9e7e](https://stellar.expert/explorer/testnet/tx/122c9e7e483e0c29cb6d69499419b1d46c075117fc8b14055af2473cc7dadd91));
   $25 put in the house, then all of it asked back and returned 8 minutes later, to within a cent
   ([92c2a3f1](https://stellar.expert/explorer/testnet/tx/92c2a3f1d45173131950658f73bb00d52f18a39a9aeb4495d691c95ad8040a8b)).
-  Closed and opened again, the browser found the same account.
+  Closed and opened again, the browser found the same account. Opened the next day, 30 Dec, it still had the account,
+  its balance and its five results; one more bet, $5, won and was paid $8.50
+  ([496d300c](https://stellar.expert/explorer/testnet/tx/496d300c4a2663de940c43afe5db3ab545eb2b8d5ae85a46d0e3b99b58c29afd)).
 - The same first visit in two other browsers, on the live link, 29 Dec 2026, driven by a script on GitHub's machines
   ([its log](https://github.com/RedGnad/Nova/actions/runs/52440972792)): Safari 27.2 on macOS and Firefox 162 on Linux.
   One tap opened a trial account, and its $10 bet was in 11.4 seconds later in the first, 11.5 in the second. Reloaded,
